@@ -35,6 +35,15 @@ const instrumented =
       buildSessionSnapshot,
       parseSessionSnapshot,
       normalizeCompanionEntry,
+      normalizeNoteEntry,
+      makeUniqueNoteId,
+      scoreNoteMatch,
+      matchesNoteFilter,
+      findNoteByWikilink,
+      parseNoteFromMarkdown,
+      serializeNoteToMarkdown,
+      makeNoteSlug,
+      toggleMarkdownTaskLine,
       computeStatusEffects,
       normalizeResourceEntry,
       resetResourcesForRest,
@@ -214,7 +223,7 @@ await test('Canonical JSON round-trip omits derived fields and records ISO-8601 
   assert.equal(reloaded.character.skills.perception, 2);
 });
 
-await test('Backward migration: v1 chains cleanly through v2–v8 to v9', () => {
+await test('Backward migration: v1 chains cleanly through v2–v9 to v10', () => {
   const v1 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 1,
@@ -241,16 +250,17 @@ await test('Backward migration: v1 chains cleanly through v2–v8 to v9', () => 
   assert.deepEqual(v1.character.status, { exhaustion: 0, conditions: [], concentration: '' });
   assert.deepEqual(v1.character.resources, []);
   assert.deepEqual(v1.character.companions, []);
+  assert.deepEqual(v1.character.notes, []);
 
   const resaved = api.serializeEnvelope(v1.character, v1.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 9);
+  assert.equal(resaved.schemaVersion, 10);
   assert.deepEqual(resaved.character.classes, [{ name: 'Cleric', level: 7 }]);
   assert.ok(!('className' in resaved.character));
   assert.ok(!('level' in resaved.character));
   assert.equal(resaved.character.customLegacyField, 'keep-me');
 });
 
-await test('Backward migration: v2 upgrades cleanly through v3–v8 to v9', () => {
+await test('Backward migration: v2 upgrades cleanly through v3–v9 to v10', () => {
   const v2 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 2,
@@ -265,7 +275,7 @@ await test('Backward migration: v2 upgrades cleanly through v3–v8 to v9', () =
   assert.deepEqual(v2.character.spellcasting.cantrips, []);
 
   const resaved = api.serializeEnvelope(v2.character, v2.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 9);
+  assert.equal(resaved.schemaVersion, 10);
   assert.ok('details' in resaved.character);
   assert.ok('spellcasting' in resaved.character);
   assert.ok('savingThrowOverrides' in resaved.character);
@@ -273,9 +283,10 @@ await test('Backward migration: v2 upgrades cleanly through v3–v8 to v9', () =
   assert.ok('status' in resaved.character);
   assert.deepEqual(resaved.character.resources, []);
   assert.deepEqual(resaved.character.companions, []);
+  assert.deepEqual(resaved.character.notes, []);
 });
 
-await test('Backward migration: v3 upgrades cleanly through v4–v8 to v9', () => {
+await test('Backward migration: v3 upgrades cleanly through v4–v9 to v10', () => {
   const v3 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 3,
@@ -290,14 +301,15 @@ await test('Backward migration: v3 upgrades cleanly through v4–v8 to v9', () =
   assert.equal(v3.character.spellcasting.levels['1'].slotsTotal, 0);
 
   const resaved = api.serializeEnvelope(v3.character, v3.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 9);
+  assert.equal(resaved.schemaVersion, 10);
   assert.ok('spellcasting' in resaved.character);
   assert.ok('status' in resaved.character);
   assert.deepEqual(resaved.character.resources, []);
   assert.deepEqual(resaved.character.companions, []);
+  assert.deepEqual(resaved.character.notes, []);
 });
 
-await test('Backward migration: v4 upgrades cleanly through v5–v8 to v9', () => {
+await test('Backward migration: v4 upgrades cleanly through v5–v9 to v10', () => {
   const v4 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 4,
@@ -313,15 +325,16 @@ await test('Backward migration: v4 upgrades cleanly through v5–v8 to v9', () =
   assert.deepEqual(v4.character.skillOverrides, {});
 
   const resaved = api.serializeEnvelope(v4.character, v4.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 9);
+  assert.equal(resaved.schemaVersion, 10);
   assert.deepEqual(resaved.character.savingThrowOverrides, {});
   assert.deepEqual(resaved.character.skillOverrides, {});
   assert.deepEqual(resaved.character.status, { exhaustion: 0, conditions: [], concentration: '' });
   assert.deepEqual(resaved.character.resources, []);
   assert.deepEqual(resaved.character.companions, []);
+  assert.deepEqual(resaved.character.notes, []);
 });
 
-await test('Backward migration: v5 upgrades cleanly through v6–v8 to v9', () => {
+await test('Backward migration: v5 upgrades cleanly through v6–v9 to v10', () => {
   const v5 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 5,
@@ -337,13 +350,14 @@ await test('Backward migration: v5 upgrades cleanly through v6–v8 to v9', () =
   assert.deepEqual(v5.character.status, { exhaustion: 0, conditions: [], concentration: '' });
 
   const resaved = api.serializeEnvelope(v5.character, v5.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 9);
+  assert.equal(resaved.schemaVersion, 10);
   assert.deepEqual(resaved.character.status, { exhaustion: 0, conditions: [], concentration: '' });
   assert.deepEqual(resaved.character.resources, []);
   assert.deepEqual(resaved.character.companions, []);
+  assert.deepEqual(resaved.character.notes, []);
 });
 
-await test('Backward migration: v6 upgrades cleanly through v7–v8 to v9', () => {
+await test('Backward migration: v6 upgrades cleanly through v7–v9 to v10', () => {
   const v6 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 6,
@@ -357,12 +371,13 @@ await test('Backward migration: v6 upgrades cleanly through v7–v8 to v9', () =
   assert.deepEqual(v6.character.resources, []);
 
   const resaved = api.serializeEnvelope(v6.character, v6.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 9);
+  assert.equal(resaved.schemaVersion, 10);
   assert.deepEqual(resaved.character.resources, []);
   assert.deepEqual(resaved.character.companions, []);
+  assert.deepEqual(resaved.character.notes, []);
 });
 
-await test('Backward migration: v7 upgrades cleanly through v8 to v9 adding companions and spell metadata', () => {
+await test('Backward migration: v7 upgrades cleanly through v8–v9 to v10 adding companions, spell metadata, and notes', () => {
   const v7 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 7,
@@ -376,13 +391,15 @@ await test('Backward migration: v7 upgrades cleanly through v8 to v9 adding comp
   assert.deepEqual(v7.character.companions, []);
   assert.equal(v7.character.spellcasting.preparedMaxOverride, null);
   assert.deepEqual(v7.character.spellcasting.pactMagic, { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 });
+  assert.deepEqual(v7.character.notes, []);
 
   const resaved = api.serializeEnvelope(v7.character, v7.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 9);
+  assert.equal(resaved.schemaVersion, 10);
   assert.deepEqual(resaved.character.companions, []);
+  assert.deepEqual(resaved.character.notes, []);
 });
 
-await test('Backward migration: v8 upgrades cleanly to v9 adding preparedMaxOverride and pactMagic', () => {
+await test('Backward migration: v8 upgrades cleanly through v9 to v10', () => {
   const v8 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 8,
@@ -403,17 +420,36 @@ await test('Backward migration: v8 upgrades cleanly to v9 adding preparedMaxOver
   assert.equal(v8.character.spellcasting.levels['1'].spells[0].ritual, false);
   assert.equal(v8.character.spellcasting.levels['1'].spells[0].concentration, false);
   assert.equal(v8.character.spellcasting.levels['1'].spells[0].materialCost, '');
+  assert.deepEqual(v8.character.notes, []);
 
   const resaved = api.serializeEnvelope(v8.character, v8.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 9);
+  assert.equal(resaved.schemaVersion, 10);
   assert.equal(resaved.character.spellcasting.preparedMaxOverride, null);
   assert.deepEqual(resaved.character.spellcasting.pactMagic, { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 });
+  assert.deepEqual(resaved.character.notes, []);
 });
 
-await test('Partial v9 JSON backfills missing defaults safely', () => {
-  const partial = api.parseAndLoadJsonText(JSON.stringify({
+await test('Backward migration: v9 upgrades cleanly to v10 adding notes array', () => {
+  const v9 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 9,
+    character: {
+      name: 'V9 Sage',
+      notes: undefined
+    }
+  }));
+  assert.equal(v9.migratedFrom, 9);
+  assert.deepEqual(v9.character.notes, []);
+
+  const resaved = api.serializeEnvelope(v9.character, v9.preservedEnvelope);
+  assert.equal(resaved.schemaVersion, 10);
+  assert.deepEqual(resaved.character.notes, []);
+});
+
+await test('Partial v10 JSON backfills missing defaults safely', () => {
+  const partial = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 10,
     character: { name: 'Partial Hero', abilities: { str: 18 } }
   }));
   assert.equal(partial.character.name, 'Partial Hero');
@@ -430,6 +466,99 @@ await test('Partial v9 JSON backfills missing defaults safely', () => {
   assert.deepEqual(partial.character.status, { exhaustion: 0, conditions: [], concentration: '' });
   assert.deepEqual(partial.character.resources, []);
   assert.deepEqual(partial.character.companions, []);
+  assert.deepEqual(partial.character.notes, []);
+});
+
+await test('Feature I: Notes normalize, filter by tag/query, generate unique IDs, and preserve unknown keys', () => {
+  const loaded = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 10,
+    character: {
+      name: 'Chronicler',
+      notes: [
+        { id: 'note_1', title: 'Session 1', tag: ' Session ', date: '2026-12-19', body: 'Met **Maeve** in Phandalin.', futureNoteKey: 'keep-note' },
+        { title: 'Goblin Ambush', tag: 'Quest', date: '', body: 'Track the cart east.' }
+      ]
+    }
+  }));
+
+  assert.equal(loaded.character.notes.length, 2);
+  assert.equal(loaded.character.notes[0].tag, 'Session');
+  assert.equal(loaded.character.notes[0].futureNoteKey, 'keep-note');
+  assert.equal(loaded.character.notes[1].id, 'note_2');
+  assert.equal(api.makeUniqueNoteId(loaded.character.notes), 'note_3');
+
+  const [n1, n2] = loaded.character.notes;
+  assert.equal(api.matchesNoteFilter(n1, { tag: 'all', query: '' }), true);
+  assert.equal(api.matchesNoteFilter(n1, { tag: 'session', query: '' }), true);
+  assert.equal(api.matchesNoteFilter(n2, { tag: 'session', query: '' }), false);
+  assert.equal(api.matchesNoteFilter(n1, { tag: 'all', query: 'phandalin' }), true);
+  assert.equal(api.matchesNoteFilter(n2, { tag: 'all', query: 'cart' }), true);
+  assert.equal(api.matchesNoteFilter(n2, { tag: 'all', query: 'phandalin' }), false);
+
+  // Fuzzy matching: typos, transpositions, multi-word AND, short-token strictness, and relevance ranking
+  assert.equal(api.matchesNoteFilter(n1, { tag: 'all', query: 'phandlin' }), true, 'Missing letter matches');
+  assert.equal(api.matchesNoteFilter(n1, { tag: 'all', query: 'phadnalin' }), true, 'Transposed letters match');
+  assert.equal(api.matchesNoteFilter(n1, { tag: 'all', query: 'phu' }), true, 'Short fuzzy prefix matches longer word (phu -> phandalin)');
+  assert.equal(api.matchesNoteFilter(n1, { tag: 'all', query: 'phund' }), true, 'Mid-typing fuzzy prefix matches (phund -> phandalin)');
+  assert.equal(api.matchesNoteFilter(n1, { tag: 'all', query: 'maev' }), true, '1-typo on 4-char token matches');
+  assert.equal(api.matchesNoteFilter(n1, { tag: 'all', query: 'maev phandlin' }), true, 'Multi-word fuzzy AND matches');
+  assert.equal(api.matchesNoteFilter(n1, { tag: 'all', query: 'phandlin dragon' }), false, 'Missing required token fails');
+  assert.equal(api.matchesNoteFilter(n1, { tag: 'all', query: 'xyz' }), false, 'Non-matching short tokens still fail');
+  const titleMatch = api.scoreNoteMatch(
+    { title: 'Phandalin Watch', tag: '', date: '', body: '' },
+    { tag: 'all', query: 'phandalin' }
+  );
+  const bodyFuzzyMatch = api.scoreNoteMatch(
+    { title: 'Other Note', tag: '', date: '', body: 'Met Phandalin guard.' },
+    { tag: 'all', query: 'phandlin' }
+  );
+  const prefixFuzzyMatch = api.scoreNoteMatch(
+    { title: 'Other Note', tag: '', date: '', body: 'Met Phandalin guard.' },
+    { tag: 'all', query: 'phu' }
+  );
+  assert.ok(titleMatch > bodyFuzzyMatch, 'Exact title match ranks above fuzzy body match');
+  assert.ok(bodyFuzzyMatch > prefixFuzzyMatch, 'Fuzzy full-word match ranks above short fuzzy prefix match');
+
+  // Wikilink lookup (exact case-insensitive + fuzzy fallback)
+  assert.equal(api.findNoteByWikilink(loaded.character.notes, 'session 1')?.id, 'note_1');
+  assert.equal(api.findNoteByWikilink(loaded.character.notes, 'gobln ambush')?.id, 'note_2');
+  assert.equal(api.findNoteByWikilink(loaded.character.notes, 'nonexistent dragon'), null);
+
+  // Markdown import/export round-trip & fallbacks
+  const exported = api.serializeNoteToMarkdown(n1, { frontmatter: true });
+  assert.ok(exported.startsWith('---\ntitle: "Session 1"'));
+  const reimported = api.parseNoteFromMarkdown(exported, 'fallback.md', '2026-01-01');
+  assert.equal(reimported.title, 'Session 1');
+  assert.equal(reimported.tag, 'Session');
+  assert.equal(reimported.date, '2026-12-19');
+  assert.equal(reimported.body, 'Met **Maeve** in Phandalin.');
+
+  const h1Note = api.parseNoteFromMarkdown('# Tavern Rumors\n\n- [ ] Check the cellar', 'rumors.md', '2026-12-19');
+  assert.equal(h1Note.title, 'Tavern Rumors');
+  assert.equal(h1Note.date, '2026-12-19');
+  assert.equal(h1Note.body, '- [ ] Check the cellar');
+
+  const fileNote = api.parseNoteFromMarkdown('Just plain notes.', 'old-tower_map.md', '2026-12-19');
+  assert.equal(fileNote.title, 'old tower map');
+
+  const copyMd = api.serializeNoteToMarkdown(n1, { frontmatter: false });
+  assert.ok(copyMd.startsWith('# Session 1\n*Session · 2026-12-19*'));
+  assert.equal(api.makeNoteSlug('Session 1 — Road to Phandalin!'), 'session-1-road-to-phandalin.md');
+
+  // Interactive checklists & wikilinks in Markdown renderer (XSS-safe)
+  const taskMd = '- [ ] Find map\n- [x] Meet **Maeve**\nSee [[Session 1|First Log]] & [[<script>]]';
+  const taskHtml = api.renderMarkdown(taskMd, true);
+  assert.ok(taskHtml.includes('class="md-task-cb" data-task-line="0"'));
+  assert.ok(taskHtml.includes('class="md-task-cb" data-task-line="1" checked'));
+  assert.ok(taskHtml.includes('class="md-wikilink" data-wikilink="Session 1"'));
+  assert.ok(taskHtml.includes('>First Log</button>'));
+  assert.ok(!taskHtml.includes('<script>'));
+  assert.equal(api.toggleMarkdownTaskLine(taskMd, 0), '- [x] Find map\n- [x] Meet **Maeve**\nSee [[Session 1|First Log]] & [[<script>]]');
+  assert.equal(api.toggleMarkdownTaskLine(taskMd, 1), '- [ ] Find map\n- [ ] Meet **Maeve**\nSee [[Session 1|First Log]] & [[<script>]]');
+
+  const resaved = api.serializeEnvelope(loaded.character, loaded.preservedEnvelope);
+  assert.equal(resaved.character.notes[0].futureNoteKey, 'keep-note');
 });
 
 await test('Feature F: Spell flags, prepared limits, filters, cast slots, Pact Magic, and unknown-key preservation', () => {
@@ -499,6 +628,7 @@ await test('Feature F: Spell flags, prepared limits, filters, cast slots, Pact M
   assert.equal(api.matchesSpellFilter(detect, 1, { mode: 'concentration', query: '' }), true);
   assert.equal(api.matchesSpellFilter(identify, 1, { mode: 'all', query: 'pearl' }), true);
   assert.equal(api.matchesSpellFilter(shield, 1, { mode: 'all', query: 'abjur' }), true);
+  assert.equal(api.matchesSpellFilter(shield, 1, { mode: 'all', query: 'abjuraton' }), true, 'Fuzzy spell search handles typo');
   assert.equal(api.matchesSpellFilter(sc.cantrips[0], 0, { mode: 'prepared', query: '' }), false);
 
   // Cast slot options (standard + upcast + Pact Magic)

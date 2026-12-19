@@ -44,7 +44,7 @@ Switch between **Stats & Combat**, **Bio & Details**, and **Spellcasting** using
 
 ### Spellcasting (Page 3)
 - **Header**: Spellcasting Class, Spellcasting Ability (`INT` / `WIS` / `CHA`), auto-calculated **Spell Save DC** (`8 + PB + mod`, click to override), and **Spell Attack Bonus** (`PB + mod`, click to override).
-- **Search, Filter & Prepared Tracker**: Compact toolbar (hidden in print) filters spells by name, school, components, or material cost, with quick chips (**All**, **Prepared**, **Ritual**, **Conc**) and a clickable **`Prepared: X / Y`** badge (auto-calculates for Wizard/Cleric/Druid/Paladin, including multiclass; click to override or reset).
+- **Search, Filter & Prepared Tracker**: Compact toolbar (hidden in print) fuzzy-filters spells by name, school, components, or material cost (tolerates small typos and multi-word queries), with quick chips (**All**, **Prepared**, **Ritual**, **Conc**) and a clickable **`Prepared: X / Y`** badge (auto-calculates for Wizard/Cleric/Druid/Paladin, including multiclass; click to override or reset).
 - **Pact Magic (Warlock)**: Click **`+ Pact Magic`** to track Warlock slot level, total slots, and clickable pips separately from standard spellcasting slots; automatically recharges on both Short Rest and Long Rest and prints as a single compact line only when non-empty.
 - **3-Column Spellbook**: Classic `0–2 | 3–5 | 6–9` layout with Cantrips (`0`), `SLOTS TOTAL` and interactive `SLOTS EXPENDED` pips for levels `1–9`, and spell rows with `PREPARED` circles (`○` / `●`) plus compact **`R`** (Ritual), **`C`** (Concentration), and **`$`** (costly material tooltip) badges. Click any spell name to open its drawer with a 1-click **Cast** bar (standard, upcast, Pact Magic, or **Cast as Ritual**, auto-updating active Concentration), flags/material cost, and **Markdown Description** (drawers hidden in print so Page 3 stays a crisp 1-page fillable sheet with grayscale `R`/`C` badges).
 
@@ -52,6 +52,12 @@ Switch between **Stats & Combat**, **Bio & Details**, and **Spellcasting** using
 - Add editable stat blocks with role tags (`Familiar`, `Companion`, `Mount`, `Summon`, `Wild Shape`, `Other`).
 - Includes AC, HP (`Current / Max` with `−` / `+` steppers), Speed, 6 Ability Scores with auto-mods and **d20 roll buttons**, Senses, Skills, and click-to-edit **Markdown Traits & Actions**.
 - **Smart print default**: Prints cleanly as Page 4 when at least one companion exists; omitted completely when empty.
+
+### Campaign & Session Notes (Page 5)
+- Two-pane desktop layout (fuzzy-searchable/tag-filtered note list with count label + editor, collapsing cleanly to single-pane on mobile) reusing the Obsidian-style **Markdown Live Preview** engine. Press `Enter` in Search to jump straight to the top match.
+- Create titled entries with optional **Tag** (`Session`, `NPC`, `Quest`, `Location`, `Lore`, `Downtime`, or custom) and **Date**, reorder (`↑`/`↓`), filter by tag or fuzzy query, link between notes with **`[[Note Title]]`** / **`[[Note Title|Label]]`**, and delete (with Undo notice).
+- **Import & Export `.md`**: Import one or multiple Markdown files (parsing optional YAML frontmatter, `# Heading`, or filename as the title), **Copy** a note cleanly for Discord/chat, or **Export `.md`** with round-trippable frontmatter.
+- **Smart print default**: Prints cleanly as an appendix page with rendered Markdown (flowing naturally across pages for long session logs) when at least one note exists; omitted completely when empty.
 
 ### Responsive Layouts
 - **Wide / Landscape Desktop** (`≥ 1200px`, landscape): Compact 4-column equal-height layout designed to fit on one screen without scrolling.
@@ -67,7 +73,7 @@ All multi-line text boxes (Features & Traits, Equipment, Attacks Notes, Personal
 - **Headings**: `#`, `##`, `###`, `####`
 - **Emphasis**: `**bold**`, `*italic*`, `***bold italic***`, `~~strikethrough~~`, `` `inline code` ``
 - **Lists**: `- item`, `* item`, `• item`, and numbered `1. item`
-- **Quotes, Rules & Links**: `> quote`, `---`, `[label](https://...)`
+- **Quotes, Rules, Checklists & Links**: `> quote`, `---`, clickable `- [ ]` / `- [x]` task checklists (toggleable right in preview mode), `[label](https://...)`, and `[[Note Title]]` / `[[Note Title|Label]]` internal note links
 
 Raw Markdown is stored as plain strings inside the JSON save (XSS-escaped before rendering, no schema changes required) and renders formatted in Print / PDF.
 
@@ -80,15 +86,15 @@ Raw Markdown is stored as plain strings inside the JSON save (XSS-escaped before
 - **Passive Wisdom (Perception)**: `10 + Perception total` (automatically reflects Perception overrides)
 - **Initiative**: Defaults to `DEX` modifier (click the value to set/reset a manual override)
 
-## Versioned JSON Format (`schemaVersion: 9`)
+## Versioned JSON Format (`schemaVersion: 10`)
 
 Only canonical input data is stored (derived modifiers, total level, Spell Save DC, and Spell Attack Bonus are always recalculated on load and edit):
 
 ```json
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 9,
-  "appVersion": "1.9.0",
+  "schemaVersion": 10,
+  "appVersion": "1.10.0",
   "savedAt": "2026-12-18T21:32:31.000Z",
   "character": {
     "classes": [
@@ -103,7 +109,7 @@ Only canonical input data is stored (derived modifiers, total level, Spell Save 
 }
 ```
 
-- **Backward compatibility**: `schemaVersion: 1` saves automatically chain through `MIGRATIONS[1]`–`MIGRATIONS[8]` → `v9` (`classes[]` + `details` + `spellcasting` + `savingThrowOverrides` / `skillOverrides` + `status` + `resources[]` + `companions[]` + `preparedMaxOverride` / `pactMagic` / spell flags), and `v2`–`v8` saves upgrade cleanly. Missing fields backfill via `normalizeCharacter()`.
+- **Backward compatibility**: `schemaVersion: 1` saves automatically chain through `MIGRATIONS[1]`–`MIGRATIONS[9]` → `v10` (`classes[]` + `details` + `spellcasting` + `savingThrowOverrides` / `skillOverrides` + `status` + `resources[]` + `companions[]` + `preparedMaxOverride` / `pactMagic` / spell flags + `notes[]`), and `v2`–`v9` saves upgrade cleanly. Missing fields backfill via `normalizeCharacter()`.
 - **Forward compatibility**: Unrecognized keys at the root, inside `character` / nested objects, inside attack rows, and inside `extensions` are preserved across save/load round-trips. Files with a newer `schemaVersion` display a non-blocking warning and keep their original higher `schemaVersion` when re-saved.
 
 ## Automated Tests

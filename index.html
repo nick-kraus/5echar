@@ -2206,6 +2206,100 @@
         height: auto !important;
         overflow: visible !important;
       }
+      #page5View.is-empty,
+      #page5View.hidden.is-empty {
+        display: none !important;
+      }
+      #page5View:not(.is-empty),
+      #page5View.hidden:not(.is-empty) {
+        display: block !important;
+        page-break-before: always !important;
+        break-before: page !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .notes-toolbar,
+      .notes-workspace { display: none !important; }
+      .notes-print-title {
+        display: block !important;
+        font-family: var(--font-serif) !important;
+        font-size: 13pt !important;
+        font-weight: 700 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.04em !important;
+        border-bottom: 1.5pt solid #111 !important;
+        padding-bottom: 3px !important;
+        margin-bottom: 10px !important;
+        color: #111 !important;
+      }
+      .notes-print-list {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 10px !important;
+      }
+      .note-print-card {
+        border: 1pt solid #333 !important;
+        border-radius: 3px !important;
+        padding: 7px 10px !important;
+        background: #fff !important;
+        color: #111 !important;
+      }
+      .note-print-head {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: baseline !important;
+        gap: 8px !important;
+        border-bottom: 0.8pt solid #999 !important;
+        padding-bottom: 2px !important;
+        margin-bottom: 5px !important;
+        break-after: avoid !important;
+        page-break-after: avoid !important;
+      }
+      .note-print-title {
+        font-family: var(--font-serif) !important;
+        font-size: 10.5pt !important;
+        font-weight: 700 !important;
+        color: #111 !important;
+      }
+      .note-print-meta {
+        font-size: 7.5pt !important;
+        color: #333 !important;
+        font-weight: 600 !important;
+        white-space: nowrap !important;
+      }
+      .note-print-body {
+        font-size: 8.2pt !important;
+        line-height: 1.38 !important;
+        color: #111 !important;
+      }
+      .note-print-body h1,
+      .note-print-body h2,
+      .note-print-body h3,
+      .note-print-body h4 { margin: 4px 0 2px !important; color: #111 !important; }
+      .note-print-body p { margin: 0 0 3px !important; }
+      .note-print-body ul,
+      .note-print-body ol { margin: 2px 0 3px !important; padding-left: 16px !important; }
+      .note-print-body blockquote {
+        margin: 3px 0 !important;
+        padding-left: 8px !important;
+        border-left: 2pt solid #666 !important;
+        color: #333 !important;
+      }
+      .md-wikilink {
+        border: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+        color: #111 !important;
+        font: inherit !important;
+        text-decoration: underline !important;
+        text-decoration-color: #666 !important;
+      }
+      .md-task-list { list-style: none !important; padding-left: 2px !important; }
+      .md-task-cb {
+        width: 8px !important;
+        height: 8px !important;
+        accent-color: #111 !important;
+      }
       .companions-toolbar,
       .comp-del-btn,
       .comp-hp-step,
@@ -4058,6 +4152,350 @@
     }
 
     /* =========================================================================
+       CAMPAIGN & SESSION NOTES TAB (PAGE 5)
+       ========================================================================= */
+    .notes-print-title,
+    .notes-print-list { display: none; }
+    .notes-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .notes-toolbar-title {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 0;
+    }
+    .notes-toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .notes-io-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding-right: 6px;
+      margin-right: 2px;
+      border-right: 1px solid var(--border-strong);
+    }
+    .notes-search-count {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 0 2px;
+    }
+    /* Markdown wikilinks & interactive task checklists */
+    .md-wikilink {
+      display: inline;
+      border: none;
+      background: transparent;
+      padding: 0 1px;
+      margin: 0;
+      font: inherit;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: underline;
+      text-decoration-style: dotted;
+      text-underline-offset: 2px;
+      cursor: pointer;
+    }
+    .md-wikilink:hover {
+      background: var(--accent-soft);
+      text-decoration-style: solid;
+      border-radius: 2px;
+    }
+    .md-task-list {
+      list-style: none !important;
+      padding-left: 2px !important;
+      margin: 2px 0;
+    }
+    .md-task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin: 1px 0;
+    }
+    .md-task-cb {
+      width: 13px;
+      height: 13px;
+      margin: 3px 0 0;
+      flex-shrink: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .md-task-item.is-done > span {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+    .md-l-task {
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+    }
+    .md-l-task.is-done > span:last-child {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+    .md-l-check {
+      flex-shrink: 0;
+      font-size: 0.95em;
+      line-height: 1.3;
+      color: var(--accent);
+    }
+    .notes-empty {
+      background: var(--bg-card);
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    .notes-workspace {
+      display: grid;
+      grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+      gap: 12px;
+      align-items: stretch;
+      min-height: 460px;
+      width: 100%;
+      min-width: 0;
+    }
+    .notes-sidebar {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .notes-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .notes-search-wrap input {
+      width: 100%;
+      padding: 4px 22px 4px 8px;
+      font-size: 12px;
+      background: var(--bg-input);
+    }
+    .notes-tag-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .notes-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      flex: 1 1 auto;
+      min-height: 0;
+      min-width: 0;
+    }
+    .note-list-item {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      text-align: left;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 9px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      color: var(--text-main);
+    }
+    .note-list-item:hover { border-color: var(--accent); }
+    .note-list-item.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+    .note-item-title {
+      font-weight: 700;
+      font-size: 12.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .note-item-title.empty { color: var(--text-muted); font-style: italic; font-weight: 500; }
+    .note-item-meta {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .note-tag-pill {
+      display: inline-block;
+      padding: 0 5px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-panel);
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+    }
+    .note-item-excerpt {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .notes-list-empty {
+      padding: 16px 8px;
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    .notes-editor-pane {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-width: 0;
+    }
+    .notes-editor-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .notes-field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .notes-field.title-field { flex: 2 1 200px; }
+    .notes-field.tag-field { flex: 0.9 1 110px; }
+    .notes-field.date-field { flex: 0.9 1 110px; }
+    .notes-field label {
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .notes-field input {
+      width: 100%;
+      min-width: 0;
+      font-size: 12.5px;
+      padding: 4px 7px;
+      background: var(--bg-input);
+    }
+    .notes-field.title-field input {
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .notes-editor-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .notes-body-hint {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 700;
+    }
+    .notes-body-wrap {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 300px;
+    }
+    .note-body-mirror,
+    .notes-body-wrap .md-live-editor {
+      flex: 1 1 auto;
+      min-height: 300px;
+      min-width: 0;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      font-size: 13px;
+      line-height: 1.48;
+      cursor: text;
+      overflow-wrap: break-word;
+      word-break: break-word;
+    }
+    .note-body-mirror:hover { border-color: var(--accent); }
+    .notes-editor-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .notes-editor-placeholder {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-style: italic;
+      padding: 40px 20px;
+      text-align: center;
+    }
+
+    @media (max-width: 780px) {
+      .notes-workspace {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        width: 100%;
+      }
+      .notes-sidebar,
+      .notes-editor-pane {
+        width: 100%;
+        min-width: 0;
+        overflow: hidden;
+      }
+      .notes-list { max-height: 240px; }
+      .notes-field.title-field,
+      .notes-field.tag-field,
+      .notes-field.date-field { flex: 1 1 100%; }
+      .notes-body-hint span:last-child { display: none; }
+    }
+
+    /* =========================================================================
        COMPANIONS, FAMILIARS & WILD SHAPE TAB (PAGE 4)
        ========================================================================= */
     .comp-print-title { display: none; }
@@ -4406,6 +4844,7 @@
         <button type="button" class="page-tab-btn" role="tab" data-page="2" aria-selected="false">Bio &amp; Details</button>
         <button type="button" class="page-tab-btn" role="tab" data-page="3" aria-selected="false">Spellcasting</button>
         <button type="button" class="page-tab-btn" role="tab" data-page="4" aria-selected="false">Companions</button>
+        <button type="button" class="page-tab-btn" role="tab" data-page="5" aria-selected="false">Notes</button>
       </div>
       <span class="file-badge hidden" id="fileBadge" title="Active file linked for in-place Save">Not linked</span>
       <span class="save-status hidden" id="saveStatus">Saved</span>
@@ -5022,6 +5461,82 @@
         </div>
         <div class="companions-grid" id="companionsGrid"></div>
       </div><!-- /#page4View -->
+
+      <!-- =====================================================================
+           PAGE 5: CAMPAIGN & SESSION NOTES (APPENDIX)
+           ===================================================================== -->
+      <div class="sheet-page hidden is-empty" id="page5View">
+        <div class="notes-print-title">Campaign &amp; Session Notes</div>
+        <div class="notes-toolbar no-print">
+          <h2 class="notes-toolbar-title">Campaign &amp; Session Notes</h2>
+          <div class="notes-toolbar-actions">
+            <div class="notes-io-group" role="group" aria-label="Markdown import and export">
+              <input type="file" id="noteMdFileInput" accept=".md,.markdown,text/markdown,text/plain" multiple class="hidden" aria-label="Import Markdown note files" />
+              <button type="button" class="btn btn-sm" id="btnImportNotesMd" title="Import one or more .md note files">Import .md</button>
+              <button type="button" class="btn btn-sm" id="btnExportNoteMd" title="Download the selected note as a .md file" disabled>Export .md</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" id="btnAddNote">+ New Note</button>
+          </div>
+        </div>
+        <div class="notes-empty no-print" id="notesEmpty">
+          No campaign or session notes yet. Click <strong>+ New Note</strong> or <strong>Import .md</strong> above to start writing in Markdown.
+        </div>
+        <div class="notes-workspace hidden no-print" id="notesWorkspace">
+          <aside class="notes-sidebar" aria-label="Notes list">
+            <div class="notes-search-wrap">
+              <input type="text" id="notesSearchInput" placeholder="Search notes…" aria-label="Search campaign notes" />
+              <button type="button" class="spell-search-clear hidden" id="btnClearNotesSearch" title="Clear search" aria-label="Clear notes search">×</button>
+            </div>
+            <div class="notes-search-count" id="notesCount"></div>
+            <div class="notes-tag-bar hidden" id="notesTagBar" role="group" aria-label="Filter notes by tag"></div>
+            <div class="notes-list" id="notesList"></div>
+          </aside>
+          <section class="notes-editor-pane" aria-label="Note editor">
+            <div class="notes-editor-placeholder hidden" id="noteEditorPlaceholder">
+              Select a note on the left, or click <strong>+ New Note</strong> to create one.
+            </div>
+            <div id="noteEditorFields" class="notes-editor-fields hidden">
+              <div class="notes-editor-head">
+                <div class="notes-field title-field">
+                  <label for="fieldNoteTitle">Title</label>
+                  <input type="text" id="fieldNoteTitle" placeholder="Session 1 — Phandalin" />
+                </div>
+                <div class="notes-field tag-field">
+                  <label for="fieldNoteTag">Tag</label>
+                  <input type="text" id="fieldNoteTag" list="noteTagSuggestions" placeholder="Session, NPC…" />
+                  <datalist id="noteTagSuggestions">
+                    <option value="Session"></option>
+                    <option value="NPC"></option>
+                    <option value="Quest"></option>
+                    <option value="Location"></option>
+                    <option value="Lore"></option>
+                    <option value="Downtime"></option>
+                  </datalist>
+                </div>
+                <div class="notes-field date-field">
+                  <label for="fieldNoteDate">Date</label>
+                  <input type="text" id="fieldNoteDate" placeholder="e.g. 2026-12-19" />
+                </div>
+                <div class="notes-editor-actions">
+                  <button type="button" class="btn btn-xs" id="btnCopyNoteMd" title="Copy note as Markdown">Copy</button>
+                  <button type="button" class="btn btn-xs" id="btnMoveNoteUp" title="Move note up" aria-label="Move note up">↑</button>
+                  <button type="button" class="btn btn-xs" id="btnMoveNoteDown" title="Move note down" aria-label="Move note down">↓</button>
+                  <button type="button" class="btn btn-xs btn-ghost" id="btnDeleteNote" title="Delete note" aria-label="Delete note" style="color:var(--accent);">Delete</button>
+                </div>
+              </div>
+              <div class="notes-body-hint">
+                <span>Body (Markdown Live Preview)</span>
+                <span>Click any line to edit</span>
+              </div>
+              <div class="notes-body-wrap">
+                <textarea id="fieldNoteBody" placeholder="Click to start writing in Markdown (**bold**, - lists, ### headings)…"></textarea>
+                <div class="print-mirror note-body-mirror" data-mirror-for="fieldNoteBody"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="notes-print-list" id="notesPrintList"></div>
+      </div><!-- /#page5View -->
     </div>
   </main>
 
@@ -5201,7 +5716,7 @@
     </div>
   </div>
 
-  <script type="application/json" id="embeddedSampleData">{"format":"dnd5e-character-sheet","schemaVersion":9,"appVersion":"1.9.0","savedAt":"2026-12-18T21:32:31.000Z","character":{"name":"Lyra Vance","playerName":"Sample Player","classes":[{"name":"Fighter","level":3},{"name":"Wizard","level":2}],"background":"Sage","race":"High Elf","alignment":"NG","xp":6500,"inspiration":true,"proficiencyBonusOverride":null,"abilities":{"str":12,"dex":16,"con":14,"int":16,"wis":12,"cha":8},"savingThrows":{"str":true,"dex":false,"con":true,"int":false,"wis":false,"cha":false},"savingThrowOverrides":{},"skills":{"acrobatics":1,"animal_handling":0,"arcana":1,"athletics":0,"deception":0,"history":1,"insight":0,"intimidation":0,"investigation":2,"medicine":0,"nature":0,"perception":1,"performance":0,"persuasion":0,"religion":0,"sleight_of_hand":0,"stealth":1,"survival":0},"skillOverrides":{},"otherProficiencies":"**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan","combat":{"ac":19,"initiativeOverride":6,"speed":"30 ft","hpMax":40,"hpCurrent":34,"hpTemp":5,"hitDiceTotal":"3d10 + 2d6","hitDiceCurrent":"2d10 + 2d6","deathSaves":{"successes":2,"failures":1}},"attacks":[{"name":"Rapier +1","atkBonus":"+7","damageType":"1d8+4 piercing"},{"name":"Longbow","atkBonus":"+6","damageType":"1d8+3 piercing"},{"name":"Fire Bolt","atkBonus":"+6","damageType":"2d10 fire"},{"name":"Magic Missile","atkBonus":"Auto","damageType":"3 × (1d4+1) force"}],"attacksNotes":"**Fighting Style — Dueling:** +2 damage when wielding a melee weapon in one hand.\n**Spell Save DC:** 14 (INT) · **Spell Attack:** +6\n*Reaction:* `Shield` (+5 AC until start of next turn).","currency":{"cp":15,"sp":40,"ep":5,"gp":125,"pp":2},"equipment":"- **Breastplate** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- **Rapier +1** (*finesse*)\n- **Longbow** & 20 Arrows\n- **Ring of Protection** (*attuned*)\n- Spellbook & Component Pouch\n- Explorer's Pack\n- 2× Potion of Healing","personality":{"traits":"I analyze every battlefield like a chessboard before drawing my blade.","ideals":"Knowledge and discipline together can protect the innocent.","bonds":"My academy mentor vanished seeking an ancient Netherese vault.","flaws":"I sometimes overthink simple problems and hesitate to act."},"featuresAndTraits":"### High Elf Traits\n- **Darkvision** (60 ft)\n- **Fey Ancestry** — advantage vs. charmed; immune to magical sleep\n- **Trance** (4 hours of meditation)\n\n### Fighter (Battle Master 3)\n- **Second Wind** — Bonus Action, `1d10+3` HP (*1/Short Rest*)\n- **Action Surge** (*1/Short Rest*)\n- **Maneuvers** (`4d8`): Riposte, Precision Attack, Trip Attack\n\n### Wizard (War Magic 2)\n- **Arcane Recovery** — recover 1 lvl of slots (*1/Long Rest*)\n- **Tactical Wit** — +INT mod to Initiative *(override +6 active)*\n- **Arcane Deflection** — Reaction: `+2 AC` or `+4 Save`","details":{"age":"118","height":"5'7\"","weight":"132 lb","eyes":"Amber","skin":"Fair","hair":"Silver-blonde","appearance":"Wears a neatly tailored **slate-blue surcoat** over her breastplate, with her spellbook chained at her hip and an ornate *silver-inlaid rapier* at her side.","portrait":"","backstory":"### Evereska & the Academy\nTrained initially in the ceremonial bladeschools of **Evereska**, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\n### The Missing Mentor\nWhen her mentor **Archmage Seren** vanished while charting an ancient *Netherese vault*, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.\n\n> \"Prepare the board before the first blade is drawn.\"","allies":"- **Order of the Gilded Quill** — academy scholars\n- **Captain Maeve Harlan** — Phandalin town watch\n- **Barnaby** — anxious owlbear-loving cartographer","organizationName":"The Harpers","organizationSymbol":"","additionalFeatures":"**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)","treasure":"- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)"},"spellcasting":{"className":"Wizard","ability":"int","saveDcOverride":null,"attackBonusOverride":null,"preparedMaxOverride":null,"pactMagic":{"slotLevel":1,"slotsTotal":0,"slotsExpended":0},"cantrips":[{"name":"Fire Bolt","school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"Make a ranged spell attack at a creature or object within range. On a hit, the target takes **1d10 fire damage** (flammable unattended objects ignite).\n\n- **5th level:** `2d10` · **11th:** `3d10` · **17th:** `4d10`"},{"name":"Ray of Frost","school":"Evocation","castingTime":"1 action","range":"60 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"A frigid beam strikes toward a creature in range. Make a ranged spell attack; on a hit, it takes **1d8 cold damage** and its speed drops by **10 feet** until the start of your next turn.\n\n- **5th level:** `2d8` · **11th:** `3d8` · **17th:** `4d8`"},{"name":"Mage Hand","school":"Conjuration","castingTime":"1 action","range":"30 feet","components":"V, S","duration":"1 minute","ritual":false,"concentration":false,"materialCost":"","description":"Create a floating spectral hand that lasts until dismissed or moved more than 30 feet from you. As an action, move it up to 30 feet to manipulate objects, open unlocked containers, or pour out a vial (max **10 pounds**). It cannot attack, activate magic items, or carry more than 10 lb."},{"name":"Prestidigitation","school":"Transmutation","castingTime":"1 action","range":"10 feet","components":"V, S","duration":"Up to 1 hour","ritual":false,"concentration":false,"materialCost":"","description":"Perform minor magical tricks (up to three non-instantaneous effects active at once):\n- Harmless sensory effect (sparks, breeze, odor, faint sound)\n- Light or snuff a candle, torch, or small campfire\n- Clean or soil an object up to 1 cubic foot\n- Chill, warm, or flavor nonliving material for 1 hour\n- Make a small mark or symbol appear for 1 hour"}],"levels":{"1":{"slotsTotal":3,"slotsExpended":1,"spells":[{"name":"Shield","prepared":true,"school":"Abjuration","castingTime":"1 reaction","range":"Self","components":"V, S","duration":"1 round","ritual":false,"concentration":false,"materialCost":"","description":"Cast when hit by an attack or targeted by *magic missile*. Until the start of your next turn, gain a **+5 bonus to AC** (including against the triggering attack) and take **no damage from *magic missile***."},{"name":"Magic Missile","prepared":true,"school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"Create **3 glowing darts** of magical force. Each strikes a creature of your choice that you can see automatically for **`1d4 + 1` force damage**.\n\n*At Higher Levels:* +1 dart per slot level above 1st."},{"name":"Feather Fall","prepared":true,"school":"Transmutation","castingTime":"1 reaction","range":"60 feet","components":"V, M (a small feather or piece of down)","duration":"1 minute","ritual":false,"concentration":false,"materialCost":"","description":"Choose up to **5 falling creatures** within range. Their rate of descent slows to **60 feet per round** until the spell ends. If a creature lands before the spell ends, it takes no falling damage and lands on its feet."},{"name":"Find Familiar","prepared":false,"school":"Conjuration","castingTime":"1 hour","range":"10 feet","components":"V, S, M (10 gp charcoal, incense, herbs)","duration":"Instantaneous","ritual":true,"concentration":false,"materialCost":"10 gp charcoal, incense, herbs","description":"Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you."},{"name":"Detect Magic","prepared":false,"school":"Divination","castingTime":"1 action","range":"Self","components":"V, S","duration":"Concentration, up to 10 minutes","ritual":true,"concentration":true,"materialCost":"","description":"Sense the presence of magic within **30 feet**. As an action, see a faint aura around any visible creature or object bearing magic and learn its school of magic, if any.\n\n*Blocked by:* 1 ft of stone, 1 in of common metal, thin lead, or 3 ft of wood/dirt."}]},"2":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"3":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"4":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"5":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"6":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"7":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"8":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"9":{"slotsTotal":0,"slotsExpended":0,"spells":[]}}},"status":{"exhaustion":0,"conditions":[],"concentration":""},"resources":[{"id":"res_1","name":"Second Wind","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_2","name":"Action Surge","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_3","name":"Maneuver Dice (d8)","current":3,"max":4,"resetOn":"short","display":"pips"},{"id":"res_4","name":"Arcane Recovery","current":1,"max":1,"resetOn":"long","display":"pips"}],"companions":[{"id":"cmp_1","name":"Vesper","kind":"Familiar","creatureType":"Tiny fey (owl, CR 0)","ac":11,"hpCurrent":1,"hpMax":1,"speed":"5 ft, fly 60 ft","abilities":{"str":3,"dex":13,"con":8,"int":2,"wis":12,"cha":7},"senses":"Darkvision 120 ft, Passive Perception 13","skills":"Perception +3, Stealth +3","traits":"- **Flyby:** Does not provoke opportunity attacks when flying out of reach.\n- **Keen Hearing and Sight:** Advantage on Perception checks relying on hearing or sight.\n- **Talons:** Melee +3 to hit, reach 5 ft, **1 slashing** damage."}]},"extensions":{}}</script>
+  <script type="application/json" id="embeddedSampleData">{"format":"dnd5e-character-sheet","schemaVersion":10,"appVersion":"1.10.0","savedAt":"2026-12-18T21:32:31.000Z","character":{"name":"Lyra Vance","playerName":"Sample Player","classes":[{"name":"Fighter","level":3},{"name":"Wizard","level":2}],"background":"Sage","race":"High Elf","alignment":"NG","xp":6500,"inspiration":true,"proficiencyBonusOverride":null,"abilities":{"str":12,"dex":16,"con":14,"int":16,"wis":12,"cha":8},"savingThrows":{"str":true,"dex":false,"con":true,"int":false,"wis":false,"cha":false},"savingThrowOverrides":{},"skills":{"acrobatics":1,"animal_handling":0,"arcana":1,"athletics":0,"deception":0,"history":1,"insight":0,"intimidation":0,"investigation":2,"medicine":0,"nature":0,"perception":1,"performance":0,"persuasion":0,"religion":0,"sleight_of_hand":0,"stealth":1,"survival":0},"skillOverrides":{},"otherProficiencies":"**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan","combat":{"ac":19,"initiativeOverride":6,"speed":"30 ft","hpMax":40,"hpCurrent":34,"hpTemp":5,"hitDiceTotal":"3d10 + 2d6","hitDiceCurrent":"2d10 + 2d6","deathSaves":{"successes":2,"failures":1}},"attacks":[{"name":"Rapier +1","atkBonus":"+7","damageType":"1d8+4 piercing"},{"name":"Longbow","atkBonus":"+6","damageType":"1d8+3 piercing"},{"name":"Fire Bolt","atkBonus":"+6","damageType":"2d10 fire"},{"name":"Magic Missile","atkBonus":"Auto","damageType":"3 × (1d4+1) force"}],"attacksNotes":"**Fighting Style — Dueling:** +2 damage when wielding a melee weapon in one hand.\n**Spell Save DC:** 14 (INT) · **Spell Attack:** +6\n*Reaction:* `Shield` (+5 AC until start of next turn).","currency":{"cp":15,"sp":40,"ep":5,"gp":125,"pp":2},"equipment":"- **Breastplate** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- **Rapier +1** (*finesse*)\n- **Longbow** & 20 Arrows\n- **Ring of Protection** (*attuned*)\n- Spellbook & Component Pouch\n- Explorer's Pack\n- 2× Potion of Healing","personality":{"traits":"I analyze every battlefield like a chessboard before drawing my blade.","ideals":"Knowledge and discipline together can protect the innocent.","bonds":"My academy mentor vanished seeking an ancient Netherese vault.","flaws":"I sometimes overthink simple problems and hesitate to act."},"featuresAndTraits":"### High Elf Traits\n- **Darkvision** (60 ft)\n- **Fey Ancestry** — advantage vs. charmed; immune to magical sleep\n- **Trance** (4 hours of meditation)\n\n### Fighter (Battle Master 3)\n- **Second Wind** — Bonus Action, `1d10+3` HP (*1/Short Rest*)\n- **Action Surge** (*1/Short Rest*)\n- **Maneuvers** (`4d8`): Riposte, Precision Attack, Trip Attack\n\n### Wizard (War Magic 2)\n- **Arcane Recovery** — recover 1 lvl of slots (*1/Long Rest*)\n- **Tactical Wit** — +INT mod to Initiative *(override +6 active)*\n- **Arcane Deflection** — Reaction: `+2 AC` or `+4 Save`","details":{"age":"118","height":"5'7\"","weight":"132 lb","eyes":"Amber","skin":"Fair","hair":"Silver-blonde","appearance":"Wears a neatly tailored **slate-blue surcoat** over her breastplate, with her spellbook chained at her hip and an ornate *silver-inlaid rapier* at her side.","portrait":"","backstory":"### Evereska & the Academy\nTrained initially in the ceremonial bladeschools of **Evereska**, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\n### The Missing Mentor\nWhen her mentor **Archmage Seren** vanished while charting an ancient *Netherese vault*, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.\n\n> \"Prepare the board before the first blade is drawn.\"","allies":"- **Order of the Gilded Quill** — academy scholars\n- **Captain Maeve Harlan** — Phandalin town watch\n- **Barnaby** — anxious owlbear-loving cartographer","organizationName":"The Harpers","organizationSymbol":"","additionalFeatures":"**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)","treasure":"- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)"},"spellcasting":{"className":"Wizard","ability":"int","saveDcOverride":null,"attackBonusOverride":null,"preparedMaxOverride":null,"pactMagic":{"slotLevel":1,"slotsTotal":0,"slotsExpended":0},"cantrips":[{"name":"Fire Bolt","school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"Make a ranged spell attack at a creature or object within range. On a hit, the target takes **1d10 fire damage** (flammable unattended objects ignite).\n\n- **5th level:** `2d10` · **11th:** `3d10` · **17th:** `4d10`"},{"name":"Ray of Frost","school":"Evocation","castingTime":"1 action","range":"60 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"A frigid beam strikes toward a creature in range. Make a ranged spell attack; on a hit, it takes **1d8 cold damage** and its speed drops by **10 feet** until the start of your next turn.\n\n- **5th level:** `2d8` · **11th:** `3d8` · **17th:** `4d8`"},{"name":"Mage Hand","school":"Conjuration","castingTime":"1 action","range":"30 feet","components":"V, S","duration":"1 minute","ritual":false,"concentration":false,"materialCost":"","description":"Create a floating spectral hand that lasts until dismissed or moved more than 30 feet from you. As an action, move it up to 30 feet to manipulate objects, open unlocked containers, or pour out a vial (max **10 pounds**). It cannot attack, activate magic items, or carry more than 10 lb."},{"name":"Prestidigitation","school":"Transmutation","castingTime":"1 action","range":"10 feet","components":"V, S","duration":"Up to 1 hour","ritual":false,"concentration":false,"materialCost":"","description":"Perform minor magical tricks (up to three non-instantaneous effects active at once):\n- Harmless sensory effect (sparks, breeze, odor, faint sound)\n- Light or snuff a candle, torch, or small campfire\n- Clean or soil an object up to 1 cubic foot\n- Chill, warm, or flavor nonliving material for 1 hour\n- Make a small mark or symbol appear for 1 hour"}],"levels":{"1":{"slotsTotal":3,"slotsExpended":1,"spells":[{"name":"Shield","prepared":true,"school":"Abjuration","castingTime":"1 reaction","range":"Self","components":"V, S","duration":"1 round","ritual":false,"concentration":false,"materialCost":"","description":"Cast when hit by an attack or targeted by *magic missile*. Until the start of your next turn, gain a **+5 bonus to AC** (including against the triggering attack) and take **no damage from *magic missile***."},{"name":"Magic Missile","prepared":true,"school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"Create **3 glowing darts** of magical force. Each strikes a creature of your choice that you can see automatically for **`1d4 + 1` force damage**.\n\n*At Higher Levels:* +1 dart per slot level above 1st."},{"name":"Feather Fall","prepared":true,"school":"Transmutation","castingTime":"1 reaction","range":"60 feet","components":"V, M (a small feather or piece of down)","duration":"1 minute","ritual":false,"concentration":false,"materialCost":"","description":"Choose up to **5 falling creatures** within range. Their rate of descent slows to **60 feet per round** until the spell ends. If a creature lands before the spell ends, it takes no falling damage and lands on its feet."},{"name":"Find Familiar","prepared":false,"school":"Conjuration","castingTime":"1 hour","range":"10 feet","components":"V, S, M (10 gp charcoal, incense, herbs)","duration":"Instantaneous","ritual":true,"concentration":false,"materialCost":"10 gp charcoal, incense, herbs","description":"Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you."},{"name":"Detect Magic","prepared":false,"school":"Divination","castingTime":"1 action","range":"Self","components":"V, S","duration":"Concentration, up to 10 minutes","ritual":true,"concentration":true,"materialCost":"","description":"Sense the presence of magic within **30 feet**. As an action, see a faint aura around any visible creature or object bearing magic and learn its school of magic, if any.\n\n*Blocked by:* 1 ft of stone, 1 in of common metal, thin lead, or 3 ft of wood/dirt."}]},"2":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"3":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"4":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"5":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"6":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"7":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"8":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"9":{"slotsTotal":0,"slotsExpended":0,"spells":[]}}},"status":{"exhaustion":0,"conditions":[],"concentration":""},"resources":[{"id":"res_1","name":"Second Wind","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_2","name":"Action Surge","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_3","name":"Maneuver Dice (d8)","current":3,"max":4,"resetOn":"short","display":"pips"},{"id":"res_4","name":"Arcane Recovery","current":1,"max":1,"resetOn":"long","display":"pips"}],"companions":[{"id":"cmp_1","name":"Vesper","kind":"Familiar","creatureType":"Tiny fey (owl, CR 0)","ac":11,"hpCurrent":1,"hpMax":1,"speed":"5 ft, fly 60 ft","abilities":{"str":3,"dex":13,"con":8,"int":2,"wis":12,"cha":7},"senses":"Darkvision 120 ft, Passive Perception 13","skills":"Perception +3, Stealth +3","traits":"- **Flyby:** Does not provoke opportunity attacks when flying out of reach.\n- **Keen Hearing and Sight:** Advantage on Perception checks relying on hearing or sight.\n- **Talons:** Melee +3 to hit, reach 5 ft, **1 slashing** damage."}],"notes":[{"id":"note_1","title":"Session 1 — Road to Phandalin","tag":"Session","date":"2026-12-19","body":"### Summary\nEscorted a supply wagon into **Phandalin** and checked in with **Captain Maeve Harlan** at the town watch post.\n\n- **Vesper** spotted fresh tracks near the eastern treeline before dusk.\n- Purchased dry rations and ink for copying scrolls.\n- Follow up on [[Archmage Seren's Ledger]]."},{"id":"note_2","title":"Archmage Seren's Ledger","tag":"Quest","date":"Ongoing","body":"### Clues Translated (`14 / 30` hours)\n- [x] Decode the outer seal of the **Netherese vault**\n- [ ] Ask **Barnaby** to cross-check older survey maps at the inn\n\n> \"When the ink fades, read the margins.\""}]},"extensions":{}}</script>
 
   <!-- =========================================================================
        APPLICATION SCRIPT (NO localStorage — VERSIONED JSON + FILE SYSTEM API)
@@ -5214,8 +5729,8 @@
          1. SCHEMA CONSTANTS & 5E REFERENCE DATA
          ----------------------------------------------------------------------- */
       const FORMAT_ID = 'dnd5e-character-sheet';
-      const SCHEMA_VERSION = 9;
-      const APP_VERSION = '1.9.0';
+      const SCHEMA_VERSION = 10;
+      const APP_VERSION = '1.10.0';
       const PUBLIC_SHARE_URL = 'https://nick-kraus.github.io/5echar/';
 
       const ABILITIES = [
@@ -5275,6 +5790,14 @@
           stash(`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`)
         );
 
+        // 2b. Stash Obsidian-style note links: [[Note Title]] or [[Note Title|Label]]
+        out = out.replace(/\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g, (_, target, alias) => {
+          const cleanTarget = target.trim();
+          const display = (alias || target).trim();
+          if (!cleanTarget) return `[[${target}]]`;
+          return stash(`<button type="button" class="md-wikilink" data-wikilink="${cleanTarget}" title="Open note: ${cleanTarget}">${display}</button>`);
+        });
+
         // 3. Emphasis, bold, strikethrough (handles nested *italic* inside **bold**)
         out = out.replace(/(?<!\*)\*\*\*((?:(?!\*\*\*).)+)\*\*\*(?!\*)/g, '<strong><em>$1</em></strong>');
         out = out.replace(/\*\*((?:(?!\*\*).)+?)\*\*(\*?)/g, (_, inner, trail) => `<strong>${inner}${trail}</strong>`);
@@ -5306,6 +5829,12 @@
         const quoteMatch = line.match(/^\s*>\s?(.*)$/);
         if (quoteMatch) {
           return `<span class="md-l-quote">${formatMarkdownInline(escHtml(quoteMatch[1]))}</span>`;
+        }
+
+        const taskMatch = line.match(/^\s*[-*•]\s+\[([ xX])\]\s+(.*)$/);
+        if (taskMatch) {
+          const checked = taskMatch[1].toLowerCase() === 'x';
+          return `<span class="md-l-task${checked ? ' is-done' : ''}"><span class="md-l-check">${checked ? '☑' : '☐'}</span><span>${formatMarkdownInline(escHtml(taskMatch[2]))}</span></span>`;
         }
 
         const ulMatch = line.match(/^\s*[-*•]\s+(.*)$/);
@@ -5342,7 +5871,13 @@
         };
         const flushList = () => {
           if (!listType || !listItems.length) return;
-          blocks.push(`<${listType}>${listItems.map(it => `<li${attr(it.line)}>${formatMarkdownInline(escHtml(it.text))}</li>`).join('')}</${listType}>`);
+          if (listType === 'task') {
+            blocks.push(`<ul class="md-task-list">${listItems.map(it =>
+              `<li class="md-task-item${it.done ? ' is-done' : ''}"${attr(it.line)}><input type="checkbox" class="md-task-cb" data-task-line="${it.line}"${it.done ? ' checked' : ''} aria-label="Toggle checklist item" /><span>${formatMarkdownInline(escHtml(it.text))}</span></li>`
+            ).join('')}</ul>`);
+          } else {
+            blocks.push(`<${listType}>${listItems.map(it => `<li${attr(it.line)}>${formatMarkdownInline(escHtml(it.text))}</li>`).join('')}</${listType}>`);
+          }
           listType = null;
           listItems = [];
         };
@@ -5384,6 +5919,18 @@
             continue;
           }
 
+          const taskMatch = line.match(/^\s*[-*•]\s+\[([ xX])\]\s+(.*)$/);
+          if (taskMatch) {
+            flushPara();
+            flushQuote();
+            if (listType !== 'task') {
+              flushList();
+              listType = 'task';
+            }
+            listItems.push({ line: idx, done: taskMatch[1].toLowerCase() === 'x', text: taskMatch[2] });
+            continue;
+          }
+
           const ulMatch = line.match(/^\s*[-*•]\s+(.*)$/);
           if (ulMatch) {
             flushPara();
@@ -5416,6 +5963,15 @@
 
         flushAll();
         return blocks.join('\n');
+      }
+
+      function toggleMarkdownTaskLine(rawText, lineIdx) {
+        const lines = String(rawText ?? '').replace(/\r\n?/g, '\n').split('\n');
+        if (lineIdx < 0 || lineIdx >= lines.length) return String(rawText ?? '');
+        lines[lineIdx] = lines[lineIdx].replace(/^(\s*[-*•]\s+)\[([ xX])\](\s+)/, (_, prefix, state, sp) =>
+          `${prefix}[${state.toLowerCase() === 'x' ? ' ' : 'x'}]${sp}`
+        );
+        return lines.join('\n');
       }
       const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
       const toNum = (v, fallback = 0) => {
@@ -5545,6 +6101,17 @@
                   slotsExpended: oldPact.slotsExpended === undefined ? 0 : oldPact.slotsExpended
                 }
               }
+            }
+          };
+        },
+        9: env => {
+          const oldChar = isPlainObject(env.character) ? env.character : {};
+          return {
+            ...env,
+            schemaVersion: 10,
+            character: {
+              ...oldChar,
+              notes: Array.isArray(oldChar.notes) ? oldChar.notes : []
             }
           };
         }
@@ -5891,6 +6458,262 @@
         return `cmp_${n}`;
       }
 
+      function normalizeNoteEntry(raw, fallbackIdx = 0) {
+        const src = isPlainObject(raw) ? raw : {};
+        const id = String(src.id || '').trim() || `note_${fallbackIdx + 1}`;
+        return {
+          ...deepClone(src),
+          id,
+          title: String(src.title ?? ''),
+          tag: String(src.tag ?? '').trim(),
+          date: String(src.date ?? '').trim(),
+          body: String(src.body ?? '')
+        };
+      }
+
+      function makeUniqueNoteId(existingList) {
+        const used = new Set((existingList || []).map(n => n.id));
+        let i = 1;
+        while (used.has(`note_${i}`)) i++;
+        return `note_${i}`;
+      }
+
+      function editDistanceBounded(a, b, maxDist) {
+        const al = a.length;
+        const bl = b.length;
+        if (Math.abs(al - bl) > maxDist) return maxDist + 1;
+        if (al === 0) return bl;
+        if (bl === 0) return al;
+        let prev2 = null;
+        let prev = new Array(bl + 1);
+        for (let j = 0; j <= bl; j++) prev[j] = j;
+        for (let i = 1; i <= al; i++) {
+          const cur = new Array(bl + 1);
+          cur[0] = i;
+          let rowMin = cur[0];
+          const ca = a.charCodeAt(i - 1);
+          for (let j = 1; j <= bl; j++) {
+            const cb = b.charCodeAt(j - 1);
+            const cost = ca === cb ? 0 : 1;
+            let val = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+            if (prev2 && i > 1 && j > 1 && ca === b.charCodeAt(j - 2) && a.charCodeAt(i - 2) === cb) {
+              val = Math.min(val, prev2[j - 2] + 1);
+            }
+            cur[j] = val;
+            if (val < rowMin) rowMin = val;
+          }
+          if (rowMin > maxDist) return maxDist + 1;
+          prev2 = prev;
+          prev = cur;
+        }
+        return prev[bl];
+      }
+
+      function fuzzyFieldTokenScore(text, token, weight) {
+        if (!text) return 0;
+        const idx = text.indexOf(token);
+        if (idx >= 0) {
+          const atWordStart = idx === 0 || !/[a-z0-9]/.test(text[idx - 1]);
+          return weight * (atWordStart ? 10 : 7);
+        }
+        const tLen = token.length;
+        if (tLen < 2) return 0;
+        const words = text.split(/[^a-z0-9]+/);
+        let bestScore = 0;
+        const fullMaxDist = tLen >= 7 ? 2 : tLen >= 4 ? 1 : 0;
+
+        for (const w of words) {
+          if (!w) continue;
+
+          // 1. Full-word fuzzy match (for 4+ char queries)
+          if (fullMaxDist > 0) {
+            const d = editDistanceBounded(token, w, fullMaxDist);
+            if (d <= fullMaxDist) {
+              const s = weight * (d === 1 ? 4 : 2);
+              if (s > bestScore) bestScore = s;
+              continue;
+            }
+          }
+
+          // 2. Dynamic prefix fuzzy match while typing (e.g. "phu" -> "phandalin", "phund" -> "phandalin")
+          if (w.length > tLen) {
+            if (tLen <= 3) {
+              if (w.length >= 5 && w[0] === token[0]) {
+                const d = editDistanceBounded(token, w.slice(0, tLen), 1);
+                if (d === 1) {
+                  const s = weight * 3;
+                  if (s > bestScore) bestScore = s;
+                }
+              }
+            } else {
+              const pMaxDist = tLen >= 7 ? 2 : 1;
+              const prefixLens = [tLen];
+              if (tLen >= 5) prefixLens.push(tLen - 1);
+              if (w.length >= tLen + 1) prefixLens.push(tLen + 1);
+              for (const pLen of prefixLens) {
+                if (pLen <= 0 || pLen > w.length) continue;
+                const d = editDistanceBounded(token, w.slice(0, pLen), pMaxDist);
+                if (d <= pMaxDist) {
+                  const s = weight * (d === 1 ? 3 : 1.5);
+                  if (s > bestScore) bestScore = s;
+                  break;
+                }
+              }
+            }
+          }
+        }
+        return bestScore;
+      }
+
+      function scoreNoteMatch(note, filterState) {
+        const activeTag = String(filterState?.tag || 'all').trim().toLowerCase();
+        if (activeTag && activeTag !== 'all') {
+          if (String(note?.tag || '').trim().toLowerCase() !== activeTag) return null;
+        }
+        const rawQuery = String(filterState?.query || '').trim().toLowerCase();
+        if (!rawQuery) return 1;
+        const tokens = rawQuery.split(/\s+/).filter(Boolean);
+        if (!tokens.length) return 1;
+
+        const fields = [
+          [String(note?.title ?? '').toLowerCase(), 4],
+          [String(note?.tag ?? '').toLowerCase(), 3],
+          [String(note?.date ?? '').toLowerCase(), 2],
+          [String(note?.body ?? '').toLowerCase(), 1]
+        ];
+
+        let total = 0;
+        for (const tok of tokens) {
+          let best = 0;
+          for (const [text, weight] of fields) {
+            const s = fuzzyFieldTokenScore(text, tok, weight);
+            if (s > best) best = s;
+          }
+          if (best === 0) return null;
+          total += best;
+        }
+        return total;
+      }
+
+      function matchesNoteFilter(note, filterState) {
+        return scoreNoteMatch(note, filterState) !== null;
+      }
+
+      function findNoteByWikilink(notes, target) {
+        const list = Array.isArray(notes) ? notes : [];
+        const needle = String(target || '').trim().toLowerCase();
+        if (!needle || !list.length) return null;
+        const exact = list.find(n => String(n?.title || '').trim().toLowerCase() === needle);
+        if (exact) return exact;
+        const tokens = needle.split(/\s+/).filter(Boolean);
+        let bestNote = null;
+        let bestScore = 0;
+        for (const n of list) {
+          const title = String(n?.title || '').trim().toLowerCase();
+          if (!title) continue;
+          let total = 0;
+          let matchedAll = true;
+          for (const tok of tokens) {
+            const s = fuzzyFieldTokenScore(title, tok, 1);
+            if (s === 0) { matchedAll = false; break; }
+            total += s;
+          }
+          if (matchedAll && total > bestScore) {
+            bestScore = total;
+            bestNote = n;
+          }
+        }
+        return bestNote;
+      }
+
+      function parseNoteFromMarkdown(rawText, fileName = '', fallbackDate = '') {
+        const normalized = String(rawText ?? '').replace(/\r\n?/g, '\n');
+        let body = normalized;
+        let title = '';
+        let tag = '';
+        let date = '';
+
+        const unquote = v => {
+          const t = String(v ?? '').trim();
+          if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+            return t.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, '\\').trim();
+          }
+          return t;
+        };
+
+        const fmMatch = body.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
+        if (fmMatch) {
+          body = body.slice(fmMatch[0].length);
+          for (const line of fmMatch[1].split('\n')) {
+            const kv = line.match(/^([a-zA-Z0-9_-]+)\s*:\s*(.*)$/);
+            if (!kv) continue;
+            const k = kv[1].toLowerCase();
+            const val = unquote(kv[2]);
+            if (k === 'title' && !title) title = val;
+            else if (k === 'tag' && !tag) tag = val;
+            else if (k === 'tags' && !tag) {
+              const cleaned = val.replace(/^\[|\]$/g, '').split(',')[0];
+              tag = unquote(cleaned);
+            } else if (k === 'date' && !date) date = val;
+          }
+        }
+
+        body = body.replace(/^\n+/, '');
+
+        if (!title) {
+          const h1 = body.match(/^#\s+([^\n]+)(?:\n|$)/);
+          if (h1) {
+            title = h1[1].trim();
+            body = body.slice(h1[0].length).replace(/^\n+/, '');
+          }
+        }
+
+        if (!title && fileName) {
+          title = String(fileName)
+            .replace(/\.(?:md|markdown|txt)$/i, '')
+            .replace(/[-_]+/g, ' ')
+            .trim();
+        }
+
+        if (!date && fallbackDate) date = String(fallbackDate).trim();
+        return {
+          title,
+          tag,
+          date,
+          body: body.replace(/\s+$/, '')
+        };
+      }
+
+      function serializeNoteToMarkdown(note, { frontmatter = true } = {}) {
+        const title = String(note?.title ?? '').trim() || 'Untitled Note';
+        const tag = String(note?.tag ?? '').trim();
+        const date = String(note?.date ?? '').trim();
+        const body = String(note?.body ?? '').replace(/\r\n?/g, '\n');
+
+        if (frontmatter) {
+          const escYaml = v => `"${String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+          const meta = ['---', `title: ${escYaml(title)}`];
+          if (tag) meta.push(`tag: ${escYaml(tag)}`);
+          if (date) meta.push(`date: ${escYaml(date)}`);
+          meta.push('---', '');
+          return body ? `${meta.join('\n')}\n${body}\n` : `${meta.join('\n')}\n`;
+        }
+
+        const header = [`# ${title}`];
+        const parts = [tag, date].filter(Boolean);
+        if (parts.length) header.push(`*${parts.join(' · ')}*`);
+        return body ? `${header.join('\n')}\n\n${body}\n` : `${header.join('\n')}\n`;
+      }
+
+      function makeNoteSlug(title) {
+        const base = String(title || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 60);
+        return `${base || 'note'}.md`;
+      }
+
       function createDefaultStatus() {
         return {
           exhaustion: 0,
@@ -6019,7 +6842,8 @@
           spellcasting: createDefaultSpellcasting(),
           status: createDefaultStatus(),
           resources: [],
-          companions: []
+          companions: [],
+          notes: []
         };
       }
 
@@ -6244,6 +7068,9 @@
             : [],
           companions: Array.isArray(src.companions)
             ? src.companions.map((entry, idx) => normalizeCompanionEntry(entry, idx))
+            : [],
+          notes: Array.isArray(src.notes)
+            ? src.notes.map((entry, idx) => normalizeNoteEntry(entry, idx))
             : []
         };
       }
@@ -6450,6 +7277,9 @@
               : [],
             companions: Array.isArray(char.companions)
               ? char.companions.map((entry, idx) => normalizeCompanionEntry(entry, idx))
+              : [],
+            notes: Array.isArray(char.notes)
+              ? char.notes.map((entry, idx) => normalizeNoteEntry(entry, idx))
               : []
           },
           extensions: isPlainObject(baseEnv.extensions) ? baseEnv.extensions : {}
@@ -6592,10 +7422,21 @@
         if (mode === 'concentration' && !Boolean(sp?.concentration)) return false;
 
         if (query) {
-          const hay = [sp?.name, sp?.school, sp?.components, sp?.materialCost]
-            .map(v => String(v ?? '').toLowerCase())
-            .join(' ');
-          if (!hay.includes(query)) return false;
+          const tokens = query.split(/\s+/).filter(Boolean);
+          const fields = [
+            [String(sp?.name ?? '').toLowerCase(), 4],
+            [String(sp?.school ?? '').toLowerCase(), 3],
+            [String(sp?.components ?? '').toLowerCase(), 2],
+            [String(sp?.materialCost ?? '').toLowerCase(), 1]
+          ];
+          for (const tok of tokens) {
+            let best = 0;
+            for (const [text, weight] of fields) {
+              const s = fuzzyFieldTokenScore(text, tok, weight);
+              if (s > best) best = s;
+            }
+            if (best === 0) return false;
+          }
         }
         return true;
       }
@@ -7288,7 +8129,7 @@
           tabId: state.tabId || ensureSessionTabId(),
           rawEnvelope: JSON.stringify(envelope),
           isDirty: Boolean(state.isDirty),
-          activePage: [1, 2, 3, 4].includes(state.activePage) ? state.activePage : 1,
+          activePage: [1, 2, 3, 4, 5].includes(state.activePage) ? state.activePage : 1,
           fileName: String(state.fileName || ''),
           hasHandle: Boolean(state.hasHandle),
           fileLastModified: Number(state.fileLastModified) || 0
@@ -7304,7 +8145,7 @@
             tabId: String(obj.tabId || ''),
             rawEnvelope: obj.rawEnvelope,
             isDirty: Boolean(obj.isDirty),
-            activePage: [1, 2, 3, 4].includes(obj.activePage) ? obj.activePage : 1,
+            activePage: [1, 2, 3, 4, 5].includes(obj.activePage) ? obj.activePage : 1,
             fileName: String(obj.fileName || ''),
             hasHandle: Boolean(obj.hasHandle),
             fileLastModified: Number(obj.fileLastModified) || 0
@@ -7523,11 +8364,12 @@
       }
 
       function setActivePage(pageNum) {
-        activePage = [1, 2, 3, 4].includes(pageNum) ? pageNum : 1;
+        activePage = [1, 2, 3, 4, 5].includes(pageNum) ? pageNum : 1;
         $('page1View').classList.toggle('hidden', activePage !== 1);
         $('page2View').classList.toggle('hidden', activePage !== 2);
         $('page3View').classList.toggle('hidden', activePage !== 3);
         $('page4View').classList.toggle('hidden', activePage !== 4);
+        $('page5View').classList.toggle('hidden', activePage !== 5);
         document.querySelectorAll('.page-tab-btn').forEach(btn => {
           const isMatch = Number(btn.dataset.page) === activePage;
           btn.classList.toggle('active', isMatch);
@@ -7789,6 +8631,7 @@
       function syncPrintMirrors() {
         closeLiveEditors.forEach(fn => fn());
         document.querySelectorAll('.print-mirror[data-mirror-for]').forEach(renderMirrorDiv);
+        renderNotesPrintList();
       }
 
       function autoSizeLineInput(inp) {
@@ -7889,11 +8732,18 @@
                     const before = lines[idx].slice(0, pos);
                     const after = lines[idx].slice(end);
 
-                    // Auto-continue list or quote prefixes like Obsidian
+                    // Auto-continue task, list, or quote prefixes like Obsidian
+                    const taskPrefix = before.match(/^(\s*[-*•]\s+\[)[ xX](\]\s+)(.*)$/);
                     const ulPrefix = before.match(/^(\s*[-*•]\s+)(.*)$/);
                     const olPrefix = before.match(/^(\s*)(\d+)([.)]\s+)(.*)$/);
                     const qtPrefix = before.match(/^(\s*>\s+)(.*)$/);
 
+                    if (taskPrefix && !taskPrefix[3].trim() && !after.trim()) {
+                      lines[idx] = '';
+                      syncToSource();
+                      renderLive(idx, 0);
+                      return;
+                    }
                     if (ulPrefix && !ulPrefix[2].trim() && !after.trim()) {
                       lines[idx] = '';
                       syncToSource();
@@ -7914,7 +8764,8 @@
                     }
 
                     let nextPrefix = '';
-                    if (ulPrefix) nextPrefix = ulPrefix[1];
+                    if (taskPrefix) nextPrefix = `${taskPrefix[1]} ${taskPrefix[2]}`;
+                    else if (ulPrefix) nextPrefix = ulPrefix[1];
                     else if (olPrefix) nextPrefix = `${olPrefix[1]}${Number(olPrefix[2]) + 1}${olPrefix[3]}`;
                     else if (qtPrefix) nextPrefix = qtPrefix[1];
 
@@ -8019,7 +8870,28 @@
           };
 
           div.addEventListener('click', e => {
-            if (e.target && e.target.closest && e.target.closest('a')) return;
+            if (e.target && e.target.closest) {
+              if (e.target.closest('a')) return;
+              const wikiBtn = e.target.closest('.md-wikilink');
+              if (wikiBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                openNoteByWikilink(wikiBtn.dataset.wikilink || '');
+                return;
+              }
+              const cb = e.target.closest('.md-task-cb');
+              if (cb) {
+                e.stopPropagation();
+                const lineIdx = Number(cb.dataset.taskLine);
+                if (Number.isInteger(lineIdx)) {
+                  ta.value = toggleMarkdownTaskLine(ta.value, lineIdx);
+                  ta.dispatchEvent(new Event('input', { bubbles: true }));
+                  renderMirrorDiv(div);
+                  setDirty(true, undefined, { immediate: true });
+                }
+                return;
+              }
+            }
             const clickedBlock = e.target && e.target.closest ? e.target.closest('[data-src-line]') : null;
             const rawLines = (ta.value || '').replace(/\r\n?/g, '\n').split('\n');
             const targetLine = clickedBlock
@@ -8268,6 +9140,254 @@
             fxBox.innerHTML = `<strong>Active Effects</strong><ul>${lines.join('')}</ul>`;
           }
         }
+      }
+
+      const noteFilterState = { query: '', tag: 'all' };
+      let selectedNoteId = null;
+
+      function resetNotesUiState() {
+        noteFilterState.query = '';
+        noteFilterState.tag = 'all';
+        selectedNoteId = null;
+        const inp = $('notesSearchInput');
+        if (inp) inp.value = '';
+      }
+
+      function openNoteByWikilink(target) {
+        if (!character || !Array.isArray(character.notes)) return;
+        const match = findNoteByWikilink(character.notes, target);
+        if (!match) {
+          showNotice(`No note found matching "[[${target}]]".`, 'warning');
+          return;
+        }
+        noteFilterState.query = '';
+        noteFilterState.tag = 'all';
+        const inp = $('notesSearchInput');
+        if (inp) inp.value = '';
+        selectedNoteId = match.id;
+        setActivePage(5);
+        renderNotes({ forceCloseLive: true });
+      }
+
+      function renderNotesPrintList() {
+        const container = $('notesPrintList');
+        if (!container || !character) return;
+        const notes = Array.isArray(character.notes) ? character.notes : [];
+        if (notes.length === 0) {
+          container.innerHTML = '';
+          return;
+        }
+        container.innerHTML = notes.map(n => {
+          const title = escHtml(n.title.trim() || 'Untitled Note');
+          const metaParts = [];
+          if (n.tag) metaParts.push(escHtml(n.tag));
+          if (n.date) metaParts.push(escHtml(n.date));
+          const bodyHtml = n.body && n.body.trim()
+            ? renderMarkdown(n.body)
+            : '<p style="color:#666;font-style:italic;">No content.</p>';
+          return `
+            <article class="note-print-card">
+              <div class="note-print-head">
+                <div class="note-print-title">${title}</div>
+                ${metaParts.length ? `<div class="note-print-meta">${metaParts.join(' · ')}</div>` : ''}
+              </div>
+              <div class="note-print-body">${bodyHtml}</div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function getNoteExcerpt(body) {
+        const plain = String(body || '')
+          .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, t, a) => a || t)
+          .replace(/^\s*[-*•]\s+\[[ xX]\]\s+/gm, '')
+          .replace(/[#>*_`~-]/g, ' ')
+          .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+          .replace(/\s+/g, ' ')
+          .trim();
+        return plain || 'Empty note';
+      }
+
+      function syncSelectedNoteEditor(notes, { forceCloseLive = false } = {}) {
+        const fields = $('noteEditorFields');
+        const placeholder = $('noteEditorPlaceholder');
+        if (!fields || !placeholder) return;
+
+        const idx = notes.findIndex(n => n.id === selectedNoteId);
+        const exportBtn = $('btnExportNoteMd');
+        if (exportBtn) exportBtn.disabled = idx < 0;
+        if (idx < 0) {
+          fields.classList.add('hidden');
+          placeholder.classList.remove('hidden');
+          return;
+        }
+        const note = notes[idx];
+        placeholder.classList.add('hidden');
+        fields.classList.remove('hidden');
+
+        if (forceCloseLive) {
+          closeLiveEditors.forEach(fn => fn());
+        }
+
+        const titleInp = $('fieldNoteTitle');
+        const tagInp = $('fieldNoteTag');
+        const dateInp = $('fieldNoteDate');
+        const bodyTa = $('fieldNoteBody');
+
+        if (titleInp && document.activeElement !== titleInp) titleInp.value = note.title;
+        if (tagInp && document.activeElement !== tagInp) tagInp.value = note.tag;
+        if (dateInp && document.activeElement !== dateInp) dateInp.value = note.date;
+        if (bodyTa && bodyTa.value !== note.body) {
+          bodyTa.value = note.body;
+        }
+        const bodyMirror = document.querySelector('.print-mirror[data-mirror-for="fieldNoteBody"]');
+        if (bodyMirror && (forceCloseLive || !bodyMirror.classList.contains('hidden'))) {
+          renderMirrorDiv(bodyMirror);
+        }
+
+        $('btnMoveNoteUp').disabled = idx === 0;
+        $('btnMoveNoteDown').disabled = idx === notes.length - 1;
+      }
+
+      function renderNotes({ forceCloseLive = false } = {}) {
+        if (!character) return;
+        const page5 = $('page5View');
+        const empty = $('notesEmpty');
+        const workspace = $('notesWorkspace');
+        const listEl = $('notesList');
+        const tagBar = $('notesTagBar');
+        if (!page5 || !empty || !workspace || !listEl || !tagBar) return;
+
+        const notes = Array.isArray(character.notes) ? character.notes : [];
+        page5.classList.toggle('is-empty', notes.length === 0);
+        empty.classList.toggle('hidden', notes.length > 0);
+        workspace.classList.toggle('hidden', notes.length === 0);
+        renderNotesPrintList();
+
+        if (notes.length === 0) {
+          selectedNoteId = null;
+          listEl.innerHTML = '';
+          tagBar.innerHTML = '';
+          tagBar.classList.add('hidden');
+          syncSelectedNoteEditor(notes, { forceCloseLive: true });
+          return;
+        }
+
+        if (!notes.some(n => n.id === selectedNoteId)) {
+          selectedNoteId = notes[0].id;
+          forceCloseLive = true;
+        }
+
+        const uniqueTags = [];
+        const seenTags = new Set();
+        notes.forEach(n => {
+          const t = String(n.tag || '').trim();
+          const low = t.toLowerCase();
+          if (t && !seenTags.has(low)) {
+            seenTags.add(low);
+            uniqueTags.push(t);
+          }
+        });
+        uniqueTags.sort((a, b) => a.localeCompare(b));
+        if (noteFilterState.tag !== 'all' && !seenTags.has(noteFilterState.tag.toLowerCase())) {
+          noteFilterState.tag = 'all';
+        }
+
+        if (uniqueTags.length > 0) {
+          tagBar.classList.remove('hidden');
+          tagBar.innerHTML = '';
+          const allChip = document.createElement('button');
+          allChip.type = 'button';
+          allChip.className = `spell-chip${noteFilterState.tag === 'all' ? ' active' : ''}`;
+          allChip.textContent = 'All';
+          allChip.addEventListener('click', () => {
+            noteFilterState.tag = 'all';
+            renderNotes();
+          });
+          tagBar.appendChild(allChip);
+          uniqueTags.forEach(t => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = `spell-chip${noteFilterState.tag.toLowerCase() === t.toLowerCase() ? ' active' : ''}`;
+            chip.textContent = t;
+            chip.addEventListener('click', () => {
+              noteFilterState.tag = t;
+              renderNotes();
+            });
+            tagBar.appendChild(chip);
+          });
+        } else {
+          tagBar.classList.add('hidden');
+          tagBar.innerHTML = '';
+        }
+
+        const clearBtn = $('btnClearNotesSearch');
+        if (clearBtn) clearBtn.classList.toggle('hidden', !noteFilterState.query.trim());
+
+        const hasQuery = Boolean(noteFilterState.query.trim());
+        const isFiltered = hasQuery || noteFilterState.tag !== 'all';
+        const filtered = notes
+          .map((n, idx) => ({ note: n, idx, score: scoreNoteMatch(n, noteFilterState) }))
+          .filter(item => item.score !== null)
+          .sort((a, b) => (hasQuery && b.score !== a.score ? b.score - a.score : a.idx - b.idx))
+          .map(item => item.note);
+
+        const countEl = $('notesCount');
+        if (countEl) {
+          countEl.textContent = isFiltered
+            ? `${filtered.length} / ${notes.length} shown`
+            : `${notes.length} note${notes.length === 1 ? '' : 's'}`;
+        }
+        listEl.innerHTML = '';
+        if (filtered.length === 0) {
+          const emptyMsg = document.createElement('div');
+          emptyMsg.className = 'notes-list-empty';
+          emptyMsg.textContent = 'No matching notes.';
+          listEl.appendChild(emptyMsg);
+        } else {
+          filtered.forEach(note => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `note-list-item${note.id === selectedNoteId ? ' active' : ''}`;
+            btn.dataset.noteId = note.id;
+
+            const title = document.createElement('div');
+            title.className = `note-item-title${note.title.trim() ? '' : ' empty'}`;
+            title.textContent = note.title.trim() || 'Untitled Note';
+            btn.appendChild(title);
+
+            if (note.tag || note.date) {
+              const meta = document.createElement('div');
+              meta.className = 'note-item-meta';
+              if (note.tag) {
+                const pill = document.createElement('span');
+                pill.className = 'note-tag-pill';
+                pill.textContent = note.tag;
+                meta.appendChild(pill);
+              }
+              if (note.date) {
+                const dSpan = document.createElement('span');
+                dSpan.textContent = note.date;
+                meta.appendChild(dSpan);
+              }
+              btn.appendChild(meta);
+            }
+
+            const excerpt = document.createElement('div');
+            excerpt.className = 'note-item-excerpt';
+            excerpt.textContent = getNoteExcerpt(note.body);
+            btn.appendChild(excerpt);
+
+            btn.addEventListener('click', () => {
+              if (selectedNoteId === note.id) return;
+              selectedNoteId = note.id;
+              renderNotes({ forceCloseLive: true });
+            });
+            listEl.appendChild(btn);
+          });
+        }
+
+        syncSelectedNoteEditor(notes, { forceCloseLive });
       }
 
       const editingCompanionTraits = new Set();
@@ -9537,6 +10657,7 @@
         showPactBarEmpty = false;
         const searchInp = $('spellSearchInput');
         if (searchInp) searchInp.value = '';
+        resetNotesUiState();
       }
 
       function renderAllSpellLevels() {
@@ -9718,6 +10839,7 @@
         renderStatusUI();
         renderResources();
         renderCompanions();
+        renderNotes({ forceCloseLive: true });
         if (!$('resourcesModalBackdrop').classList.contains('hidden')) renderResourcesEditor();
         updateDerivedDOM();
         syncPrintMirrors();
@@ -10933,6 +12055,198 @@
           setDirty(true, undefined, { immediate: true });
           const inputs = $('companionsGrid').querySelectorAll('.comp-name-input');
           if (inputs.length) inputs[inputs.length - 1].focus();
+        });
+
+        // Feature I: Campaign & Session Notes listeners
+        $('btnAddNote').addEventListener('click', () => {
+          if (!character) return;
+          if (!Array.isArray(character.notes)) character.notes = [];
+          const newNote = normalizeNoteEntry({
+            id: makeUniqueNoteId(character.notes),
+            title: '',
+            tag: '',
+            date: new Date().toISOString().slice(0, 10),
+            body: ''
+          }, character.notes.length);
+          character.notes.unshift(newNote);
+          selectedNoteId = newNote.id;
+          noteFilterState.query = '';
+          noteFilterState.tag = 'all';
+          $('notesSearchInput').value = '';
+          renderNotes({ forceCloseLive: true });
+          $('fieldNoteTitle').focus();
+          setDirty(true, undefined, { immediate: true });
+        });
+        $('notesSearchInput').addEventListener('input', e => {
+          noteFilterState.query = e.target.value;
+          renderNotes();
+        });
+        $('notesSearchInput').addEventListener('keydown', e => {
+          if (e.key !== 'Enter' || !character || !Array.isArray(character.notes)) return;
+          const firstBtn = $('notesList').querySelector('.note-list-item[data-note-id]');
+          if (!firstBtn) return;
+          e.preventDefault();
+          selectedNoteId = firstBtn.dataset.noteId;
+          renderNotes({ forceCloseLive: true });
+        });
+        $('btnImportNotesMd').addEventListener('click', () => {
+          if (!character) return;
+          const inp = $('noteMdFileInput');
+          inp.value = '';
+          inp.click();
+        });
+        $('noteMdFileInput').addEventListener('change', async e => {
+          if (!character) return;
+          const files = Array.from(e.target.files || []);
+          if (!files.length) return;
+          if (!Array.isArray(character.notes)) character.notes = [];
+          const today = new Date().toISOString().slice(0, 10);
+          const imported = [];
+          for (const file of files) {
+            try {
+              const text = await file.text();
+              const parsed = parseNoteFromMarkdown(text, file.name, today);
+              imported.push(normalizeNoteEntry({
+                id: makeUniqueNoteId([...character.notes, ...imported]),
+                ...parsed
+              }, character.notes.length + imported.length));
+            } catch {
+              showNotice(`Could not read "${file.name}".`, 'error');
+            }
+          }
+          if (!imported.length) return;
+          character.notes.unshift(...imported);
+          selectedNoteId = imported[0].id;
+          noteFilterState.query = '';
+          noteFilterState.tag = 'all';
+          $('notesSearchInput').value = '';
+          renderNotes({ forceCloseLive: true });
+          setDirty(true, undefined, { immediate: true });
+          showNotice(
+            `Imported ${imported.length} Markdown note${imported.length === 1 ? '' : 's'}. (Undo available)`,
+            'info'
+          );
+        });
+        $('btnCopyNoteMd').addEventListener('click', async () => {
+          const note = getSelectedNote();
+          if (!note) return;
+          const md = serializeNoteToMarkdown(note, { frontmatter: false });
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(md);
+            } else {
+              const tmp = document.createElement('textarea');
+              tmp.value = md;
+              tmp.style.position = 'fixed';
+              tmp.style.opacity = '0';
+              document.body.appendChild(tmp);
+              tmp.select();
+              document.execCommand('copy');
+              tmp.remove();
+            }
+            showNotice(`Copied "${note.title.trim() || 'Untitled Note'}" as Markdown.`, 'info');
+          } catch {
+            showNotice('Could not copy note to clipboard.', 'error');
+          }
+        });
+        $('btnExportNoteMd').addEventListener('click', () => {
+          const note = getSelectedNote();
+          if (!note) return;
+          const md = serializeNoteToMarkdown(note, { frontmatter: true });
+          const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = makeNoteSlug(note.title);
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showNotice(`Exported "${a.download}".`, 'info');
+        });
+        $('btnClearNotesSearch').addEventListener('click', () => {
+          noteFilterState.query = '';
+          $('notesSearchInput').value = '';
+          renderNotes();
+          $('notesSearchInput').focus();
+        });
+
+        const getSelectedNote = () => {
+          if (!character || !Array.isArray(character.notes)) return null;
+          return character.notes.find(n => n.id === selectedNoteId) || null;
+        };
+        const updateActiveNoteRowUI = note => {
+          const btn = document.querySelector(`.note-list-item[data-note-id="${note.id}"]`);
+          if (btn) {
+            const titleEl = btn.querySelector('.note-item-title');
+            if (titleEl) {
+              titleEl.textContent = note.title.trim() || 'Untitled Note';
+              titleEl.classList.toggle('empty', !note.title.trim());
+            }
+            const excerptEl = btn.querySelector('.note-item-excerpt');
+            if (excerptEl) excerptEl.textContent = getNoteExcerpt(note.body);
+          }
+          renderNotesPrintList();
+        };
+
+        $('fieldNoteTitle').addEventListener('input', e => {
+          const note = getSelectedNote();
+          if (!note) return;
+          note.title = e.target.value;
+          updateActiveNoteRowUI(note);
+          setDirty(true);
+        });
+        $('fieldNoteTag').addEventListener('input', e => {
+          const note = getSelectedNote();
+          if (!note) return;
+          note.tag = e.target.value.trim();
+          renderNotes();
+          setDirty(true);
+        });
+        $('fieldNoteDate').addEventListener('input', e => {
+          const note = getSelectedNote();
+          if (!note) return;
+          note.date = e.target.value.trim();
+          renderNotes();
+          setDirty(true);
+        });
+        $('fieldNoteBody').addEventListener('input', e => {
+          const note = getSelectedNote();
+          if (!note) return;
+          note.body = e.target.value;
+          updateActiveNoteRowUI(note);
+          setDirty(true);
+        });
+        $('btnMoveNoteUp').addEventListener('click', () => {
+          if (!character || !Array.isArray(character.notes)) return;
+          const idx = character.notes.findIndex(n => n.id === selectedNoteId);
+          if (idx <= 0) return;
+          const tmp = character.notes[idx - 1];
+          character.notes[idx - 1] = character.notes[idx];
+          character.notes[idx] = tmp;
+          renderNotes();
+          setDirty(true, undefined, { immediate: true });
+        });
+        $('btnMoveNoteDown').addEventListener('click', () => {
+          if (!character || !Array.isArray(character.notes)) return;
+          const idx = character.notes.findIndex(n => n.id === selectedNoteId);
+          if (idx < 0 || idx >= character.notes.length - 1) return;
+          const tmp = character.notes[idx + 1];
+          character.notes[idx + 1] = character.notes[idx];
+          character.notes[idx] = tmp;
+          renderNotes();
+          setDirty(true, undefined, { immediate: true });
+        });
+        $('btnDeleteNote').addEventListener('click', () => {
+          if (!character || !Array.isArray(character.notes)) return;
+          const idx = character.notes.findIndex(n => n.id === selectedNoteId);
+          if (idx < 0) return;
+          const deletedTitle = character.notes[idx].title.trim() || 'Untitled Note';
+          character.notes.splice(idx, 1);
+          selectedNoteId = character.notes[Math.min(idx, character.notes.length - 1)]?.id || null;
+          renderNotes({ forceCloseLive: true });
+          setDirty(true, undefined, { immediate: true });
+          showNotice(`Deleted "${deletedTitle}". (Undo available)`, 'info');
         });
         $('btnRestoreAllResources').addEventListener('click', () => {
           if (!character) return;

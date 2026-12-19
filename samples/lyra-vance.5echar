@@ -1,7 +1,7 @@
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 9,
-  "appVersion": "1.9.0",
+  "schemaVersion": 10,
+  "appVersion": "1.10.0",
   "savedAt": "2026-12-18T21:32:31.000Z",
   "character": {
     "name": "Lyra Vance",
@@ -297,6 +297,22 @@
         "senses": "Darkvision 120 ft, Passive Perception 13",
         "skills": "Perception +3, Stealth +3",
         "traits": "- **Flyby:** Does not provoke opportunity attacks when flying out of reach.\n- **Keen Hearing and Sight:** Advantage on Perception checks relying on hearing or sight.\n- **Talons:** Melee +3 to hit, reach 5 ft, **1 slashing** damage."
+      }
+    ],
+    "notes": [
+      {
+        "id": "note_1",
+        "title": "Session 1 — Road to Phandalin",
+        "tag": "Session",
+        "date": "2026-12-19",
+        "body": "### Summary\nEscorted a supply wagon into **Phandalin** and checked in with **Captain Maeve Harlan** at the town watch post.\n\n- **Vesper** spotted fresh tracks near the eastern treeline before dusk.\n- Purchased dry rations and ink for copying scrolls.\n- Follow up on [[Archmage Seren's Ledger]]."
+      },
+      {
+        "id": "note_2",
+        "title": "Archmage Seren's Ledger",
+        "tag": "Quest",
+        "date": "Ongoing",
+        "body": "### Clues Translated (`14 / 30` hours)\n- [x] Decode the outer seal of the **Netherese vault**\n- [ ] Ask **Barnaby** to cross-check older survey maps at the inn\n\n> \"When the ink fades, read the margins.\""
       }
     ]
   },
