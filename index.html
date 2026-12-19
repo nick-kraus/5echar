@@ -8290,7 +8290,7 @@
           if (savedLastMod > 0 && diskMod > savedLastMod) {
             if (!wasDirty) {
               const text = await file.text();
-              applyLoadedJson(text, handle, file.name || handle.name, diskMod);
+              applyLoadedJson(text, handle, file.name || handle.name, diskMod, { preserveActivePage: true });
               showNotice(`Reloaded updated "${file.name || handle.name}" from disk.`, 'info');
             } else {
               showNotice(
@@ -8301,7 +8301,7 @@
                   onClick: async () => {
                     const fresh = await handle.getFile();
                     const text = await fresh.text();
-                    applyLoadedJson(text, handle, fresh.name || handle.name, Number(fresh.lastModified) || 0);
+                    applyLoadedJson(text, handle, fresh.name || handle.name, Number(fresh.lastModified) || 0, { preserveActivePage: true });
                     showNotice(`Reloaded "${fresh.name || handle.name}" from disk.`, 'info');
                   }
                 }
@@ -8373,22 +8373,30 @@
       function renderDetailImages() {
         const portrait = character.details.portrait || '';
         const pImg = $('portraitImg');
-        pImg.src = portrait;
+        if (portrait) pImg.src = portrait;
+        else pImg.removeAttribute('src');
         pImg.classList.toggle('hidden', !portrait);
         $('btnRemovePortrait').classList.toggle('hidden', !portrait);
 
         const symbol = character.details.organizationSymbol || '';
         const sImg = $('symbolImg');
-        sImg.src = symbol;
+        if (symbol) sImg.src = symbol;
+        else sImg.removeAttribute('src');
         sImg.classList.toggle('hidden', !symbol);
         $('symbolPlaceholder').classList.toggle('hidden', Boolean(symbol));
         $('btnRemoveSymbol').classList.toggle('hidden', !symbol);
       }
 
-      function compressImageFile(file, maxDim, preferPng = false, callback) {
+      function compressImageFile(file, maxDim, preferPng = false, callback, onError = null) {
         const reader = new FileReader();
+        reader.onerror = () => {
+          if (typeof onError === 'function') onError('Could not read that image file.');
+        };
         reader.onload = ev => {
           const img = new Image();
+          img.onerror = () => {
+            if (typeof onError === 'function') onError('Could not load that image file. Try a PNG, JPG, or WebP image.');
+          };
           img.onload = () => {
             const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
             const canvas = document.createElement('canvas');
@@ -8420,7 +8428,7 @@
           badge.title = `Save (Ctrl+S) will overwrite "${currentFileName}" in place`;
         } else if (currentFileName) {
           badge.textContent = `${currentFileName} (copy)`;
-          badge.title = 'Browser did not grant a writable file handle — Save will pick a file or download';
+          badge.title = 'Unlinked copy — Save will choose a file or download';
         } else {
           badge.textContent = 'Not linked';
           badge.title = 'Click Save (Ctrl+S) to choose a file to save to';
@@ -8960,9 +8968,11 @@
           delBtn.textContent = '×';
           delBtn.title = 'Remove row';
           delBtn.addEventListener('click', () => {
+            const removed = (character.attacks[idx]?.name || '').trim() || 'attack row';
             character.attacks.splice(idx, 1);
             renderAttacks();
             setDirty(true, undefined, { immediate: true });
+            showNotice(`Deleted "${removed}". (Undo available)`, 'info');
           });
 
           actions.append(rollBtn, delBtn);
@@ -9246,8 +9256,13 @@
           renderMirrorDiv(bodyMirror);
         }
 
-        $('btnMoveNoteUp').disabled = idx === 0;
-        $('btnMoveNoteDown').disabled = idx === notes.length - 1;
+        const isFiltered = Boolean(noteFilterState.query.trim()) || noteFilterState.tag !== 'all';
+        const upBtn = $('btnMoveNoteUp');
+        const downBtn = $('btnMoveNoteDown');
+        upBtn.disabled = isFiltered || idx === 0;
+        downBtn.disabled = isFiltered || idx === notes.length - 1;
+        upBtn.title = isFiltered ? 'Clear search/tag filter to reorder notes' : 'Move note up';
+        downBtn.title = isFiltered ? 'Clear search/tag filter to reorder notes' : 'Move note down';
       }
 
       function renderNotes({ forceCloseLive = false } = {}) {
@@ -9440,10 +9455,12 @@
           delBtn.textContent = '×';
           delBtn.title = 'Remove companion';
           delBtn.addEventListener('click', () => {
+            const removed = (comp.name || '').trim() || 'Companion';
             editingCompanionTraits.delete(comp.id);
             items.splice(idx, 1);
             renderCompanions();
             setDirty(true, undefined, { immediate: true });
+            showNotice(`Deleted "${removed}". (Undo available)`, 'info');
           });
           head.append(nameInp, kindSel, delBtn);
 
@@ -9857,10 +9874,12 @@
           delBtn.textContent = '×';
           delBtn.title = 'Remove resource';
           delBtn.addEventListener('click', () => {
+            const removed = (res.name || '').trim() || 'resource';
             items.splice(idx, 1);
             renderResources();
             renderResourcesEditor();
             setDirty(true, undefined, { immediate: true });
+            showNotice(`Deleted "${removed}". (Undo available)`, 'info');
           });
 
           row.append(nameInp, curInp, maxInp, resetSel, dispSel, delBtn);
@@ -9868,11 +9887,37 @@
         });
       }
 
+      let lastModalTrigger = null;
+
+      function rememberAndFocusModal(backdrop, focusEl) {
+        if (document.activeElement && document.activeElement !== document.body && !backdrop.contains(document.activeElement)) {
+          lastModalTrigger = document.activeElement;
+        }
+        requestAnimationFrame(() => {
+          if (focusEl && !backdrop.classList.contains('hidden')) focusEl.focus();
+        });
+      }
+
+      function restoreModalFocus(backdrop) {
+        if (!backdrop || backdrop.classList.contains('hidden')) return;
+        backdrop.classList.add('hidden');
+        const target = lastModalTrigger;
+        lastModalTrigger = null;
+        if (target && target.isConnected && typeof target.focus === 'function') {
+          try { target.focus(); } catch { /* ignore */ }
+        }
+      }
+
       function setResourcesModalOpen(open) {
         const backdrop = $('resourcesModalBackdrop');
         if (!backdrop) return;
-        backdrop.classList.toggle('hidden', !open);
-        if (open) renderResourcesEditor();
+        if (open) {
+          backdrop.classList.remove('hidden');
+          renderResourcesEditor();
+          rememberAndFocusModal(backdrop, $('btnCloseResourcesModal'));
+        } else {
+          restoreModalFocus(backdrop);
+        }
       }
 
       /* -----------------------------------------------------------------------
@@ -9910,10 +9955,11 @@
         };
         $('restModalBackdrop').classList.remove('hidden');
         renderRestModal();
+        rememberAndFocusModal($('restModalBackdrop'), $('btnCloseRestModal'));
       }
 
       function closeRestModal() {
-        $('restModalBackdrop').classList.add('hidden');
+        restoreModalFocus($('restModalBackdrop'));
       }
 
       function renderRestModal() {
@@ -10162,8 +10208,13 @@
       function setStatusModalOpen(open) {
         const backdrop = $('statusModalBackdrop');
         if (!backdrop) return;
-        backdrop.classList.toggle('hidden', !open);
-        if (open) renderStatusUI();
+        if (open) {
+          backdrop.classList.remove('hidden');
+          renderStatusUI();
+          rememberAndFocusModal(backdrop, $('btnCloseStatusModal'));
+        } else {
+          restoreModalFocus(backdrop);
+        }
       }
 
       function buildSpellbookShell() {
@@ -10488,6 +10539,7 @@
           del.textContent = '×';
           del.title = 'Remove spell';
           del.addEventListener('click', () => {
+            const removed = (sp.name || '').trim() || (lvl === 0 ? 'cantrip' : 'spell');
             expandedSpells.delete(rowKey);
             for (const k of [...expandedSpells]) {
               if (k.startsWith(`${lvl}:`)) expandedSpells.delete(k);
@@ -10497,6 +10549,7 @@
             updatePreparedSummaryUI();
             updateSpellFilterUI();
             setDirty(true, undefined, { immediate: true });
+            showNotice(`Deleted "${removed}". (Undo available)`, 'info');
           });
           row.appendChild(del);
 
@@ -10838,6 +10891,33 @@
         }
       }
 
+      function closeAllProfOverrides() {
+        ABILITIES.forEach(a => {
+          $(`saveOverrideWrap_${a.key}`)?.classList.add('hidden');
+          $(`saveTotal_${a.key}`)?.classList.remove('hidden');
+        });
+        SKILLS.forEach(s => {
+          $(`skillOverrideWrap_${s.key}`)?.classList.add('hidden');
+          $(`skillTotal_${s.key}`)?.classList.remove('hidden');
+        });
+      }
+
+      function closeHpHelper() {
+        $('hpHelperPopover')?.classList.add('hidden');
+        $('btnToggleHpHelper')?.setAttribute('aria-expanded', 'false');
+      }
+
+      function closeAllInlineOverrides() {
+        $('pbOverrideWrap')?.classList.add('hidden');
+        $('initOverrideWrap')?.classList.add('hidden');
+        $('spellDcOverrideWrap')?.classList.add('hidden');
+        $('spellAtkOverrideWrap')?.classList.add('hidden');
+        $('spellPrepOverrideWrap')?.classList.add('hidden');
+        $('classPopover')?.classList.add('hidden');
+        closeAllProfOverrides();
+        closeHpHelper();
+      }
+
       function populateSheetInputs() {
         $('fieldName').value = character.name;
         $('fieldBackground').value = character.background;
@@ -10891,12 +10971,7 @@
         $('fieldTreasure').value = character.details.treasure;
         renderDetailImages();
 
-        $('pbOverrideWrap').classList.add('hidden');
-        $('initOverrideWrap').classList.add('hidden');
-        $('spellDcOverrideWrap').classList.add('hidden');
-        $('spellAtkOverrideWrap').classList.add('hidden');
-        $('spellPrepOverrideWrap').classList.add('hidden');
-        $('classPopover').classList.add('hidden');
+        closeAllInlineOverrides();
 
         // Page 3 fields
         $('fieldSpellClass').value = character.spellcasting.className;
@@ -10916,7 +10991,7 @@
         syncPrintMirrors();
       }
 
-      function showSheetView() {
+      function showSheetView(preservePage = false) {
         applyLayoutMode();
         $('startScreen').classList.add('hidden');
         $('sheetContainer').classList.remove('hidden');
@@ -10930,7 +11005,7 @@
         $('fileMenu').classList.add('hidden');
         $('btnFileMenu').setAttribute('aria-expanded', 'false');
         showStartError('');
-        setActivePage(1);
+        if (!preservePage) setActivePage(1);
         populateSheetInputs();
         updateFileBadge();
         updateUndoRedoButtons();
@@ -11112,7 +11187,7 @@
           resetSpellUiState();
           history.reset(character, result.migratedFrom === null);
           setDirty(false, '✓ Saved', { skipSession: true });
-          showSheetView();
+          showSheetView(Boolean(opts.preserveActivePage));
           persistSessionNow();
 
           if (result.isFutureVersion) {
@@ -11307,6 +11382,7 @@
           : 'Use Download .5echar Copy to save or send the full file.';
 
         backdrop.classList.remove('hidden');
+        rememberAndFocusModal(backdrop, $('btnCloseShareModal'));
 
         try {
           const { envelope } = buildSerializedJson();
@@ -11339,7 +11415,7 @@
       }
 
       function closeShareModal() {
-        $('shareModalBackdrop')?.classList.add('hidden');
+        restoreModalFocus($('shareModalBackdrop'));
       }
 
       async function shareCharacterFileNative() {
@@ -11441,10 +11517,6 @@
         });
 
         // Quick HP Damage / Heal / Temp HP Popover
-        const closeHpHelper = () => {
-          $('hpHelperPopover')?.classList.add('hidden');
-          $('btnToggleHpHelper')?.setAttribute('aria-expanded', 'false');
-        };
         const showHpFeedback = (msgHtml, buttons = []) => {
           const fb = $('hpHelperFeedback');
           if (!fb) return;
@@ -11767,8 +11839,18 @@
           reader.readAsText(file);
         });
 
+        const resetCreateCharacterForm = () => {
+          const form = $('createCharacterForm');
+          if (form) form.reset();
+          ABILITIES.forEach(a => {
+            const modEl = $(`newAbMod_${a.key}`);
+            if (modEl) modEl.textContent = '+0';
+          });
+        };
+
         // Start screen
         $('btnStartCreate').addEventListener('click', () => {
+          resetCreateCharacterForm();
           $('startChoiceView').classList.add('hidden');
           $('createCharacterForm').classList.remove('hidden');
           showStartError('');
@@ -11961,6 +12043,12 @@
         $('spellSearchInput').addEventListener('input', e => {
           spellFilterState.query = e.target.value;
           renderAllSpellLevels();
+        });
+        $('spellSearchInput').addEventListener('keydown', e => {
+          if (e.key !== 'Enter' || !character) return;
+          e.preventDefault();
+          const firstRow = $('spellbookGrid').querySelector('.spell-row:not(.is-filtered-out) .spell-name-btn');
+          if (firstRow) firstRow.click();
         });
         $('btnClearSpellSearch').addEventListener('click', () => {
           spellFilterState.query = '';
@@ -12336,12 +12424,27 @@
           setDirty(true, undefined, { immediate: true });
         });
 
-        // Page 1 / Page 2 tab switcher
+        // Page tab switcher (click + ArrowLeft/ArrowRight/Home/End)
         $('pageTabs').addEventListener('click', e => {
           const btn = e.target.closest('.page-tab-btn');
           if (!btn) return;
           closeLiveEditors.forEach(fn => fn());
           setActivePage(Number(btn.dataset.page));
+        });
+        $('pageTabs').addEventListener('keydown', e => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+          const tabs = [...$('pageTabs').querySelectorAll('.page-tab-btn')];
+          const curIdx = tabs.indexOf(document.activeElement);
+          if (curIdx < 0 || !tabs.length) return;
+          e.preventDefault();
+          let nextIdx = curIdx;
+          if (e.key === 'ArrowRight') nextIdx = (curIdx + 1) % tabs.length;
+          else if (e.key === 'ArrowLeft') nextIdx = (curIdx - 1 + tabs.length) % tabs.length;
+          else if (e.key === 'Home') nextIdx = 0;
+          else if (e.key === 'End') nextIdx = tabs.length - 1;
+          closeLiveEditors.forEach(fn => fn());
+          tabs[nextIdx].focus();
+          setActivePage(Number(tabs[nextIdx].dataset.page));
         });
 
         // Portrait & Organization Symbol uploads (compressed inline data URLs)
@@ -12356,7 +12459,7 @@
             character.details.portrait = dataUrl;
             renderDetailImages();
             setDirty(true, undefined, { immediate: true });
-          });
+          }, msg => showNotice(msg, 'error'));
         });
         $('btnRemovePortrait').addEventListener('click', () => {
           if (!character) return;
@@ -12376,7 +12479,7 @@
             character.details.organizationSymbol = dataUrl;
             renderDetailImages();
             setDirty(true, undefined, { immediate: true });
-          });
+          }, msg => showNotice(msg, 'error'));
         });
         $('btnRemoveSymbol').addEventListener('click', () => {
           if (!character) return;
@@ -12474,17 +12577,6 @@
           if (!ab) return;
           rollD20Check(`${ab.name} Check`, computeDerived(character).abilityMods[key], { rollKind: 'ability', abilityKey: key });
         });
-
-        const closeAllProfOverrides = () => {
-          ABILITIES.forEach(a => {
-            $(`saveOverrideWrap_${a.key}`)?.classList.add('hidden');
-            $(`saveTotal_${a.key}`)?.classList.remove('hidden');
-          });
-          SKILLS.forEach(s => {
-            $(`skillOverrideWrap_${s.key}`)?.classList.add('hidden');
-            $(`skillTotal_${s.key}`)?.classList.remove('hidden');
-          });
-        };
 
         $('savingThrowsList').addEventListener('click', e => {
           const key = e.target.dataset.saveToggle;
@@ -12664,6 +12756,18 @@
           if (!e.target.closest('.prof-override') && !e.target.closest('[data-save-override-toggle]') && !e.target.closest('[data-skill-override-toggle]')) {
             closeAllProfOverrides();
           }
+          const outsideOverride = (wrapId, triggerId) => {
+            const w = $(wrapId);
+            const t = $(triggerId);
+            if (w && !w.classList.contains('hidden') && !w.contains(e.target) && (!t || !t.contains(e.target))) {
+              w.classList.add('hidden');
+            }
+          };
+          outsideOverride('pbOverrideWrap', 'pbDisplay');
+          outsideOverride('initOverrideWrap', 'initDisplay');
+          outsideOverride('spellDcOverrideWrap', 'spellSaveDcDisplay');
+          outsideOverride('spellAtkOverrideWrap', 'spellAttackDisplay');
+          outsideOverride('spellPrepOverrideWrap', 'spellPrepSummary');
         });
 
         // Keyboard shortcuts: Ctrl+S saves, Ctrl+Z/Y/Shift+Z undo/redo (outside text inputs), Escape closes popover
@@ -12688,9 +12792,7 @@
             const isOpen = !$('diceDrawer').classList.contains('hidden');
             setDiceDrawerOpen(!isOpen);
           } else if (e.key === 'Escape') {
-            $('classPopover').classList.add('hidden');
-            closeAllProfOverrides();
-            closeHpHelper();
+            closeAllInlineOverrides();
             setFileMenuOpen(false);
             setStatusModalOpen(false);
             setResourcesModalOpen(false);
