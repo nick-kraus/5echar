@@ -1,7 +1,7 @@
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 4,
-  "appVersion": "1.4.0",
+  "schemaVersion": 5,
+  "appVersion": "1.5.0",
   "savedAt": "2026-12-18T21:32:31.000Z",
   "character": {
     "name": "Lyra Vance",
@@ -38,6 +38,7 @@
       "wis": false,
       "cha": false
     },
+    "savingThrowOverrides": {},
     "skills": {
       "acrobatics": 1,
       "animal_handling": 0,
@@ -58,6 +59,7 @@
       "stealth": 1,
       "survival": 0
     },
+    "skillOverrides": {},
     "otherProficiencies": "**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan",
     "combat": {
       "ac": 19,

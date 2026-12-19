@@ -15,7 +15,8 @@ Push `index.html` to a GitHub repository and enable **Settings → Pages** servi
 
 ### Start Screen & Controls
 - **Create New Character**: Enter basic Page 1 info (Name, Class, Level, Race, Background, Player Name, Alignment, HP Max, Speed, and starting Ability Scores) to launch the sheet.
-- **Load JSON**: Open an existing `.json` character file (try [`samples/lyra-vance.json`](samples/lyra-vance.json) to explore every Page 1 feature immediately — Expertise, negative modifier, Inspiration, Initiative override, 4 attack rows, Death Saves, all 5 coins, and multi-line notes).
+- **Load JSON**: Open an existing `.json` character file — or click **Load Sample Character (Lyra Vance)** on the start screen to load the embedded offline copy immediately (saved as an unlinked copy so you never accidentally overwrite [`samples/lyra-vance.json`](samples/lyra-vance.json)).
+- **Dice Roller (`Dice` / `D`)**: Opens a slide-out in-memory roller drawer (hidden in print) with **Disadv / Normal / Adv** toggle, quick `d4`–`d100` buttons, custom formulas (e.g. `2d6+3`, `4d6kh3`, `1d8+1d4-2`), Nat 20 / Nat 1 badges, and a 50-entry session log. Clicking any **Ability modifier** or **d20 icon** (on Saving Throws, Skills, Initiative, Attacks, and Spell Attack Bonus) shows a semi-transparent popup without opening the drawer — while still recording every roll into the Dice Roller history (click the popup to open the full log).
 - **Undo / Redo (`↶` / `↷`)**: Keeps up to **50** in-memory editing steps (`Ctrl+Z` / `Cmd+Z` to undo, `Ctrl+Y` or `Ctrl+Shift+Z` to redo when not focused inside a text input so native browser text undo continues working normally). Rapid typing groups automatically into one step; discrete toggles and add/remove actions create immediate steps. Undoing back to your last saved state restores the `Saved` indicator.
 - **Save (`Ctrl+S` / `Cmd+S`)**: Uses the **File System Access API** (the same mechanism draw.io / diagrams.net uses):
   - In **Chrome / Edge / Brave / Opera**, opening a file with **Load JSON** links its file handle so **Save** and **`Ctrl+S`** overwrite that exact file in place (after granting permission). For a brand-new character, the first Save prompts where to save once and links that file for all future saves.
@@ -55,20 +56,20 @@ Raw Markdown is stored as plain strings inside the JSON save (XSS-escaped before
 - **Classes & Levels (Multiclassing)**: Click the **Class & Level** field to open the inline popover and manage one or more `{ name, level }` entries (`Fighter 3 / Wizard 2`). Total level is always derived from the sum.
 - **Ability Modifiers**: `floor((score - 10) / 2)`
 - **Proficiency Bonus**: `ceil(totalLevel / 4) + 1` (click the badge to set/reset a manual override)
-- **Saving Throws**: Binary toggle (`○` None / `●` Proficient)
-- **Skills (all 18)**: 3-state cycle (`○` None → `●` Proficient → `★` Expertise)
-- **Passive Wisdom (Perception)**: `10 + Perception total`
+- **Saving Throws**: Binary toggle (`○` None / `●` Proficient) — click the bonus value to set/reset a manual override, or the d20 icon to roll
+- **Skills (all 18)**: 3-state cycle (`○` None → `●` Proficient → `★` Expertise) — click the bonus value to set/reset a manual override, or the d20 icon to roll
+- **Passive Wisdom (Perception)**: `10 + Perception total` (automatically reflects Perception overrides)
 - **Initiative**: Defaults to `DEX` modifier (click the value to set/reset a manual override)
 
-## Versioned JSON Format (`schemaVersion: 4`)
+## Versioned JSON Format (`schemaVersion: 5`)
 
 Only canonical input data is stored (derived modifiers, total level, Spell Save DC, and Spell Attack Bonus are always recalculated on load and edit):
 
 ```json
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 4,
-  "appVersion": "1.4.0",
+  "schemaVersion": 5,
+  "appVersion": "1.5.0",
   "savedAt": "2026-12-18T21:32:31.000Z",
   "character": {
     "classes": [
@@ -83,7 +84,7 @@ Only canonical input data is stored (derived modifiers, total level, Spell Save 
 }
 ```
 
-- **Backward compatibility**: `schemaVersion: 1` saves automatically chain through `MIGRATIONS[1]` → `MIGRATIONS[2]` → `MIGRATIONS[3]` → `v4` (`classes[]` + `details` + `spellcasting`), and `v2`/`v3` saves upgrade cleanly. Missing fields backfill via `normalizeCharacter()`.
+- **Backward compatibility**: `schemaVersion: 1` saves automatically chain through `MIGRATIONS[1]` → `MIGRATIONS[2]` → `MIGRATIONS[3]` → `MIGRATIONS[4]` → `v5` (`classes[]` + `details` + `spellcasting` + `savingThrowOverrides` / `skillOverrides`), and `v2`–`v4` saves upgrade cleanly. Missing fields backfill via `normalizeCharacter()`.
 - **Forward compatibility**: Unrecognized keys at the root, inside `character` / nested objects, inside attack rows, and inside `extensions` are preserved across save/load round-trips. Files with a newer `schemaVersion` display a non-blocking warning and keep their original higher `schemaVersion` when re-saved.
 
 ## Automated Tests

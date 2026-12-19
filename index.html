@@ -465,6 +465,19 @@
       gap: 14px;
     }
 
+    .start-sample-bar {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border-strong);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
     .choice-box {
       background: var(--bg-panel);
       border: 1.5px solid var(--border-strong);
@@ -1293,7 +1306,7 @@
     .attacks-head,
     .attack-row {
       display: grid;
-      grid-template-columns: 1.3fr 0.72fr 1.15fr auto;
+      grid-template-columns: 1.18fr 0.58fr 1.34fr auto;
       gap: 4px;
       align-items: center;
     }
@@ -2065,6 +2078,8 @@
       }
 
       .prof-row { font-size: 7.5pt !important; gap: 4px !important; }
+      .prof-total-btn { border-bottom-color: #333 !important; color: #111 !important; padding: 0 !important; min-width: 18px !important; font-weight: 700 !important; }
+      .prof-total-btn.overridden { color: #111 !important; }
       .prof-dot {
         width: 10px !important;
         height: 10px !important;
@@ -2302,10 +2317,515 @@
           #bbb 14.8px
         ) !important;
       }
+      .dice-drawer { display: none !important; }
+      .roll-toast-stack { display: none !important; }
     }
+
+    /* =========================================================================
+       DICE ROLLER DRAWER & CLICK-TO-ROLL TRIGGERS (SCREEN ONLY)
+       ========================================================================= */
+    .roll-trigger {
+      cursor: pointer;
+      border-radius: 3px;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .roll-trigger:hover {
+      background: rgba(139, 38, 29, 0.1);
+      color: var(--accent);
+    }
+    .roll-trigger:focus-visible {
+      outline: 1.5px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .ability-mod.roll-trigger {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 15px;
+      background: none;
+      border: none;
+      font-family: inherit;
+      width: auto;
+      min-width: 56px;
+    }
+    .ability-mod.roll-trigger:hover { background: rgba(139, 38, 29, 0.1); }
+    .roll-hint-ico {
+      width: 11px;
+      height: 11px;
+      opacity: 0.36;
+      color: var(--text-muted);
+      transition: opacity 0.12s ease, color 0.12s ease;
+      flex-shrink: 0;
+    }
+    .ability-mod.roll-trigger .roll-hint-ico {
+      position: absolute;
+      right: 3px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 10px;
+      height: 10px;
+      opacity: 0.4;
+    }
+    .prof-total-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border-strong);
+      border-radius: 0;
+      padding: 0 2px;
+      font-family: inherit;
+      font-size: inherit;
+      color: var(--text-main);
+      cursor: pointer;
+      min-width: 24px;
+      text-align: center;
+      line-height: 1.15;
+    }
+    .prof-total-btn:hover {
+      background: rgba(139, 38, 29, 0.08);
+      color: var(--accent);
+    }
+    .prof-total-btn.overridden {
+      color: var(--gold);
+      font-weight: 800;
+      border-bottom-color: var(--gold);
+    }
+    .prof-override {
+      flex-shrink: 0;
+    }
+    .prof-override input {
+      width: 38px;
+      font-size: 10.5px;
+      padding: 0 3px;
+      height: 18px;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    .prof-override input::-webkit-outer-spin-button,
+    .prof-override input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .prof-override .btn-xs {
+      padding: 0 3px;
+      font-size: 10px;
+      height: 18px;
+      line-height: 1;
+    }
+    .prof-d20-btn {
+      margin-left: auto;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      padding: 1px 2px;
+      line-height: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .prof-d20-btn .roll-hint-ico { opacity: 0.42; }
+    .prof-d20-btn:hover,
+    .prof-d20-btn:focus-visible {
+      border-color: var(--border);
+      background: rgba(139, 38, 29, 0.1);
+    }
+    .prof-d20-btn:hover .roll-hint-ico,
+    .prof-d20-btn:focus-visible .roll-hint-ico {
+      opacity: 1;
+      color: var(--accent);
+    }
+    .prof-row .prof-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ability-mod.roll-trigger:hover .roll-hint-ico,
+    .ability-mod.roll-trigger:focus-visible .roll-hint-ico {
+      opacity: 1;
+      color: var(--accent);
+    }
+    .label-with-roll {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+    }
+    .ico-d20 {
+      width: 14px;
+      height: 14px;
+      display: inline-block;
+      vertical-align: -2px;
+      flex-shrink: 0;
+    }
+    .mini-roll-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      padding: 1px 2px;
+      color: var(--text-muted);
+      line-height: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.7;
+      cursor: pointer;
+    }
+    .mini-roll-btn .ico-d20 { width: 12px; height: 12px; }
+    .mini-roll-btn:hover {
+      opacity: 1;
+      color: var(--accent);
+      border-color: var(--border);
+      background: rgba(139, 38, 29, 0.1);
+    }
+    .attack-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .attack-roll-btn {
+      width: 20px;
+      height: 22px;
+      padding: 0;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      line-height: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border-radius: 4px;
+      opacity: 0.78;
+    }
+    .attack-roll-btn .ico-d20 { width: 13px; height: 13px; }
+    .attack-roll-btn:hover {
+      opacity: 1;
+      color: var(--accent);
+      border-color: var(--border);
+      background: rgba(139, 38, 29, 0.1);
+    }
+    #btnDiceDrawer {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    #btnDiceDrawer.hidden { display: none; }
+    .dice-drawer-head h2 {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dice-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 312px;
+      max-width: 94vw;
+      height: 100vh;
+      background: var(--bg-card);
+      border-left: 2px solid var(--border-strong);
+      box-shadow: -6px 0 24px rgba(26, 18, 11, 0.25);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(0);
+      transition: transform 0.16s ease;
+    }
+    .dice-drawer.hidden {
+      display: none;
+    }
+    .dice-drawer-head {
+      background: var(--bg-topbar);
+      color: var(--text-topbar);
+      border-bottom: 2px solid var(--accent);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dice-drawer-head h2 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .dice-drawer-head .btn {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: var(--text-topbar);
+    }
+    .dice-drawer-head .btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .dice-drawer-body {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .dice-mode-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--bg-panel);
+      padding: 3px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+    }
+    .dice-mode-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 2px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .dice-mode-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .dice-quick-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+    .dice-quick-btn {
+      padding: 6px 4px;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--bg-panel);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .dice-quick-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--bg-input); }
+    .dice-quick-btn.d20 { grid-column: span 2; background: rgba(139, 38, 29, 0.08); border-color: var(--accent); color: var(--accent); }
+    .dice-formula-form {
+      display: flex;
+      gap: 5px;
+    }
+    .dice-formula-form input {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 12.5px;
+      padding: 5px 7px;
+      background: var(--bg-input);
+    }
+    .dice-error {
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 600;
+      min-height: 0;
+    }
+    .dice-latest {
+      border: 1.5px solid var(--border-strong);
+      border-radius: 5px;
+      background: var(--bg-input);
+      padding: 8px 10px;
+      text-align: center;
+    }
+    .dice-latest-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+    .dice-latest-total {
+      font-family: var(--font-serif);
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--text-main);
+      margin: 2px 0;
+    }
+    .dice-latest-total.nat20 { color: #1b6b3a; }
+    .dice-latest-total.nat1 { color: var(--accent); }
+    .dice-latest-detail {
+      font-size: 11px;
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+    .dice-badge {
+      display: inline-block;
+      font-size: 9.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 1px 5px;
+      border-radius: 3px;
+      margin-left: 5px;
+      vertical-align: middle;
+    }
+    .dice-badge.nat20 { background: #1b6b3a; color: #fff; }
+    .dice-badge.nat1 { background: var(--accent); color: #fff; }
+    .dice-dropped { text-decoration: line-through; opacity: 0.52; }
+    .dice-log-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 3px;
+    }
+    .dice-log {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 2px;
+    }
+    .dice-log-empty {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-style: italic;
+      text-align: center;
+      padding: 16px 6px;
+    }
+    .dice-log-item {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg-panel);
+      padding: 5px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dice-log-meta { min-width: 0; flex: 1 1 auto; }
+    .dice-log-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dice-log-sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+    .dice-log-total {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      flex-shrink: 0;
+    }
+    .dice-log-total.nat20 { color: #1b6b3a; }
+    .dice-log-total.nat1 { color: var(--accent); }
+
+    /* Semi-transparent floating roll popup (sheet click-to-roll triggers) */
+    .roll-toast-stack {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 55;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: min(300px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+    .roll-toast {
+      pointer-events: auto;
+      background: rgba(34, 24, 18, 0.84);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      color: #fbf6ec;
+      border: 1.5px solid rgba(196, 154, 108, 0.55);
+      border-radius: 7px;
+      padding: 8px 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .roll-toast:hover { background: rgba(34, 24, 18, 0.93); }
+    .roll-toast.fade-out { opacity: 0; transform: translateY(6px); }
+    .roll-toast.error { border-color: rgba(235, 110, 100, 0.75); }
+    .roll-toast-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .roll-toast-row + .roll-toast-row {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(251, 246, 236, 0.16);
+    }
+    .roll-toast-meta { min-width: 0; flex: 1 1 auto; }
+    .roll-toast-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: rgba(251, 246, 236, 0.86);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .roll-toast-detail {
+      font-size: 10.5px;
+      color: rgba(251, 246, 236, 0.7);
+      word-break: break-word;
+    }
+    .roll-toast-total {
+      font-family: var(--font-serif);
+      font-size: 23px;
+      font-weight: 700;
+      line-height: 1;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .roll-toast-total.nat20 { color: #6ee7a0; }
+    .roll-toast-total.nat1 { color: #f28b82; }
+    .roll-toast-hint {
+      margin-top: 5px;
+      font-size: 9.5px;
+      color: rgba(251, 246, 236, 0.48);
+      text-align: right;
+    }
+    .roll-toast .dice-badge.nat20 { background: #227a46; color: #fff; }
+    .roll-toast .dice-badge.nat1 { background: #a83226; color: #fff; }
   </style>
 </head>
 <body>
+  <!-- Inline monochrome vector sprite (zero external assets) -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <symbol id="ico-d20" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">
+        <polygon points="12 2 21 7 21 17 12 22 3 17 3 7"/>
+        <polygon points="12 7 17.2 16 6.8 16"/>
+        <line x1="12" y1="2" x2="12" y2="7"/>
+        <line x1="21" y1="7" x2="12" y2="7"/>
+        <line x1="3" y1="7" x2="12" y2="7"/>
+        <line x1="21" y1="7" x2="17.2" y2="16"/>
+        <line x1="3" y1="7" x2="6.8" y2="16"/>
+        <line x1="21" y1="17" x2="17.2" y2="16"/>
+        <line x1="3" y1="17" x2="6.8" y2="16"/>
+        <line x1="12" y1="22" x2="17.2" y2="16"/>
+        <line x1="12" y1="22" x2="6.8" y2="16"/>
+      </g>
+    </symbol>
+  </svg>
+
   <!-- Fallback Hidden File Input (used when File System Access API is unavailable) -->
   <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" />
 
@@ -2328,6 +2848,7 @@
     <div class="topbar-right">
       <button type="button" class="btn btn-sm btn-icon hidden" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
       <button type="button" class="btn btn-sm btn-icon hidden" id="btnRedo" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
+      <button type="button" class="btn btn-sm hidden" id="btnDiceDrawer" title="Toggle Dice Roller (D)" aria-expanded="false"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg><span>Dice</span></button>
       <button type="button" class="btn btn-sm hidden" id="btnNewCharacter">New</button>
       <button type="button" class="btn btn-sm" id="btnLoadJson">Load JSON</button>
       <button type="button" class="btn btn-sm btn-primary hidden" id="btnSaveJson" title="Overwrite opened file in place (Ctrl+S)">Save</button>
@@ -2369,6 +2890,10 @@
             </div>
             <button type="button" class="btn" id="btnStartLoad">Load JSON File</button>
           </div>
+        </div>
+        <div class="start-sample-bar">
+          <span>Want to explore everything right away?</span>
+          <button type="button" class="btn btn-sm" id="btnStartSample">Load Sample Character (Lyra Vance)</button>
         </div>
       </div>
 
@@ -2555,7 +3080,7 @@
                   <input type="number" id="fieldInitOverride" placeholder="Auto" aria-label="Initiative Override" />
                   <button type="button" class="btn btn-xs btn-ghost" id="btnResetInit" title="Reset to DEX modifier">↺</button>
                 </div>
-                <span class="micro-label center">Initiative</span>
+                <span class="micro-label center label-with-roll">Initiative <button type="button" class="mini-roll-btn no-print" id="btnRollInit" title="Roll Initiative (1d20 + Initiative)" aria-label="Roll Initiative"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg></button></span>
               </div>
               <div class="combat-mini-box">
                 <input type="text" id="fieldSpeed" class="big-input" style="font-size:15.5px;" value="30 ft" aria-label="Speed" />
@@ -2814,7 +3339,7 @@
                 <input type="number" id="fieldSpellAtkOverride" placeholder="Auto" aria-label="Spell Attack Bonus Override" />
                 <button type="button" class="btn btn-xs btn-ghost" id="btnResetSpellAtk" title="Reset to auto">↺</button>
               </div>
-              <span class="micro-label center">Spell Attack Bonus</span>
+              <span class="micro-label center label-with-roll">Spell Attack Bonus <button type="button" class="mini-roll-btn no-print" id="btnRollSpellAtk" title="Roll Spell Attack (1d20 + bonus)" aria-label="Roll Spell Attack"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg></button></span>
             </div>
           </div>
         </section>
@@ -2824,6 +3349,56 @@
       </div><!-- /#page3View -->
     </div>
   </main>
+
+  <!-- =========================================================================
+       SLIDE-OUT DICE ROLLER DRAWER (IN-MEMORY, HIDDEN IN PRINT)
+       ========================================================================= -->
+  <aside class="dice-drawer hidden no-print" id="diceDrawer" aria-label="Dice Roller">
+    <div class="dice-drawer-head">
+      <h2><svg class="ico-d20" style="width:16px;height:16px" aria-hidden="true"><use href="#ico-d20"/></svg><span>Dice Roller</span></h2>
+      <div style="display:flex;gap:5px;align-items:center;">
+        <button type="button" class="btn btn-xs" id="btnCloseDiceDrawer" aria-label="Close Dice Roller">×</button>
+      </div>
+    </div>
+    <div class="dice-drawer-body">
+      <div class="dice-mode-bar" role="group" aria-label="d20 Roll Mode">
+        <button type="button" class="dice-mode-btn" data-dice-mode="dis" aria-pressed="false">Disadv</button>
+        <button type="button" class="dice-mode-btn active" data-dice-mode="normal" aria-pressed="true">Normal</button>
+        <button type="button" class="dice-mode-btn" data-dice-mode="adv" aria-pressed="false">Adv</button>
+      </div>
+      <div class="dice-quick-grid">
+        <button type="button" class="dice-quick-btn d20" data-quick-die="1d20">d20</button>
+        <button type="button" class="dice-quick-btn" data-quick-die="1d12">d12</button>
+        <button type="button" class="dice-quick-btn" data-quick-die="1d10">d10</button>
+        <button type="button" class="dice-quick-btn" data-quick-die="1d8">d8</button>
+        <button type="button" class="dice-quick-btn" data-quick-die="1d6">d6</button>
+        <button type="button" class="dice-quick-btn" data-quick-die="1d4">d4</button>
+        <button type="button" class="dice-quick-btn" data-quick-die="1d100">d100</button>
+      </div>
+      <form class="dice-formula-form" id="diceFormulaForm" autocomplete="off">
+        <input type="text" id="diceFormulaInput" placeholder="2d6+3, 4d6kh3..." aria-label="Custom dice formula" />
+        <button type="submit" class="btn btn-sm btn-primary">Roll</button>
+      </form>
+      <div class="dice-error hidden" id="diceError" role="alert"></div>
+      <div class="dice-latest hidden" id="diceLatest">
+        <div class="dice-latest-label" id="diceLatestLabel"></div>
+        <div class="dice-latest-total" id="diceLatestTotal"></div>
+        <div class="dice-latest-detail" id="diceLatestDetail"></div>
+      </div>
+      <div class="dice-log-head">
+        <span>Session Log</span>
+        <button type="button" class="btn btn-xs btn-ghost" id="btnClearDiceLog">Clear</button>
+      </div>
+      <div class="dice-log" id="diceLog">
+        <div class="dice-log-empty">Click a die, enter a formula, or click any ability, save, skill, attack, or spell attack on the sheet.</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Semi-transparent Roll Result Popup (screen only; click to open Dice Drawer) -->
+  <div class="roll-toast-stack no-print" id="rollToastStack" aria-live="polite"></div>
+
+  <script type="application/json" id="embeddedSampleData">{"format":"dnd5e-character-sheet","schemaVersion":5,"appVersion":"1.5.0","savedAt":"2026-12-18T21:32:31.000Z","character":{"name":"Lyra Vance","playerName":"Sample Player","classes":[{"name":"Fighter","level":3},{"name":"Wizard","level":2}],"background":"Sage","race":"High Elf","alignment":"NG","xp":6500,"inspiration":true,"proficiencyBonusOverride":null,"abilities":{"str":12,"dex":16,"con":14,"int":16,"wis":12,"cha":8},"savingThrows":{"str":true,"dex":false,"con":true,"int":false,"wis":false,"cha":false},"savingThrowOverrides":{},"skills":{"acrobatics":1,"animal_handling":0,"arcana":1,"athletics":0,"deception":0,"history":1,"insight":0,"intimidation":0,"investigation":2,"medicine":0,"nature":0,"perception":1,"performance":0,"persuasion":0,"religion":0,"sleight_of_hand":0,"stealth":1,"survival":0},"skillOverrides":{},"otherProficiencies":"**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan","combat":{"ac":19,"initiativeOverride":6,"speed":"30 ft","hpMax":40,"hpCurrent":34,"hpTemp":5,"hitDiceTotal":"3d10 + 2d6","hitDiceCurrent":"2d10 + 2d6","deathSaves":{"successes":2,"failures":1}},"attacks":[{"name":"Rapier +1","atkBonus":"+7","damageType":"1d8+4 piercing"},{"name":"Longbow","atkBonus":"+6","damageType":"1d8+3 piercing"},{"name":"Fire Bolt","atkBonus":"+6","damageType":"2d10 fire"},{"name":"Magic Missile","atkBonus":"Auto","damageType":"3 × (1d4+1) force"}],"attacksNotes":"**Fighting Style — Dueling:** +2 damage when wielding a melee weapon in one hand.\n**Spell Save DC:** 14 (INT) · **Spell Attack:** +6\n*Reaction:* `Shield` (+5 AC until start of next turn).","currency":{"cp":15,"sp":40,"ep":5,"gp":125,"pp":2},"equipment":"- **Breastplate** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- **Rapier +1** (*finesse*)\n- **Longbow** & 20 Arrows\n- **Ring of Protection** (*attuned*)\n- Spellbook & Component Pouch\n- Explorer's Pack\n- 2× Potion of Healing","personality":{"traits":"I analyze every battlefield like a chessboard before drawing my blade.","ideals":"Knowledge and discipline together can protect the innocent.","bonds":"My academy mentor vanished seeking an ancient Netherese vault.","flaws":"I sometimes overthink simple problems and hesitate to act."},"featuresAndTraits":"### High Elf Traits\n- **Darkvision** (60 ft)\n- **Fey Ancestry** — advantage vs. charmed; immune to magical sleep\n- **Trance** (4 hours of meditation)\n\n### Fighter (Battle Master 3)\n- **Second Wind** — Bonus Action, `1d10+3` HP (*1/Short Rest*)\n- **Action Surge** (*1/Short Rest*)\n- **Maneuvers** (`4d8`): Riposte, Precision Attack, Trip Attack\n\n### Wizard (War Magic 2)\n- **Arcane Recovery** — recover 1 lvl of slots (*1/Long Rest*)\n- **Tactical Wit** — +INT mod to Initiative *(override +6 active)*\n- **Arcane Deflection** — Reaction: `+2 AC` or `+4 Save`","details":{"age":"118","height":"5'7\"","weight":"132 lb","eyes":"Amber","skin":"Fair","hair":"Silver-blonde","appearance":"Wears a neatly tailored **slate-blue surcoat** over her breastplate, with her spellbook chained at her hip and an ornate *silver-inlaid rapier* at her side.","portrait":"","backstory":"### Evereska & the Academy\nTrained initially in the ceremonial bladeschools of **Evereska**, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\n### The Missing Mentor\nWhen her mentor **Archmage Seren** vanished while charting an ancient *Netherese vault*, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.\n\n> \"Prepare the board before the first blade is drawn.\"","allies":"- **Order of the Gilded Quill** — academy scholars\n- **Captain Maeve Harlan** — Phandalin town watch\n- **Barnaby** — anxious owlbear-loving cartographer","organizationName":"The Harpers","organizationSymbol":"","additionalFeatures":"**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)","treasure":"- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)"},"spellcasting":{"className":"Wizard","ability":"int","saveDcOverride":null,"attackBonusOverride":null,"cantrips":[{"name":"Fire Bolt","school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Make a ranged spell attack at a creature or object within range. On a hit, the target takes **1d10 fire damage** (flammable unattended objects ignite).\n\n- **5th level:** `2d10` · **11th:** `3d10` · **17th:** `4d10`"},{"name":"Ray of Frost","school":"Evocation","castingTime":"1 action","range":"60 feet","components":"V, S","duration":"Instantaneous","description":"A frigid beam strikes toward a creature in range. Make a ranged spell attack; on a hit, it takes **1d8 cold damage** and its speed drops by **10 feet** until the start of your next turn.\n\n- **5th level:** `2d8` · **11th:** `3d8` · **17th:** `4d8`"},{"name":"Mage Hand","school":"Conjuration","castingTime":"1 action","range":"30 feet","components":"V, S","duration":"1 minute","description":"Create a floating spectral hand that lasts until dismissed or moved more than 30 feet from you. As an action, move it up to 30 feet to manipulate objects, open unlocked containers, or pour out a vial (max **10 pounds**). It cannot attack, activate magic items, or carry more than 10 lb."},{"name":"Prestidigitation","school":"Transmutation","castingTime":"1 action","range":"10 feet","components":"V, S","duration":"Up to 1 hour","description":"Perform minor magical tricks (up to three non-instantaneous effects active at once):\n- Harmless sensory effect (sparks, breeze, odor, faint sound)\n- Light or snuff a candle, torch, or small campfire\n- Clean or soil an object up to 1 cubic foot\n- Chill, warm, or flavor nonliving material for 1 hour\n- Make a small mark or symbol appear for 1 hour"}],"levels":{"1":{"slotsTotal":3,"slotsExpended":1,"spells":[{"name":"Shield","prepared":true,"school":"Abjuration","castingTime":"1 reaction","range":"Self","components":"V, S","duration":"1 round","description":"Cast when hit by an attack or targeted by *magic missile*. Until the start of your next turn, gain a **+5 bonus to AC** (including against the triggering attack) and take **no damage from *magic missile***."},{"name":"Magic Missile","prepared":true,"school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Create **3 glowing darts** of magical force. Each strikes a creature of your choice that you can see automatically for **`1d4 + 1` force damage**.\n\n*At Higher Levels:* +1 dart per slot level above 1st."},{"name":"Feather Fall","prepared":true,"school":"Transmutation","castingTime":"1 reaction","range":"60 feet","components":"V, M (a small feather or piece of down)","duration":"1 minute","description":"Choose up to **5 falling creatures** within range. Their rate of descent slows to **60 feet per round** until the spell ends. If a creature lands before the spell ends, it takes no falling damage and lands on its feet."},{"name":"Find Familiar (R)","prepared":false,"school":"Conjuration","castingTime":"1 hour","range":"10 feet","components":"V, S, M (10 gp charcoal, incense, herbs)","duration":"Instantaneous","description":"Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you."},{"name":"Detect Magic (R)","prepared":false,"school":"Divination","castingTime":"1 action","range":"Self","components":"V, S","duration":"Concentration, up to 10 minutes","description":"Sense the presence of magic within **30 feet**. As an action, see a faint aura around any visible creature or object bearing magic and learn its school of magic, if any.\n\n*Blocked by:* 1 ft of stone, 1 in of common metal, thin lead, or 3 ft of wood/dirt."}]},"2":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"3":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"4":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"5":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"6":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"7":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"8":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"9":{"slotsTotal":0,"slotsExpended":0,"spells":[]}}}},"extensions":{}}</script>
 
   <!-- =========================================================================
        APPLICATION SCRIPT (NO localStorage — VERSIONED JSON + FILE SYSTEM API)
@@ -2836,8 +3411,8 @@
          1. SCHEMA CONSTANTS & 5E REFERENCE DATA
          ----------------------------------------------------------------------- */
       const FORMAT_ID = 'dnd5e-character-sheet';
-      const SCHEMA_VERSION = 4;
-      const APP_VERSION = '1.4.0';
+      const SCHEMA_VERSION = 5;
+      const APP_VERSION = '1.5.0';
 
       const ABILITIES = [
         { key: 'str', name: 'Strength', abbr: 'STR' },
@@ -3101,6 +3676,18 @@
               spellcasting: isPlainObject(oldChar.spellcasting) ? oldChar.spellcasting : {}
             }
           };
+        },
+        4: env => {
+          const oldChar = isPlainObject(env.character) ? env.character : {};
+          return {
+            ...env,
+            schemaVersion: 5,
+            character: {
+              ...oldChar,
+              savingThrowOverrides: isPlainObject(oldChar.savingThrowOverrides) ? oldChar.savingThrowOverrides : {},
+              skillOverrides: isPlainObject(oldChar.skillOverrides) ? oldChar.skillOverrides : {}
+            }
+          };
         }
       };
 
@@ -3144,7 +3731,9 @@
           proficiencyBonusOverride: null,
           abilities,
           savingThrows,
+          savingThrowOverrides: {},
           skills,
+          skillOverrides: {},
           otherProficiencies: '',
           combat: {
             ac: 10,
@@ -3238,12 +3827,34 @@
 
         const abilities = {};
         const savingThrows = {};
+        const rawSaveOv = isPlainObject(src.savingThrowOverrides) ? src.savingThrowOverrides : {};
+        const savingThrowOverrides = {};
+        Object.entries(rawSaveOv).forEach(([k, v]) => {
+          const isKnown = ABILITIES.some(a => a.key === k);
+          if (!isKnown) {
+            savingThrowOverrides[k] = deepClone(v);
+            return;
+          }
+          const n = toNullableNum(v);
+          if (n !== null) savingThrowOverrides[k] = Math.round(n);
+        });
         ABILITIES.forEach(a => {
           abilities[a.key] = Math.min(30, Math.max(1, Math.round(toNum(srcAb[a.key], 10))));
           savingThrows[a.key] = Boolean(srcSaves[a.key]);
         });
 
         const skills = {};
+        const rawSkillOv = isPlainObject(src.skillOverrides) ? src.skillOverrides : {};
+        const skillOverrides = {};
+        Object.entries(rawSkillOv).forEach(([k, v]) => {
+          const isKnown = SKILLS.some(s => s.key === k);
+          if (!isKnown) {
+            skillOverrides[k] = deepClone(v);
+            return;
+          }
+          const n = toNullableNum(v);
+          if (n !== null) skillOverrides[k] = Math.round(n);
+        });
         SKILLS.forEach(s => {
           const val = Math.round(toNum(srcSkills[s.key], 0));
           skills[s.key] = val === 1 || val === 2 ? val : 0;
@@ -3285,7 +3896,9 @@
           proficiencyBonusOverride: toNullableNum(src.proficiencyBonusOverride),
           abilities,
           savingThrows,
+          savingThrowOverrides,
           skills,
+          skillOverrides,
           otherProficiencies: String(src.otherProficiencies ?? ''),
           combat: {
             ac: Math.round(toNum(srcCombat.ac, 10)),
@@ -3402,7 +4015,25 @@
         const baseDeath = isPlainObject(baseCombat.deathSaves) ? baseCombat.deathSaves : {};
         const baseAb = isPlainObject(baseChar.abilities) ? baseChar.abilities : {};
         const baseSaves = isPlainObject(baseChar.savingThrows) ? baseChar.savingThrows : {};
-        const baseSkills = isPlainObject(baseChar.skills) ? baseChar.skills : {};
+        const baseSaveOv = isPlainObject(baseChar.savingThrowOverrides) ? baseChar.savingThrowOverrides : {};
+        const baseSkillOv = isPlainObject(baseChar.skillOverrides) ? baseChar.skillOverrides : {};
+        const cleanOverrideMap = (baseMap, curMap, validKeys) => {
+          const out = {};
+          Object.entries(baseMap).forEach(([k, v]) => {
+            if (!validKeys.has(k)) out[k] = deepClone(v);
+          });
+          Object.entries(isPlainObject(curMap) ? curMap : {}).forEach(([k, v]) => {
+            if (!validKeys.has(k)) {
+              out[k] = deepClone(v);
+              return;
+            }
+            const n = toNullableNum(v);
+            if (n !== null) out[k] = Math.round(n);
+          });
+          return out;
+        };
+        const validAbKeys = new Set(ABILITIES.map(a => a.key));
+        const validSkillKeys = new Set(SKILLS.map(s => s.key));
         const baseCurr = isPlainObject(baseChar.currency) ? baseChar.currency : {};
         const basePers = isPlainObject(baseChar.personality) ? baseChar.personality : {};
         const baseDetails = isPlainObject(baseChar.details) ? baseChar.details : {};
@@ -3453,7 +4084,9 @@
             proficiencyBonusOverride: char.proficiencyBonusOverride,
             abilities: { ...baseAb, ...char.abilities },
             savingThrows: { ...baseSaves, ...char.savingThrows },
-            skills: { ...baseSkills, ...char.skills },
+            savingThrowOverrides: cleanOverrideMap(baseSaveOv, char.savingThrowOverrides, validAbKeys),
+            skills: { ...(isPlainObject(baseChar.skills) ? baseChar.skills : {}), ...char.skills },
+            skillOverrides: cleanOverrideMap(baseSkillOv, char.skillOverrides, validSkillKeys),
             otherProficiencies: char.otherProficiencies,
             combat: {
               ...baseCombat,
@@ -3525,15 +4158,25 @@
         const autoPb = Math.ceil(totalLevel / 4) + 1;
         const pb = char.proficiencyBonusOverride !== null ? char.proficiencyBonusOverride : autoPb;
 
+        const saveOv = isPlainObject(char.savingThrowOverrides) ? char.savingThrowOverrides : {};
+        const autoSavingThrows = {};
         const savingThrows = {};
         ABILITIES.forEach(a => {
-          savingThrows[a.key] = abilityMods[a.key] + (char.savingThrows[a.key] ? pb : 0);
+          const auto = abilityMods[a.key] + (char.savingThrows[a.key] ? pb : 0);
+          autoSavingThrows[a.key] = auto;
+          const ov = toNullableNum(saveOv[a.key]);
+          savingThrows[a.key] = ov !== null ? Math.round(ov) : auto;
         });
 
+        const skillOv = isPlainObject(char.skillOverrides) ? char.skillOverrides : {};
+        const autoSkills = {};
         const skills = {};
         SKILLS.forEach(s => {
           const rank = char.skills[s.key] || 0;
-          skills[s.key] = abilityMods[s.ability] + rank * pb;
+          const auto = abilityMods[s.ability] + rank * pb;
+          autoSkills[s.key] = auto;
+          const ov = toNullableNum(skillOv[s.key]);
+          skills[s.key] = ov !== null ? Math.round(ov) : auto;
         });
 
         const passivePerception = 10 + skills.perception;
@@ -3557,7 +4200,9 @@
           classSummary,
           autoPb,
           pb,
+          autoSavingThrows,
           savingThrows,
+          autoSkills,
           skills,
           passivePerception,
           initiative,
@@ -3651,6 +4296,379 @@
             return { past: past.length, future: future.length };
           }
         };
+      }
+
+      /* -----------------------------------------------------------------------
+         4c. DICE ROLLER ENGINE (PURE FORMULA PARSER + IN-MEMORY SESSION LOG)
+         ----------------------------------------------------------------------- */
+      function parseBonusString(raw) {
+        const s = String(raw ?? '').trim().replace(/\u2212/g, '-');
+        if (!s || /^auto$/i.test(s)) return null;
+        if (!/^[+-]?\d+$/.test(s)) return null;
+        return Number(s);
+      }
+
+      function extractDamageFormula(raw) {
+        const s = String(raw ?? '').trim().replace(/\u2212/g, '-');
+        if (!s) return null;
+        // Handle repeated parenthesized expressions such as "3 × (1d4+1) force"
+        const rep = s.match(/^(\d+)\s*[×x*]\s*\(([^)]+)\)/i);
+        if (rep) {
+          const n = Math.min(20, Math.max(1, Number(rep[1])));
+          const inner = rep[2].replace(/\s+/g, '');
+          if (inner && /^[+-]?(?:\d*d\d+(?:k[hl]?\d+)?|\d+)(?:[+-](?:\d*d\d+(?:k[hl]?\d+)?|\d+))*$/i.test(inner)) {
+            const parts = [];
+            for (let i = 0; i < n; i++) parts.push(inner.startsWith('+') ? inner.slice(1) : inner);
+            return parts.join('+');
+          }
+        }
+        // Extract leading dice expression (e.g. "1d8+4 piercing", "2d10 fire", "1d6 + 2 + 1d4")
+        const lead = s.match(/^([+-]?\d*d\d+(?:k[hl]?\d+)?(?:\s*[+-]\s*(?:\d*d\d+(?:k[hl]?\d+)?|\d+))*)/i);
+        if (lead) return lead[1].replace(/\s+/g, '');
+        return null;
+      }
+
+      function rollDiceFormula(rawFormula, opts = {}) {
+        const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
+        const requestedMode = opts.mode === 'adv' || opts.mode === 'dis' ? opts.mode : 'normal';
+        const label = String(opts.label || '').trim();
+        const cleaned = String(rawFormula ?? '').replace(/\s+/g, '').replace(/\u2212/g, '-');
+        if (!cleaned) {
+          throw new Error('Enter a dice formula such as 1d20+5 or 2d6+3.');
+        }
+
+        const tokenRe = /([+-]?)(?:(\d*)d(\d+)(?:k([hl]?)(\d+))?|(\d+))/gi;
+        const rawTokens = [];
+        let lastIndex = 0;
+        let match;
+        while ((match = tokenRe.exec(cleaned)) !== null) {
+          if (match.index !== lastIndex) {
+            throw new Error(`Invalid dice syntax near "${cleaned.slice(lastIndex, match.index + 6)}".`);
+          }
+          lastIndex = tokenRe.lastIndex;
+          const sign = match[1] === '-' ? -1 : 1;
+          if (match[3] !== undefined) {
+            const count = match[2] === '' ? 1 : Number(match[2]);
+            const sides = Number(match[3]);
+            const keepDir = match[4] ? (match[4].toLowerCase() === 'l' ? 'l' : 'h') : (match[5] ? 'h' : null);
+            const keepCount = match[5] !== undefined ? Number(match[5]) : null;
+            if (count < 1 || count > 100) throw new Error(`Dice count must be between 1 and 100 (got ${count}).`);
+            if (sides < 2 || sides > 1000) throw new Error(`Die sides must be between 2 and 1000 (got d${sides}).`);
+            if (keepCount !== null && (keepCount < 1 || keepCount > count)) {
+              throw new Error(`Keep count must be between 1 and ${count}.`);
+            }
+            rawTokens.push({ kind: 'dice', sign, count, sides, keepDir, keepCount });
+          } else {
+            rawTokens.push({ kind: 'mod', value: sign * Number(match[6]) });
+          }
+        }
+        if (lastIndex !== cleaned.length || rawTokens.length === 0) {
+          throw new Error(`Invalid dice formula "${rawFormula}".`);
+        }
+
+        // Apply advantage / disadvantage strictly to a single 1d20 term without explicit keep
+        const diceTerms = rawTokens.filter(t => t.kind === 'dice');
+        const singleD20 =
+          diceTerms.length === 1 &&
+          diceTerms[0].sign === 1 &&
+          diceTerms[0].count === 1 &&
+          diceTerms[0].sides === 20 &&
+          diceTerms[0].keepCount === null;
+        const appliedMode = singleD20 ? requestedMode : 'normal';
+
+        let total = 0;
+        let crit = null;
+        const terms = rawTokens.map(tok => {
+          if (tok.kind === 'mod') {
+            total += tok.value;
+            return { kind: 'mod', value: tok.value };
+          }
+          const rollCount = appliedMode !== 'normal' && singleD20 ? 2 : tok.count;
+          const keepDir = appliedMode === 'adv' ? 'h' : appliedMode === 'dis' ? 'l' : tok.keepDir;
+          const keepCount = appliedMode !== 'normal' && singleD20 ? 1 : tok.keepCount;
+
+          const rolls = [];
+          for (let i = 0; i < rollCount; i++) {
+            rolls.push(Math.floor(rng() * tok.sides) + 1);
+          }
+
+          let kept = rolls;
+          let dropped = [];
+          if (keepCount !== null && keepCount < rolls.length) {
+            const indexed = rolls.map((v, i) => ({ v, i }));
+            indexed.sort((a, b) => (keepDir === 'l' ? a.v - b.v : b.v - a.v));
+            const keepSet = new Set(indexed.slice(0, keepCount).map(x => x.i));
+            kept = rolls.filter((_, i) => keepSet.has(i));
+            dropped = rolls.filter((_, i) => !keepSet.has(i));
+          }
+
+          const subtotal = kept.reduce((acc, v) => acc + v, 0);
+          total += tok.sign * subtotal;
+
+          if (singleD20 && kept.length === 1) {
+            if (kept[0] === 20) crit = 'nat20';
+            else if (kept[0] === 1) crit = 'nat1';
+          }
+
+          return {
+            kind: 'dice',
+            sign: tok.sign,
+            count: rollCount,
+            sides: tok.sides,
+            keepDir,
+            keepCount,
+            kept,
+            dropped,
+            subtotal
+          };
+        });
+
+        const now = new Date();
+        return {
+          formula: cleaned,
+          label: label || cleaned,
+          mode: requestedMode,
+          appliedMode,
+          terms,
+          total,
+          crit,
+          timestamp: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+      }
+
+      const DICE_LOG_MAX = 50;
+      const ROLL_TOAST_MS = 4800;
+      let diceMode = 'normal';
+      let diceLog = [];
+      let rollToastTimer = null;
+
+      function clearRollToast() {
+        if (rollToastTimer !== null) {
+          clearTimeout(rollToastTimer);
+          rollToastTimer = null;
+        }
+        const stack = $('rollToastStack');
+        if (stack) stack.innerHTML = '';
+      }
+
+      function scheduleToastDismiss(el) {
+        if (rollToastTimer !== null) clearTimeout(rollToastTimer);
+        rollToastTimer = setTimeout(() => {
+          rollToastTimer = null;
+          el.classList.add('fade-out');
+          setTimeout(() => { if (el.parentNode) el.remove(); }, 230);
+        }, ROLL_TOAST_MS);
+      }
+
+      function showRollToast(entries, errorMsg = null) {
+        const stack = $('rollToastStack');
+        if (!stack) return;
+        clearRollToast();
+
+        const toast = document.createElement('div');
+        toast.className = `roll-toast${errorMsg ? ' error' : ''}`;
+        toast.setAttribute('role', 'status');
+        toast.title = 'Click to open Dice Roller & full log';
+
+        if (errorMsg) {
+          toast.innerHTML = `
+            <div class="roll-toast-label">Dice Roll Error</div>
+            <div class="roll-toast-detail">${escHtml(errorMsg)}</div>
+          `;
+        } else {
+          const rowsHtml = entries.map(entry => {
+            const badge = entry.crit === 'nat20'
+              ? '<span class="dice-badge nat20">Nat 20</span>'
+              : entry.crit === 'nat1'
+                ? '<span class="dice-badge nat1">Nat 1</span>'
+                : '';
+            return `
+              <div class="roll-toast-row">
+                <div class="roll-toast-meta">
+                  <div class="roll-toast-label">${escHtml(entry.label)}${badge}</div>
+                  <div class="roll-toast-detail">${formatRollDetailHtml(entry)}</div>
+                </div>
+                <div class="roll-toast-total${entry.crit ? ` ${entry.crit}` : ''}">${entry.total}</div>
+              </div>
+            `;
+          }).join('');
+          toast.innerHTML = `${rowsHtml}<div class="roll-toast-hint">Click for history</div>`;
+        }
+
+        toast.addEventListener('click', () => {
+          clearRollToast();
+          setDiceDrawerOpen(true);
+        });
+        toast.addEventListener('mouseenter', () => {
+          if (rollToastTimer !== null) {
+            clearTimeout(rollToastTimer);
+            rollToastTimer = null;
+          }
+        });
+        toast.addEventListener('mouseleave', () => scheduleToastDismiss(toast));
+
+        stack.appendChild(toast);
+        scheduleToastDismiss(toast);
+      }
+
+      function formatRollDetailHtml(entry) {
+        const parts = [];
+        entry.terms.forEach((t, idx) => {
+          if (t.kind === 'mod') {
+            if (t.value === 0 && entry.terms.length > 1) return;
+            const signStr = t.value >= 0 ? (idx > 0 ? ' + ' : '') : (idx > 0 ? ' − ' : '−');
+            parts.push(`${signStr}${Math.abs(t.value)}`);
+          } else {
+            const prefix = idx > 0 ? (t.sign < 0 ? ' − ' : ' + ') : (t.sign < 0 ? '−' : '');
+            const vals = [];
+            t.kept.forEach(v => vals.push(`<strong>${v}</strong>`));
+            t.dropped.forEach(v => vals.push(`<span class="dice-dropped">${v}</span>`));
+            parts.push(`${prefix}[${vals.join(', ')}]`);
+          }
+        });
+        const modeTag = entry.appliedMode === 'adv' ? ' (Adv)' : entry.appliedMode === 'dis' ? ' (Dis)' : '';
+        return `${escHtml(entry.formula)}${modeTag}: ${parts.join('')}`;
+      }
+
+      function setDiceDrawerOpen(open) {
+        const drawer = $('diceDrawer');
+        const btn = $('btnDiceDrawer');
+        if (!drawer || !btn) return;
+        drawer.classList.toggle('hidden', !open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) clearRollToast();
+      }
+
+      function setDiceMode(mode) {
+        diceMode = mode === 'adv' || mode === 'dis' ? mode : 'normal';
+        document.querySelectorAll('.dice-mode-btn').forEach(btn => {
+          const active = btn.dataset.diceMode === diceMode;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      }
+
+      function renderDiceLog() {
+        const latestEl = $('diceLatest');
+        const logEl = $('diceLog');
+        if (!latestEl || !logEl) return;
+
+        if (diceLog.length === 0) {
+          latestEl.classList.add('hidden');
+          logEl.innerHTML = '<div class="dice-log-empty">Click a die, enter a formula, or click any ability, save, skill, attack, or spell attack on the sheet.</div>';
+          return;
+        }
+
+        const latest = diceLog[0];
+        latestEl.classList.remove('hidden');
+        const badge = latest.crit === 'nat20'
+          ? '<span class="dice-badge nat20">Nat 20</span>'
+          : latest.crit === 'nat1'
+            ? '<span class="dice-badge nat1">Nat 1</span>'
+            : '';
+        $('diceLatestLabel').innerHTML = `${escHtml(latest.label)}${badge}`;
+        const totalEl = $('diceLatestTotal');
+        totalEl.textContent = String(latest.total);
+        totalEl.className = `dice-latest-total${latest.crit ? ` ${latest.crit}` : ''}`;
+        $('diceLatestDetail').innerHTML = formatRollDetailHtml(latest);
+
+        logEl.innerHTML = diceLog.map(entry => {
+          const b = entry.crit === 'nat20'
+            ? '<span class="dice-badge nat20">20</span>'
+            : entry.crit === 'nat1'
+              ? '<span class="dice-badge nat1">1</span>'
+              : '';
+          return `
+            <div class="dice-log-item">
+              <div class="dice-log-meta">
+                <div class="dice-log-title">${escHtml(entry.label)}${b}</div>
+                <div class="dice-log-sub">${formatRollDetailHtml(entry)}</div>
+              </div>
+              <div class="dice-log-total${entry.crit ? ` ${entry.crit}` : ''}">${entry.total}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function showDiceError(msg) {
+        const el = $('diceError');
+        if (!el) return;
+        if (!msg) {
+          el.textContent = '';
+          el.classList.add('hidden');
+          return;
+        }
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+
+      function executeRoll(formula, label = '', opts = {}) {
+        const openDrawer = opts.openDrawer !== false;
+        const notify = opts.notify !== false;
+        try {
+          showDiceError('');
+          const entry = rollDiceFormula(formula, {
+            mode: opts.ignoreMode ? 'normal' : diceMode,
+            label
+          });
+          diceLog.unshift(entry);
+          if (diceLog.length > DICE_LOG_MAX) diceLog.length = DICE_LOG_MAX;
+          renderDiceLog();
+          const drawerOpen = !$('diceDrawer').classList.contains('hidden');
+          if (openDrawer) {
+            setDiceDrawerOpen(true);
+          } else if (notify && !drawerOpen) {
+            showRollToast([entry]);
+          }
+          return entry;
+        } catch (err) {
+          const drawerOpen = !$('diceDrawer').classList.contains('hidden');
+          if (openDrawer || drawerOpen) {
+            setDiceDrawerOpen(true);
+            showDiceError(err.message);
+          } else if (notify) {
+            showRollToast([], err.message);
+          }
+          return null;
+        }
+      }
+
+      function rollD20Check(label, bonus) {
+        const mod = Math.round(toNum(bonus, 0));
+        const formula = mod === 0 ? '1d20' : `1d20${mod > 0 ? '+' : ''}${mod}`;
+        executeRoll(formula, label, { openDrawer: false });
+      }
+
+      function rollAttackRow(atk) {
+        if (!atk) return;
+        const name = (atk.name || 'Attack').trim();
+        const atkBonus = parseBonusString(atk.atkBonus);
+        const dmgFormula = extractDamageFormula(atk.damageType);
+        const drawerOpen = !$('diceDrawer').classList.contains('hidden');
+        if (atkBonus === null && !dmgFormula) {
+          const msg = `No rollable bonus or damage dice found for "${name}".`;
+          if (drawerOpen) {
+            showDiceError(msg);
+          } else {
+            showRollToast([], msg);
+          }
+          return;
+        }
+        // Roll damage first so attack appears above it in both Session Log and toast
+        const rolled = [];
+        if (dmgFormula) {
+          const dmgEntry = executeRoll(dmgFormula, `${name} — Damage`, { ignoreMode: true, openDrawer: false, notify: false });
+          if (dmgEntry) rolled.unshift(dmgEntry);
+        }
+        if (atkBonus !== null) {
+          const mod = Math.round(toNum(atkBonus, 0));
+          const formula = mod === 0 ? '1d20' : `1d20${mod > 0 ? '+' : ''}${mod}`;
+          const atkEntry = executeRoll(formula, `${name} — Attack`, { openDrawer: false, notify: false });
+          if (atkEntry) rolled.unshift(atkEntry);
+        }
+        if (rolled.length && !drawerOpen) {
+          showRollToast(rolled);
+        }
       }
 
       const HISTORY_DEBOUNCE_MS = 450;
@@ -3945,10 +4963,11 @@
       }
 
       function buildStaticSheetLists() {
+        const d20Hint = '<svg class="ico-d20 roll-hint-ico no-print" aria-hidden="true"><use href="#ico-d20"/></svg>';
         $('abilitiesStrip').innerHTML = ABILITIES.map(a => `
           <div class="ability-card">
             <span class="ability-name">${a.name}</span>
-            <span class="ability-mod" id="mod_${a.key}">+0</span>
+            <button type="button" class="ability-mod roll-trigger" id="mod_${a.key}" data-roll-ability="${a.key}" title="Click to roll ${a.name} check"><span id="modVal_${a.key}">+0</span>${d20Hint}</button>
             <div class="ability-score-oval">
               <input type="number" id="score_${a.key}" min="1" max="30" value="10" data-ability="${a.key}" aria-label="${a.name} score" />
             </div>
@@ -3958,8 +4977,13 @@
         $('savingThrowsList').innerHTML = ABILITIES.map(a => `
           <div class="prof-row">
             <button type="button" class="prof-dot" id="saveDot_${a.key}" data-save-toggle="${a.key}" data-level="0" aria-label="Toggle ${a.name} saving throw proficiency"></button>
-            <span class="prof-total" id="saveTotal_${a.key}">+0</span>
+            <button type="button" class="prof-total prof-total-btn" id="saveTotal_${a.key}" data-save-override-toggle="${a.key}" title="Click to manually override ${a.name} saving throw">+0</button>
+            <span class="inline-override prof-override hidden no-print" id="saveOverrideWrap_${a.key}">
+              <input type="number" id="fieldSaveOverride_${a.key}" data-save-override-input="${a.key}" placeholder="Auto" aria-label="${a.name} saving throw override" />
+              <button type="button" class="btn btn-xs btn-ghost" data-save-reset="${a.key}" title="Reset ${a.name} saving throw to auto">↺</button>
+            </span>
             <span class="prof-name">${a.name}</span>
+            <button type="button" class="prof-d20-btn no-print" data-roll-save="${a.key}" title="Roll ${a.name} saving throw" aria-label="Roll ${a.name} saving throw">${d20Hint}</button>
           </div>
         `).join('');
 
@@ -3968,8 +4992,13 @@
           return `
             <div class="prof-row">
               <button type="button" class="prof-dot" id="skillDot_${s.key}" data-skill-cycle="${s.key}" data-level="0" aria-label="Cycle ${s.name} proficiency" title="Click to cycle: None → Proficient → Expertise"></button>
-              <span class="prof-total" id="skillTotal_${s.key}">+0</span>
+              <button type="button" class="prof-total prof-total-btn" id="skillTotal_${s.key}" data-skill-override-toggle="${s.key}" title="Click to manually override ${s.name}">+0</button>
+              <span class="inline-override prof-override hidden no-print" id="skillOverrideWrap_${s.key}">
+                <input type="number" id="fieldSkillOverride_${s.key}" data-skill-override-input="${s.key}" placeholder="Auto" aria-label="${s.name} override" />
+                <button type="button" class="btn btn-xs btn-ghost" data-skill-reset="${s.key}" title="Reset ${s.name} to auto">↺</button>
+              </span>
               <span class="prof-name">${s.name} <span class="prof-ability">(${abLabel})</span></span>
+              <button type="button" class="prof-d20-btn no-print" data-roll-skill="${s.key}" title="Roll ${s.name}" aria-label="Roll ${s.name}">${d20Hint}</button>
             </div>
           `;
         }).join('');
@@ -4278,6 +5307,19 @@
             setDirty(true);
           });
 
+          const actions = document.createElement('div');
+          actions.className = 'attack-actions no-print';
+
+          const rollBtn = document.createElement('button');
+          rollBtn.type = 'button';
+          rollBtn.className = 'attack-roll-btn';
+          rollBtn.innerHTML = '<svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg>';
+          rollBtn.title = 'Roll attack and damage';
+          rollBtn.setAttribute('aria-label', `Roll ${atk.name || `attack ${idx + 1}`}`);
+          rollBtn.addEventListener('click', () => {
+            rollAttackRow(character.attacks[idx]);
+          });
+
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
           delBtn.className = 'attack-del no-print';
@@ -4289,7 +5331,8 @@
             setDirty(true, undefined, { immediate: true });
           });
 
-          row.append(nameInput, bonusInput, dmgInput, delBtn);
+          actions.append(rollBtn, delBtn);
+          row.append(nameInput, bonusInput, dmgInput, actions);
           container.appendChild(row);
         });
       }
@@ -4603,12 +5646,22 @@
         $('classTotalLevel').textContent = d.totalLevel;
 
         ABILITIES.forEach(a => {
-          $(`mod_${a.key}`).textContent = fmtMod(d.abilityMods[a.key]);
+          $(`modVal_${a.key}`).textContent = fmtMod(d.abilityMods[a.key]);
           const saveDot = $(`saveDot_${a.key}`);
           const isSaveProf = Boolean(character.savingThrows[a.key]);
           saveDot.dataset.level = isSaveProf ? '1' : '0';
           saveDot.textContent = isSaveProf ? '●' : '';
-          $(`saveTotal_${a.key}`).textContent = fmtMod(d.savingThrows[a.key]);
+          const saveOv = toNullableNum(character.savingThrowOverrides?.[a.key]);
+          const saveEl = $(`saveTotal_${a.key}`);
+          saveEl.textContent = fmtMod(d.savingThrows[a.key]);
+          saveEl.classList.toggle('overridden', saveOv !== null);
+          saveEl.title = saveOv !== null
+            ? `Manual override (auto: ${fmtMod(d.autoSavingThrows[a.key])}) — click to edit or reset`
+            : `Click to manually override ${a.name} saving throw`;
+          const saveInp = $(`fieldSaveOverride_${a.key}`);
+          if (saveInp && document.activeElement !== saveInp) {
+            saveInp.value = saveOv !== null ? saveOv : '';
+          }
         });
 
         SKILLS.forEach(s => {
@@ -4616,7 +5669,17 @@
           const dot = $(`skillDot_${s.key}`);
           dot.dataset.level = String(rank);
           dot.textContent = rank === 2 ? '★' : rank === 1 ? '●' : '';
-          $(`skillTotal_${s.key}`).textContent = fmtMod(d.skills[s.key]);
+          const skillOv = toNullableNum(character.skillOverrides?.[s.key]);
+          const skillEl = $(`skillTotal_${s.key}`);
+          skillEl.textContent = fmtMod(d.skills[s.key]);
+          skillEl.classList.toggle('overridden', skillOv !== null);
+          skillEl.title = skillOv !== null
+            ? `Manual override (auto: ${fmtMod(d.autoSkills[s.key])}) — click to edit or reset`
+            : `Click to manually override ${s.name}`;
+          const skillInp = $(`fieldSkillOverride_${s.key}`);
+          if (skillInp && document.activeElement !== skillInp) {
+            skillInp.value = skillOv !== null ? skillOv : '';
+          }
         });
 
         const pbEl = $('pbDisplay');
@@ -4730,6 +5793,7 @@
         $('pageTabs').classList.remove('hidden');
         $('btnUndo').classList.remove('hidden');
         $('btnRedo').classList.remove('hidden');
+        $('btnDiceDrawer').classList.remove('hidden');
         $('btnNewCharacter').classList.remove('hidden');
         $('btnSaveJson').classList.remove('hidden');
         $('btnDownloadJson').classList.remove('hidden');
@@ -4750,6 +5814,8 @@
         $('pageTabs').classList.add('hidden');
         $('btnUndo').classList.add('hidden');
         $('btnRedo').classList.add('hidden');
+        $('btnDiceDrawer').classList.add('hidden');
+        setDiceDrawerOpen(false);
         $('btnNewCharacter').classList.add('hidden');
         $('btnSaveJson').classList.add('hidden');
         $('btnDownloadJson').classList.add('hidden');
@@ -4951,6 +6017,39 @@
       function bindEvents() {
         $('btnUndo').addEventListener('click', performUndo);
         $('btnRedo').addEventListener('click', performRedo);
+        $('btnDiceDrawer').addEventListener('click', () => {
+          const isOpen = !$('diceDrawer').classList.contains('hidden');
+          setDiceDrawerOpen(!isOpen);
+        });
+        $('btnCloseDiceDrawer').addEventListener('click', () => setDiceDrawerOpen(false));
+        $('btnClearDiceLog').addEventListener('click', () => {
+          diceLog = [];
+          clearRollToast();
+          showDiceError('');
+          renderDiceLog();
+        });
+        document.querySelectorAll('.dice-mode-btn').forEach(btn => {
+          btn.addEventListener('click', () => setDiceMode(btn.dataset.diceMode));
+        });
+        document.querySelectorAll('.dice-quick-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const f = btn.dataset.quickDie;
+            executeRoll(f, f.replace(/^1/, ''));
+          });
+        });
+        $('diceFormulaForm').addEventListener('submit', e => {
+          e.preventDefault();
+          const val = $('diceFormulaInput').value.trim();
+          executeRoll(val, val);
+        });
+        $('btnRollInit').addEventListener('click', () => {
+          if (!character) return;
+          rollD20Check('Initiative', computeDerived(character).initiative);
+        });
+        $('btnRollSpellAtk').addEventListener('click', () => {
+          if (!character) return;
+          rollD20Check('Spell Attack', computeDerived(character).spellAttackBonus);
+        });
         $('btnLoadJson').addEventListener('click', openJsonFile);
         $('btnSaveJson').addEventListener('click', () => { saveInPlace(); });
         $('btnDownloadJson').addEventListener('click', downloadJsonCopy);
@@ -4967,6 +6066,10 @@
           cancelHistoryTimer();
           expandedSpells.clear();
           history.clear();
+          diceLog = [];
+          clearRollToast();
+          showDiceError('');
+          renderDiceLog();
           hideNotice();
           showStartScreen(false);
         });
@@ -4995,6 +6098,19 @@
           $('newName').focus();
         });
         $('btnStartLoad').addEventListener('click', openJsonFile);
+        $('btnStartSample').addEventListener('click', () => {
+          const sampleEl = $('embeddedSampleData');
+          if (!sampleEl || !sampleEl.textContent.trim()) {
+            showStartError('Embedded sample character data is missing.');
+            return;
+          }
+          // Load as an unlinked copy so saving never overwrites samples/lyra-vance.json
+          applyLoadedJson(sampleEl.textContent, null, '');
+          showNotice(
+            'Loaded sample character "Lyra Vance" (SRD 5.1) as an unlinked copy. Click Save to save your own file.',
+            'info'
+          );
+        });
         $('btnCancelCreate').addEventListener('click', () => {
           $('createCharacterForm').classList.add('hidden');
           $('startChoiceView').classList.remove('hidden');
@@ -5279,21 +6395,134 @@
           updateDerivedDOM();
           setDirty(true);
         });
+        $('abilitiesStrip').addEventListener('click', e => {
+          const btn = e.target.closest('[data-roll-ability]');
+          if (!btn || !character) return;
+          const key = btn.dataset.rollAbility;
+          const ab = ABILITIES.find(a => a.key === key);
+          if (!ab) return;
+          rollD20Check(`${ab.name} Check`, computeDerived(character).abilityMods[key]);
+        });
+
+        const closeAllProfOverrides = () => {
+          ABILITIES.forEach(a => {
+            $(`saveOverrideWrap_${a.key}`)?.classList.add('hidden');
+            $(`saveTotal_${a.key}`)?.classList.remove('hidden');
+          });
+          SKILLS.forEach(s => {
+            $(`skillOverrideWrap_${s.key}`)?.classList.add('hidden');
+            $(`skillTotal_${s.key}`)?.classList.remove('hidden');
+          });
+        };
 
         $('savingThrowsList').addEventListener('click', e => {
           const key = e.target.dataset.saveToggle;
+          if (key && character) {
+            character.savingThrows[key] = !character.savingThrows[key];
+            updateDerivedDOM();
+            setDirty(true, undefined, { immediate: true });
+            return;
+          }
+          const ovKey = e.target.dataset.saveOverrideToggle;
+          if (ovKey && character) {
+            closeAllProfOverrides();
+            const wrap = $(`saveOverrideWrap_${ovKey}`);
+            const totalBtn = $(`saveTotal_${ovKey}`);
+            const inp = $(`fieldSaveOverride_${ovKey}`);
+            totalBtn.classList.add('hidden');
+            wrap.classList.remove('hidden');
+            inp.value = toNullableNum(character.savingThrowOverrides?.[ovKey]) ?? '';
+            inp.focus();
+            inp.select();
+            return;
+          }
+          const resetKey = e.target.dataset.saveReset;
+          if (resetKey && character) {
+            if (character.savingThrowOverrides) delete character.savingThrowOverrides[resetKey];
+            $(`fieldSaveOverride_${resetKey}`).value = '';
+            closeAllProfOverrides();
+            updateDerivedDOM();
+            setDirty(true, undefined, { immediate: true });
+            return;
+          }
+          const rollBtn = e.target.closest('[data-roll-save]');
+          if (!rollBtn || !character) return;
+          const sk = rollBtn.dataset.rollSave;
+          const ab = ABILITIES.find(a => a.key === sk);
+          if (!ab) return;
+          rollD20Check(`${ab.name} Save`, computeDerived(character).savingThrows[sk]);
+        });
+        $('savingThrowsList').addEventListener('input', e => {
+          const key = e.target.dataset.saveOverrideInput;
           if (!key || !character) return;
-          character.savingThrows[key] = !character.savingThrows[key];
+          if (!isPlainObject(character.savingThrowOverrides)) character.savingThrowOverrides = {};
+          const val = toNullableNum(e.target.value);
+          if (val === null) delete character.savingThrowOverrides[key];
+          else character.savingThrowOverrides[key] = Math.round(val);
           updateDerivedDOM();
-          setDirty(true, undefined, { immediate: true });
+          setDirty(true);
+        });
+        $('savingThrowsList').addEventListener('keydown', e => {
+          if (e.target.dataset.saveOverrideInput && (e.key === 'Enter' || e.key === 'Escape')) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeAllProfOverrides();
+          }
         });
 
         $('skillsList').addEventListener('click', e => {
           const key = e.target.dataset.skillCycle;
+          if (key && character) {
+            character.skills[key] = ((character.skills[key] || 0) + 1) % 3;
+            updateDerivedDOM();
+            setDirty(true, undefined, { immediate: true });
+            return;
+          }
+          const ovKey = e.target.dataset.skillOverrideToggle;
+          if (ovKey && character) {
+            closeAllProfOverrides();
+            const wrap = $(`skillOverrideWrap_${ovKey}`);
+            const totalBtn = $(`skillTotal_${ovKey}`);
+            const inp = $(`fieldSkillOverride_${ovKey}`);
+            totalBtn.classList.add('hidden');
+            wrap.classList.remove('hidden');
+            inp.value = toNullableNum(character.skillOverrides?.[ovKey]) ?? '';
+            inp.focus();
+            inp.select();
+            return;
+          }
+          const resetKey = e.target.dataset.skillReset;
+          if (resetKey && character) {
+            if (character.skillOverrides) delete character.skillOverrides[resetKey];
+            $(`fieldSkillOverride_${resetKey}`).value = '';
+            closeAllProfOverrides();
+            updateDerivedDOM();
+            setDirty(true, undefined, { immediate: true });
+            return;
+          }
+          const rollBtn = e.target.closest('[data-roll-skill]');
+          if (!rollBtn || !character) return;
+          const sk = rollBtn.dataset.rollSkill;
+          const skill = SKILLS.find(s => s.key === sk);
+          if (!skill) return;
+          rollD20Check(skill.name, computeDerived(character).skills[sk]);
+        });
+        $('skillsList').addEventListener('input', e => {
+          const key = e.target.dataset.skillOverrideInput;
           if (!key || !character) return;
-          character.skills[key] = ((character.skills[key] || 0) + 1) % 3;
+          if (!isPlainObject(character.skillOverrides)) character.skillOverrides = {};
+          const val = toNullableNum(e.target.value);
+          if (val === null) delete character.skillOverrides[key];
+          else character.skillOverrides[key] = Math.round(val);
           updateDerivedDOM();
-          setDirty(true, undefined, { immediate: true });
+          setDirty(true);
+        });
+        $('skillsList').addEventListener('keydown', e => {
+          if (e.target.dataset.skillOverrideInput && (e.key === 'Enter' || e.key === 'Escape')) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeAllProfOverrides();
+          }
         });
 
         $('deathSuccessPips').addEventListener('click', e => {
@@ -5355,6 +6584,9 @@
           if (!pop.classList.contains('hidden') && !$('classFieldWrap').contains(e.target)) {
             pop.classList.add('hidden');
           }
+          if (!e.target.closest('.prof-override') && !e.target.closest('[data-save-override-toggle]') && !e.target.closest('[data-skill-override-toggle]')) {
+            closeAllProfOverrides();
+          }
         });
 
         // Keyboard shortcuts: Ctrl+S saves, Ctrl+Z/Y/Shift+Z undo/redo (outside text inputs), Escape closes popover
@@ -5373,8 +6605,16 @@
               e.preventDefault();
               performRedo();
             }
+          } else if (!mod && !e.altKey && !e.shiftKey && key === 'd') {
+            if (!character || isTextEditingElement(document.activeElement)) return;
+            e.preventDefault();
+            const isOpen = !$('diceDrawer').classList.contains('hidden');
+            setDiceDrawerOpen(!isOpen);
           } else if (e.key === 'Escape') {
             $('classPopover').classList.add('hidden');
+            closeAllProfOverrides();
+            setDiceDrawerOpen(false);
+            clearRollToast();
           }
         });
 

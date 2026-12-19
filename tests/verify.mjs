@@ -38,6 +38,9 @@ const instrumented =
       renderMarkdownLine,
       createHistoryManager,
       isTextEditingElement,
+      parseBonusString,
+      extractDamageFormula,
+      rollDiceFormula,
       ensureReadWritePermission,
       writeToHandle
     };`
@@ -180,7 +183,7 @@ await test('Canonical JSON round-trip omits derived fields and records ISO-8601 
   assert.equal(reloaded.character.skills.perception, 2);
 });
 
-await test('Backward migration: v1 chains cleanly through v2 and v3 to v4', () => {
+await test('Backward migration: v1 chains cleanly through v2, v3, v4 to v5', () => {
   const v1 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 1,
@@ -200,16 +203,18 @@ await test('Backward migration: v1 chains cleanly through v2 and v3 to v4', () =
   assert.equal(v1.character.attacks.length, 3);
   assert.equal(v1.character.details.age, '');
   assert.equal(v1.character.spellcasting.ability, 'int');
+  assert.deepEqual(v1.character.savingThrowOverrides, {});
+  assert.deepEqual(v1.character.skillOverrides, {});
 
   const resaved = api.serializeEnvelope(v1.character, v1.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 4);
+  assert.equal(resaved.schemaVersion, 5);
   assert.deepEqual(resaved.character.classes, [{ name: 'Cleric', level: 7 }]);
   assert.ok(!('className' in resaved.character));
   assert.ok(!('level' in resaved.character));
   assert.equal(resaved.character.customLegacyField, 'keep-me');
 });
 
-await test('Backward migration: v2 upgrades cleanly through v3 to v4', () => {
+await test('Backward migration: v2 upgrades cleanly through v3, v4 to v5', () => {
   const v2 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 2,
@@ -224,12 +229,14 @@ await test('Backward migration: v2 upgrades cleanly through v3 to v4', () => {
   assert.deepEqual(v2.character.spellcasting.cantrips, []);
 
   const resaved = api.serializeEnvelope(v2.character, v2.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 4);
+  assert.equal(resaved.schemaVersion, 5);
   assert.ok('details' in resaved.character);
   assert.ok('spellcasting' in resaved.character);
+  assert.ok('savingThrowOverrides' in resaved.character);
+  assert.ok('skillOverrides' in resaved.character);
 });
 
-await test('Backward migration: v3 upgrades cleanly to v4 adding spellcasting', () => {
+await test('Backward migration: v3 upgrades cleanly through v4 to v5', () => {
   const v3 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 3,
@@ -244,14 +251,35 @@ await test('Backward migration: v3 upgrades cleanly to v4 adding spellcasting', 
   assert.equal(v3.character.spellcasting.levels['1'].slotsTotal, 0);
 
   const resaved = api.serializeEnvelope(v3.character, v3.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 4);
+  assert.equal(resaved.schemaVersion, 5);
   assert.ok('spellcasting' in resaved.character);
 });
 
-await test('Partial v4 JSON backfills missing defaults safely', () => {
-  const partial = api.parseAndLoadJsonText(JSON.stringify({
+await test('Backward migration: v4 upgrades cleanly to v5 adding save and skill overrides', () => {
+  const v4 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 4,
+    character: {
+      name: 'V4 Hero',
+      classes: [{ name: 'Rogue', level: 5 }],
+      abilities: { dex: 18, wis: 12 },
+      skills: { perception: 1 }
+    }
+  }));
+  assert.equal(v4.migratedFrom, 4);
+  assert.deepEqual(v4.character.savingThrowOverrides, {});
+  assert.deepEqual(v4.character.skillOverrides, {});
+
+  const resaved = api.serializeEnvelope(v4.character, v4.preservedEnvelope);
+  assert.equal(resaved.schemaVersion, 5);
+  assert.deepEqual(resaved.character.savingThrowOverrides, {});
+  assert.deepEqual(resaved.character.skillOverrides, {});
+});
+
+await test('Partial v5 JSON backfills missing defaults safely', () => {
+  const partial = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 5,
     character: { name: 'Partial Hero', abilities: { str: 18 } }
   }));
   assert.equal(partial.character.name, 'Partial Hero');
@@ -261,6 +289,32 @@ await test('Partial v4 JSON backfills missing defaults safely', () => {
   assert.equal(partial.character.attacks.length, 3);
   assert.equal(partial.character.details.treasure, '');
   assert.equal(partial.character.spellcasting.levels['9'].slotsTotal, 0);
+  assert.deepEqual(partial.character.savingThrowOverrides, {});
+  assert.deepEqual(partial.character.skillOverrides, {});
+});
+
+await test('Saving throw and skill overrides (including 0) update totals, passive perception, and preserve unknown keys', () => {
+  const c = api.createDefaultCharacter();
+  c.abilities.dex = 16; // +3
+  c.abilities.wis = 12; // +1
+  c.skills.perception = 1; // auto +3 (PB +2)
+  c.savingThrowOverrides = { dex: 0, customSave: 'keep-save' };
+  c.skillOverrides = { perception: 9, stealth: 0, customSkill: 'keep-skill' };
+
+  const d = api.computeDerived(c);
+  assert.equal(d.autoSavingThrows.dex, 3);
+  assert.equal(d.savingThrows.dex, 0, '0 override must take effect');
+  assert.equal(d.autoSkills.perception, 3);
+  assert.equal(d.skills.perception, 9);
+  assert.equal(d.passivePerception, 19, 'Passive perception must reflect perception override');
+  assert.equal(d.skills.stealth, 0, '0 skill override must take effect');
+
+  const saved = api.serializeEnvelope(c, null);
+  assert.equal(saved.character.savingThrowOverrides.dex, 0);
+  assert.equal(saved.character.savingThrowOverrides.customSave, 'keep-save');
+  assert.equal(saved.character.skillOverrides.perception, 9);
+  assert.equal(saved.character.skillOverrides.stealth, 0);
+  assert.equal(saved.character.skillOverrides.customSkill, 'keep-skill');
 });
 
 await test('Forward compatibility: newer schemaVersion and unknown fields survive round-trip', () => {
@@ -541,6 +595,78 @@ await test('Undo/Redo keyboard guard respects active text inputs and editable el
   assert.equal(api.isTextEditingElement({ tagName: 'INPUT', type: 'number' }), true);
   assert.equal(api.isTextEditingElement({ tagName: 'TEXTAREA' }), true);
   assert.equal(api.isTextEditingElement({ tagName: 'DIV', isContentEditable: true }), true);
+});
+
+await test('Dice formula parser handles modifiers, multi-dice, kh/kl, adv/dis, crits, and rejects bad input', () => {
+  const seqRng = vals => {
+    let i = 0;
+    return () => vals[i++ % vals.length];
+  };
+
+  // Single 1d20+5 normal roll (nat 20)
+  const nat20 = api.rollDiceFormula('1d20+5', { rng: seqRng([0.99]) });
+  assert.equal(nat20.total, 25);
+  assert.equal(nat20.crit, 'nat20');
+  assert.equal(nat20.appliedMode, 'normal');
+
+  // Single 1d20-1 normal roll (nat 1)
+  const nat1 = api.rollDiceFormula('d20 - 1', { rng: seqRng([0.0]) });
+  assert.equal(nat1.total, 0);
+  assert.equal(nat1.crit, 'nat1');
+
+  // Advantage keeps higher of two d20 rolls (4 vs 17 -> keeps 17)
+  const adv = api.rollDiceFormula('1d20+3', { mode: 'adv', rng: seqRng([3 / 20, 16 / 20]) });
+  assert.equal(adv.appliedMode, 'adv');
+  assert.deepEqual(adv.terms[0].kept, [17]);
+  assert.deepEqual(adv.terms[0].dropped, [4]);
+  assert.equal(adv.total, 20);
+
+  // Disadvantage keeps lower of two d20 rolls (19 vs 6 -> keeps 6)
+  const dis = api.rollDiceFormula('1d20+2', { mode: 'dis', rng: seqRng([18 / 20, 5 / 20]) });
+  assert.equal(dis.appliedMode, 'dis');
+  assert.deepEqual(dis.terms[0].kept, [6]);
+  assert.deepEqual(dis.terms[0].dropped, [19]);
+  assert.equal(dis.total, 8);
+
+  // Advantage is ignored on non-d20 damage formulas
+  const dmg = api.rollDiceFormula('2d6+3', { mode: 'adv', rng: seqRng([0.0, 0.99]) });
+  assert.equal(dmg.appliedMode, 'normal');
+  assert.deepEqual(dmg.terms[0].kept, [1, 6]);
+  assert.equal(dmg.total, 10);
+
+  // Keep highest 4d6kh3: rolls [2, 6, 4, 5] -> drops 2, sums 15
+  const stat = api.rollDiceFormula('4d6kh3', { rng: seqRng([1 / 6, 5 / 6, 3 / 6, 4 / 6]) });
+  assert.deepEqual(stat.terms[0].dropped, [2]);
+  assert.equal(stat.total, 15);
+
+  // Multi-group + negative mod: 1d8+1d4-2 -> [5] + [3] - 2 = 6
+  const multi = api.rollDiceFormula('1d8 + 1d4 - 2', { rng: seqRng([4 / 8, 2 / 4]) });
+  assert.equal(multi.total, 6);
+
+  // Invalid inputs throw cleanly
+  assert.throws(() => api.rollDiceFormula(''));
+  assert.throws(() => api.rollDiceFormula('2d6+foo'));
+  assert.throws(() => api.rollDiceFormula('101d6'));
+  assert.throws(() => api.rollDiceFormula('2d1'));
+  assert.throws(() => api.rollDiceFormula('2d6kh3'));
+
+  // Attack bonus & damage formula extraction (matching sample Lyra rows)
+  assert.equal(api.parseBonusString('+7'), 7);
+  assert.equal(api.parseBonusString('-1'), -1);
+  assert.equal(api.parseBonusString('Auto'), null);
+  assert.equal(api.parseBonusString(''), null);
+  assert.equal(api.extractDamageFormula('1d8+4 piercing'), '1d8+4');
+  assert.equal(api.extractDamageFormula('2d10 fire'), '2d10');
+  assert.equal(api.extractDamageFormula('3 × (1d4+1) force'), '1d4+1+1d4+1+1d4+1');
+  assert.equal(api.extractDamageFormula('Special'), null);
+});
+
+await test('Embedded start-screen sample matches samples/lyra-vance.json exactly', () => {
+  const m = html.match(/<script type="application\/json" id="embeddedSampleData">([\s\S]*?)<\/script>/);
+  assert.ok(m, 'embeddedSampleData JSON script block must exist in index.html');
+  const embedded = JSON.parse(m[1]);
+  const diskSample = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'samples', 'lyra-vance.json'), 'utf8'));
+  assert.deepEqual(embedded, diskSample);
 });
 
 console.log(`\nAll ${passed} tests passed.`);
