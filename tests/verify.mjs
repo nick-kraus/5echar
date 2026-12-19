@@ -662,8 +662,8 @@ await test('FileSystemFileHandle permission request/denial and writable overwrit
 });
 
 // 6. Repo sample character JSON validation
-await test('Sample character (samples/lyra-vance.json) loads cleanly and covers key features', () => {
-  const samplePath = path.resolve(__dirname, '..', 'samples', 'lyra-vance.json');
+await test('Sample character (samples/lyra-vance.5echar) loads cleanly and covers key features', () => {
+  const samplePath = path.resolve(__dirname, '..', 'samples', 'lyra-vance.5echar');
   const raw = fs.readFileSync(samplePath, 'utf8');
   const loaded = api.parseAndLoadJsonText(raw);
   assert.equal(loaded.isFutureVersion, false);
@@ -908,12 +908,26 @@ await test('Dice formula parser handles modifiers, multi-dice, kh/kl, adv/dis, c
   assert.equal(api.extractDamageFormula('Special'), null);
 });
 
-await test('Embedded start-screen sample matches samples/lyra-vance.json exactly', () => {
+await test('Embedded start-screen sample matches samples/lyra-vance.5echar exactly', () => {
   const m = html.match(/<script type="application\/json" id="embeddedSampleData">([\s\S]*?)<\/script>/);
   assert.ok(m, 'embeddedSampleData JSON script block must exist in index.html');
   const embedded = JSON.parse(m[1]);
-  const diskSample = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'samples', 'lyra-vance.json'), 'utf8'));
+  const diskSample = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'samples', 'lyra-vance.5echar'), 'utf8'));
   assert.deepEqual(embedded, diskSample);
+});
+
+await test('File pickers accept .5echar (with legacy .json fallback) and avoid user-facing JSON labels', () => {
+  assert.ok(htmlWithoutScript.includes('accept=".5echar,.json,application/json,text/plain"'));
+  assert.ok(script.includes("`${slugify(character.name)}.5echar`"));
+  assert.ok(script.includes("'.5echar', '.json'"));
+  const visibleMarkup = htmlWithoutScript
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/accept="[^"]*"/g, '');
+  assert.ok(!visibleMarkup.includes('Load JSON'));
+  assert.ok(!visibleMarkup.includes('.json'));
+  assert.ok(!/>\s*[^<]*\bJSON\b[^<]*</i.test(visibleMarkup));
 });
 
 console.log(`\nAll ${passed} tests passed.`);

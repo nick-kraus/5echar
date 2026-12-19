@@ -3696,7 +3696,7 @@
   </svg>
 
   <!-- Fallback Hidden File Input (used when File System Access API is unavailable) -->
-  <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" />
+  <input type="file" id="jsonFileInput" accept=".5echar,.json,application/json,text/plain" class="hidden" />
 
   <!-- =========================================================================
        TOP UTILITY BAR (HIDDEN IN PRINT)
@@ -3720,7 +3720,7 @@
       <button type="button" class="btn btn-sm btn-icon hidden" id="btnRedo" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
       <button type="button" class="btn btn-sm hidden" id="btnDiceDrawer" title="Toggle Dice Roller (D)" aria-expanded="false"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg><span>Dice</span></button>
       <button type="button" class="btn btn-sm hidden" id="btnRestModal" title="Take a Short or Long Rest" aria-label="Take a Rest"><svg class="ico-bed" aria-hidden="true"><use href="#ico-bed"/></svg></button>
-      <button type="button" class="btn btn-sm" id="btnStartTopLoad">Load JSON</button>
+      <button type="button" class="btn btn-sm" id="btnStartTopLoad">Open File</button>
       <div class="menu-wrap hidden" id="fileMenuWrap">
         <button type="button" class="btn btn-sm" id="btnFileMenu" title="File &amp; Sheet Menu" aria-label="Open menu" aria-haspopup="menu" aria-expanded="false">
           <svg class="ico-gear" aria-hidden="true"><use href="#ico-gear"/></svg>
@@ -3728,9 +3728,9 @@
         <div class="topbar-menu hidden" id="fileMenu" role="menu" aria-label="Sheet Menu">
           <div class="menu-section-label">File</div>
           <button type="button" class="menu-item" id="btnNewCharacter" role="menuitem"><span>New Character</span></button>
-          <button type="button" class="menu-item" id="btnLoadJson" role="menuitem"><span>Load JSON…</span></button>
+          <button type="button" class="menu-item" id="btnLoadJson" role="menuitem"><span>Open Character…</span></button>
           <button type="button" class="menu-item primary" id="btnSaveJson" role="menuitem" title="Overwrite opened file in place (Ctrl+S)"><span>Save</span><span class="menu-item-hint">Ctrl+S</span></button>
-          <button type="button" class="menu-item" id="btnDownloadJson" role="menuitem" title="Download a separate .json copy"><span>Download Copy</span></button>
+          <button type="button" class="menu-item" id="btnDownloadJson" role="menuitem" title="Download a separate .5echar copy"><span>Download Copy</span></button>
           <div class="menu-divider" role="separator"></div>
           <button type="button" class="menu-item" id="btnPrint" role="menuitem"><span>Print / PDF</span><span class="menu-item-hint">Ctrl+P</span></button>
         </div>
@@ -3754,7 +3754,7 @@
       <div id="startChoiceView">
         <h1>D&amp;D 5e Character Sheet</h1>
         <p class="start-subtitle">
-          Single-page offline &amp; static-site sheet. Characters are saved directly as versioned <code>.json</code> files — no browser storage is used.
+          Single-page offline &amp; static-site sheet. Characters save directly as <code>.5echar</code> files — no browser storage is used.
         </p>
         <div class="start-choices">
           <div class="choice-box">
@@ -3766,10 +3766,10 @@
           </div>
           <div class="choice-box">
             <div>
-              <h2>Load Existing JSON</h2>
-              <p>Open a saved <code>.json</code> file. In Chrome/Edge, <strong>Save</strong> (<code>Ctrl+S</code>) overwrites it directly.</p>
+              <h2>Open Character File</h2>
+              <p>Open a saved <code>.5echar</code> file. In Chrome/Edge, <strong>Save</strong> (<code>Ctrl+S</code>) overwrites it directly.</p>
             </div>
-            <button type="button" class="btn" id="btnStartLoad">Load JSON File</button>
+            <button type="button" class="btn" id="btnStartLoad">Open Character File</button>
           </div>
         </div>
         <div class="start-sample-bar">
@@ -5354,7 +5354,7 @@
 
       function migrateEnvelope(parsed) {
         if (!isPlainObject(parsed)) {
-          throw new Error('Invalid save file: expected a JSON object.');
+          throw new Error('This does not look like a valid character file.');
         }
         if (parsed.format !== FORMAT_ID) {
           throw new Error(`Unrecognized format "${String(parsed.format ?? 'missing')}". Expected "${FORMAT_ID}".`);
@@ -5397,7 +5397,7 @@
         try {
           parsed = JSON.parse(rawText);
         } catch (err) {
-          throw new Error(`Could not parse JSON: ${err.message}`);
+          throw new Error(`Could not read this character file (${err.message}).`);
         }
         return migrateEnvelope(parsed);
       }
@@ -7915,7 +7915,7 @@
         return {
           envelope,
           jsonText: JSON.stringify(envelope, null, 2),
-          suggestedName: currentFileName || `${slugify(character.name)}.json`
+          suggestedName: currentFileName || `${slugify(character.name)}.5echar`
         };
       }
 
@@ -7997,7 +7997,8 @@
           try {
             const handle = await window.showSaveFilePicker({
               suggestedName,
-              types: [{ description: 'D&D Character JSON', accept: { 'application/json': ['.json'] } }]
+              types: [{ description: 'D&D 5e Character File', accept: { 'application/json': ['.5echar', '.json'] } }],
+              excludeAcceptAllOption: false
             });
             await writeToHandle(handle, jsonText);
             currentFileHandle = handle;
@@ -8071,7 +8072,8 @@
           try {
             const [handle] = await window.showOpenFilePicker({
               multiple: false,
-              types: [{ description: 'D&D Character JSON', accept: { 'application/json': ['.json'] } }]
+              types: [{ description: 'D&D 5e Character File', accept: { 'application/json': ['.5echar', '.json'] } }],
+              excludeAcceptAllOption: false
             });
             if (!handle) return;
             if (character && isDirty && !confirm('You have unsaved changes. Replace the current character with this file?')) {
@@ -8419,7 +8421,7 @@
             showStartError('Embedded sample character data is missing.');
             return;
           }
-          // Load as an unlinked copy so saving never overwrites samples/lyra-vance.json
+          // Load as an unlinked copy so saving never overwrites samples/lyra-vance.5echar
           applyLoadedJson(sampleEl.textContent, null, '');
           showNotice(
             'Loaded sample character "Lyra Vance" (SRD 5.1) as an unlinked copy. Click Save to save your own file.',

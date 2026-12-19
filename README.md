@@ -3,7 +3,7 @@
 A single-file, offline-capable, responsive D&D 5e (2014) character sheet styled after all 3 pages of the official fillable character sheet in a fixed **parchment** theme.
 
 - **No build step or external dependencies.**
-- **No `localStorage` or browser storage.** Your versioned `.json` file is the sole source of truth, so you can open the sheet on any browser or device (or host it on GitHub Pages) and keep your character file synced.
+- **No `localStorage` or browser storage.** Your versioned **`.5echar`** character file (JSON under the hood; legacy `.json` files still open cleanly) is the sole source of truth, so you can open the sheet on any browser or device (or host it on GitHub Pages) and keep your character file synced.
 
 ## Usage
 
@@ -15,7 +15,7 @@ Push `index.html` to a GitHub repository and enable **Settings → Pages** servi
 
 ### Start Screen & Controls
 - **Create New Character**: Enter basic Page 1 info (Name, Class, Level, Race, Background, Player Name, Alignment, HP Max, Speed, and starting Ability Scores) to launch the sheet.
-- **Load JSON**: Open an existing `.json` character file — or click **Load Sample Character (Lyra Vance)** on the start screen to load the embedded offline copy immediately (saved as an unlinked copy so you never accidentally overwrite [`samples/lyra-vance.json`](samples/lyra-vance.json)).
+- **Open Character File**: Open an existing `.5echar` (or legacy `.json`) file — or click **Load Sample Character (Lyra Vance)** on the start screen to load the embedded offline copy immediately (saved as an unlinked copy so you never accidentally overwrite [`samples/lyra-vance.5echar`](samples/lyra-vance.5echar)).
 - **Dice Roller (`Dice` / `D`)**: Opens a slide-out in-memory roller drawer (hidden in print) with **Disadv / Normal / Adv** toggle, quick `d4`–`d100` buttons, custom formulas (e.g. `2d6+3`, `4d6kh3`, `1d8+1d4-2`), Nat 20 / Nat 1 badges, and a 50-entry session log. Clicking any **Ability modifier** or **d20 icon** (on Saving Throws, Skills, Initiative, Attacks, and Spell Attack Bonus) shows a semi-transparent popup without opening the drawer — while still recording every roll into the Dice Roller history (click the popup to open the full log).
 - **Status, Exhaustion & Concentration**: Click the compact **Status** strip under Death Saves to track **Concentration** (also surfaced as a pill in the top bar across all tabs), **Exhaustion (0–6)** with cumulative 5e (2014) penalties, and all **14 SRD 5.1 conditions** with tooltips and an active-effects summary. Non-destructive `½` / `0` badges appear on Speed and HP Max when affected; the strip automatically omits itself from Print / PDF when clear.
 - **Class Resources & Limited-Use Counters**: Compact **Resources** panel under Status tracks abilities (Second Wind, Action Surge, Ki, Rage, Sorcery Points, etc.) as clickable **pips** or numeric **− / + counters** with reset tags (`SR`, `LR`, `Dawn`, `Man`). Click **`+ Manage`** to edit, add custom counters, add **SRD 5.1 presets**, or restore all. Automatically omitted from Print / PDF when empty.
@@ -26,11 +26,11 @@ Push `index.html` to a GitHub repository and enable **Settings → Pages** servi
   - **Status-aware roll hints & Nat-20 Crit Damage**: Subtle non-blocking reminder notes appear in roll popups and the Dice Drawer when Exhaustion or conditions affect a roll; Nat 20 attacks offer a 1-click **Roll Crit Damage** button that doubles dice only.
   - **XP & Wealth**: XP field tooltip shows next 5e (2014) level threshold (with a `★ LV UP` badge when reached), and the coin stack displays total wealth in **GP** (hidden in print).
 - **Undo / Redo (`↶` / `↷`)**: Keeps up to **50** in-memory editing steps (`Ctrl+Z` / `Cmd+Z` to undo, `Ctrl+Y` or `Ctrl+Shift+Z` to redo when not focused inside a text input so native browser text undo continues working normally). Rapid typing groups automatically into one step; discrete toggles and add/remove actions create immediate steps. Undoing back to your last saved state restores the `Saved` indicator.
-- **Gear Menu (File)**: Condenses **New Character**, **Load JSON…**, **Save** (`Ctrl+S`), **Download Copy**, and **Print / PDF** (`Ctrl+P`) into a single top-right gear dropdown menu once a character is open (leaving **Undo / Redo**, **Dice**, and **Rest** directly accessible on the bar).
+- **Gear Menu (File)**: Condenses **New Character**, **Open Character…**, **Save** (`Ctrl+S`), **Download Copy**, and **Print / PDF** (`Ctrl+P`) into a single top-right gear dropdown menu once a character is open (leaving **Undo / Redo**, **Dice**, and **Rest** directly accessible on the bar).
 - **Save (`Ctrl+S` / `Cmd+S`)**: Uses the **File System Access API** (the same mechanism draw.io / diagrams.net uses):
-  - In **Chrome / Edge / Brave / Opera**, opening a file with **Load JSON** links its file handle so **Save** and **`Ctrl+S`** overwrite that exact file in place (after granting permission). For a brand-new character, the first Save prompts where to save once and links that file for all future saves.
-  - In **Firefox / Safari / mobile**, Save automatically falls back to downloading a `.json` file.
-- **Download**: Always downloads a separate `.json` backup copy regardless of browser or linked file.
+  - In **Chrome / Edge / Brave / Opera**, opening a file with **Open Character File** links its file handle so **Save** and **`Ctrl+S`** overwrite that exact file in place (after granting permission). For a brand-new character, the first Save prompts where to save once (defaulting to `.5echar`) and links that file for all future saves.
+  - In **Firefox / Safari / mobile**, Save automatically falls back to downloading a `.5echar` file.
+- **Download Copy**: Always downloads a separate `.5echar` backup copy regardless of browser or linked file.
 - **Print / PDF**: Prints **all 3 pages** (`Stats & Combat`, `Bio & Details`, `Spellcasting`) as crisp US Letter portrait sheets matching the official fillable PDF, with native-PDF Markdown rendering and equal-height columns.
 
 ### Bio & Details (Page 2)
