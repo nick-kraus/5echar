@@ -427,7 +427,7 @@
        3. START SCREEN (CREATE NEW / LOAD EXISTING JSON)
        ========================================================================= */
     .start-screen {
-      min-height: calc(100vh - 48px);
+      min-height: calc(100vh - 76px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -4064,6 +4064,16 @@
       display: flex;
       justify-content: space-between;
     }
+
+    .site-footer {
+      text-align: center;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      opacity: 0.6;
+      padding: 4px 14px 8px;
+      letter-spacing: 0.03em;
+      font-family: var(--font-mono);
+    }
   </style>
 </head>
 <body>
@@ -4161,7 +4171,7 @@
       <div id="startChoiceView">
         <h1>D&amp;D 5e Character Sheet</h1>
         <p class="start-subtitle">
-          Single-page offline &amp; static-site sheet. Characters save directly as <code>.5echar</code> files — no browser storage is used.
+          Single-page offline &amp; static-site sheet. Characters save directly as <code>.5echar</code> files.
         </p>
         <div class="start-choices">
           <div class="choice-box">
@@ -4688,6 +4698,8 @@
       </div><!-- /#page4View -->
     </div>
   </main>
+
+  <footer class="site-footer no-print" id="siteFooter" aria-label="Application Version"></footer>
 
   <!-- =========================================================================
        SLIDE-OUT DICE ROLLER DRAWER (IN-MEMORY, HIDDEN IN PRINT)
@@ -10441,6 +10453,7 @@
       buildResourcePresets();
       buildSpellbookShell();
       initMarkdownFields();
+      $('siteFooter').textContent = `5echar v${APP_VERSION}`;
       applyLayoutMode();
       async function startupInit() {
         const hash = typeof window !== 'undefined' ? window.location.hash : '';

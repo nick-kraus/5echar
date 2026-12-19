@@ -24,7 +24,7 @@ const htmlWithoutScript = html.replace(/<script>[\s\S]*?<\/script>/, '');
 const instrumented =
   'return ' +
   script.trim().replace(
-    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      applyLayoutMode();\n      async function startupInit() {\n        const hash = typeof window !== \'undefined\' ? window.location.hash : \'\';\n        if (hash && (hash.startsWith(\'#s=\') || hash.startsWith(\'#u=\'))) {\n          await maybeLoadFromHash();\n          return;\n        }\n        await maybeRestoreSession();\n      }\n\n      bindEvents();\n      showStartScreen(false);\n      startupInit();',
+    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      $(\'siteFooter\').textContent = `5echar v${APP_VERSION}`;\n      applyLayoutMode();\n      async function startupInit() {\n        const hash = typeof window !== \'undefined\' ? window.location.hash : \'\';\n        if (hash && (hash.startsWith(\'#s=\') || hash.startsWith(\'#u=\'))) {\n          await maybeLoadFromHash();\n          return;\n        }\n        await maybeRestoreSession();\n      }\n\n      bindEvents();\n      showStartScreen(false);\n      startupInit();',
     `return {
       FORMAT_ID,
       SCHEMA_VERSION,
