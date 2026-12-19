@@ -178,6 +178,29 @@
     }
     .topbar .btn-primary:hover { background: var(--accent-hover); }
 
+    .page-tabs {
+      display: inline-flex;
+      gap: 2px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+    .page-tab-btn {
+      border: none;
+      background: transparent;
+      color: #e7d8c1;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 3px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .page-tab-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+    .page-tab-btn.active { background: var(--accent); color: #fff; }
+
     .file-badge {
       font-family: var(--font-mono);
       font-size: 11px;
@@ -1203,6 +1226,104 @@
     .personality-box textarea:focus { box-shadow: none; background: var(--bg-input); }
 
     /* =========================================================================
+       6B. PAGE 2 (APPEARANCE, BACKSTORY, ALLIES, ADDITIONAL FEATURES, TREASURE)
+       ========================================================================= */
+    .sheet-page {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .page2-grid {
+      display: grid;
+      grid-template-columns: minmax(250px, 0.92fr) minmax(340px, 1.88fr);
+      gap: 10px;
+      align-items: stretch;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .page2-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      height: 100%;
+    }
+
+    .img-box-head {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      margin-bottom: 4px;
+    }
+    .portrait-preview {
+      max-width: 100%;
+      max-height: 220px;
+      object-fit: contain;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      margin: 0 auto 6px;
+      display: block;
+    }
+    .allies-layout {
+      display: grid;
+      grid-template-columns: 1.45fr minmax(170px, 0.85fr);
+      gap: 10px;
+      align-items: stretch;
+      flex: 1 1 auto;
+      min-height: 150px;
+    }
+    .org-box {
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .org-box input {
+      border: none;
+      border-bottom: 1px solid var(--border-strong);
+      border-radius: 0;
+      background: transparent;
+      padding: 2px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .org-box input:focus { background: var(--bg-input); box-shadow: none; }
+    .symbol-area {
+      flex: 1 1 auto;
+      min-height: 92px;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 5px;
+      gap: 4px;
+      position: relative;
+    }
+    .symbol-preview {
+      max-width: 100%;
+      max-height: 110px;
+      object-fit: contain;
+      display: block;
+    }
+    .symbol-placeholder {
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    /* =========================================================================
        7. WIDE LANDSCAPE SINGLE-SCREEN TUNING & MOBILE TOUCH
        ========================================================================= */
     @media (min-width: 1200px) and (min-aspect-ratio: 6/5) {
@@ -1227,6 +1348,9 @@
         grid-template-columns: 1.4fr 1fr 0.9fr 0.9fr 0.6fr 0.72fr;
         padding: 5px 10px;
       }
+      .p2-meta-box {
+        grid-template-columns: repeat(6, 1fr);
+      }
       .main-grid.mode-wide {
         flex: 1 1 auto;
       }
@@ -1235,6 +1359,8 @@
 
     @media (max-width: 1023px) {
       .sheet-header { grid-template-columns: 1fr; }
+      .page2-grid { grid-template-columns: 1fr; }
+      .allies-layout { grid-template-columns: 1fr; }
     }
 
     @media (max-width: 639px) {
@@ -1263,7 +1389,7 @@
     }
 
     /* =========================================================================
-       8. PRINT / PDF STYLESHEET (EXACT 1-PAGE US LETTER CLASSIC 5E LAYOUT)
+       8. PRINT / PDF STYLESHEET (EXACT 2-PAGE US LETTER CLASSIC 5E LAYOUT)
        ========================================================================= */
     @media print {
       @page { size: letter portrait; margin: 0.25in; }
@@ -1276,7 +1402,6 @@
         margin: 0 !important;
         padding: 0 !important;
         width: 8in !important;
-        height: 10.48in !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
@@ -1291,7 +1416,6 @@
       .sheet-container {
         width: 8in !important;
         max-width: 8in !important;
-        height: 10.48in !important;
         margin: 0 !important;
         padding: 0 !important;
         display: block !important;
@@ -1299,13 +1423,29 @@
 
       .sheet-frame {
         width: 8in !important;
-        height: 10.48in !important;
         border: none !important;
         box-shadow: none !important;
         background: #fff !important;
         padding: 0 !important;
+        display: block !important;
+      }
+
+      /* Always print both Page 1 and Page 2 as exact full US Letter sheets */
+      .sheet-page,
+      .sheet-page.hidden {
         display: flex !important;
         flex-direction: column !important;
+        width: 8in !important;
+        height: 10.46in !important;
+        overflow: hidden !important;
+      }
+      #page1View {
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      #page2View {
+        page-break-after: auto !important;
+        break-after: auto !important;
       }
 
       /* Classic 5e Header */
@@ -1538,6 +1678,56 @@
       }
 
       input { color: #111 !important; }
+
+      /* Page 2 Print Layout */
+      .p2-meta-box {
+        grid-template-columns: repeat(3, 1fr) !important;
+      }
+      .page2-grid {
+        flex: 1 1 auto !important;
+        display: grid !important;
+        grid-template-columns: 2.7in 1fr !important;
+        gap: 0.12in !important;
+        align-items: stretch !important;
+        min-height: 0 !important;
+      }
+      .page2-col {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0.08in !important;
+        height: 100% !important;
+        min-height: 0 !important;
+      }
+      .allies-layout {
+        display: grid !important;
+        grid-template-columns: 1.4fr 1.65in !important;
+        gap: 0.09in !important;
+        min-height: 1.8in !important;
+      }
+      .org-box {
+        background: #efefef !important;
+        border: 1.1pt solid #444 !important;
+        padding: 5px 6px !important;
+      }
+      .org-box input {
+        font-size: 8.5pt !important;
+        border-bottom: 0.8pt solid #555 !important;
+        color: #111 !important;
+      }
+      .symbol-area {
+        background: #fff !important;
+        border: 1.1pt solid #111 !important;
+        min-height: 1.35in !important;
+      }
+      .symbol-placeholder { color: transparent !important; }
+      .portrait-preview {
+        border-color: #333 !important;
+        max-height: 2.6in !important;
+      }
+      .symbol-preview { max-height: 1.2in !important; }
+      .page2-appear-box { flex: 0 0 3.7in !important; }
+      .page2-allies-box { flex: 0 0 2.95in !important; }
+      .page2-treasure-box { flex: 0 0 2.8in !important; }
     }
   </style>
 </head>
@@ -1552,7 +1742,10 @@
     <div class="topbar-left">
       <div class="brand">
         <span>D&amp;D 5e Character Sheet</span>
-        <span class="brand-tag">Page 1</span>
+      </div>
+      <div class="page-tabs hidden" id="pageTabs" role="tablist" aria-label="Sheet Sections">
+        <button type="button" class="page-tab-btn active" role="tab" data-page="1" aria-selected="true">Stats &amp; Combat</button>
+        <button type="button" class="page-tab-btn" role="tab" data-page="2" aria-selected="false">Bio &amp; Details</button>
       </div>
       <span class="file-badge hidden" id="fileBadge" title="Active file linked for in-place Save">Not linked</span>
       <span class="save-status hidden" id="saveStatus">Saved</span>
@@ -1663,6 +1856,8 @@
        ========================================================================= -->
   <main class="sheet-container hidden" id="sheetContainer">
     <div class="sheet-frame">
+      <!-- ==================== PAGE 1 ==================== -->
+      <div class="sheet-page" id="page1View">
       <!-- Header Banner -->
       <section class="sheet-header">
         <div class="name-plate">
@@ -1905,6 +2100,111 @@
           </div>
         </div>
       </div>
+      </div><!-- /#page1View -->
+
+      <!-- ==================== PAGE 2 ==================== -->
+      <div class="sheet-page hidden" id="page2View">
+        <!-- Hidden Image Upload Inputs -->
+        <input type="file" id="portraitFileInput" accept="image/*" class="hidden" />
+        <input type="file" id="symbolFileInput" accept="image/*" class="hidden" />
+
+        <!-- Page 2 Header Banner -->
+        <section class="sheet-header">
+          <div class="name-plate">
+            <input type="text" id="fieldNameP2" placeholder="Character Name" />
+            <label class="micro-label" for="fieldNameP2">Character Name</label>
+          </div>
+          <div class="header-meta-box p2-meta-box">
+            <div class="hdr-field">
+              <input type="text" id="fieldAge" placeholder="—" />
+              <label class="micro-label" for="fieldAge">Age</label>
+            </div>
+            <div class="hdr-field">
+              <input type="text" id="fieldHeight" placeholder="—" />
+              <label class="micro-label" for="fieldHeight">Height</label>
+            </div>
+            <div class="hdr-field">
+              <input type="text" id="fieldWeight" placeholder="—" />
+              <label class="micro-label" for="fieldWeight">Weight</label>
+            </div>
+            <div class="hdr-field">
+              <input type="text" id="fieldEyes" placeholder="—" />
+              <label class="micro-label" for="fieldEyes">Eyes</label>
+            </div>
+            <div class="hdr-field">
+              <input type="text" id="fieldSkin" placeholder="—" />
+              <label class="micro-label" for="fieldSkin">Skin</label>
+            </div>
+            <div class="hdr-field">
+              <input type="text" id="fieldHair" placeholder="—" />
+              <label class="micro-label" for="fieldHair">Hair</label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Page 2 Main 2-Column Body (35% Left / 65% Right) -->
+        <div class="page2-grid">
+          <!-- Left Column: Character Appearance + Character Backstory -->
+          <div class="page2-col">
+            <div class="box page2-appear-box" style="flex:0 0 auto;">
+              <div class="img-box-head no-print">
+                <button type="button" class="btn btn-xs" id="btnUploadPortrait">Upload Image</button>
+                <button type="button" class="btn btn-xs btn-ghost hidden" id="btnRemovePortrait">Remove</button>
+              </div>
+              <img id="portraitImg" class="portrait-preview hidden" alt="Character portrait" />
+              <textarea id="fieldAppearance" class="fill-textarea" style="min-height:110px;" rows="7" placeholder="Describe your character's appearance or upload a portrait..."></textarea>
+              <div class="print-mirror" data-mirror-for="fieldAppearance"></div>
+              <label class="micro-label center" for="fieldAppearance">Character Appearance</label>
+            </div>
+
+            <div class="box" style="flex:1 1 auto;">
+              <textarea id="fieldBackstory" class="fill-textarea" style="min-height:180px;" rows="12" placeholder="Write your character's backstory..."></textarea>
+              <div class="print-mirror" data-mirror-for="fieldBackstory"></div>
+              <label class="micro-label center" for="fieldBackstory">Character Backstory</label>
+            </div>
+          </div>
+
+          <!-- Right Column: Allies & Organizations, Additional Features & Traits, Treasure -->
+          <div class="page2-col">
+            <div class="box page2-allies-box" style="flex:0 0 auto;">
+              <div class="allies-layout">
+                <div style="display:flex;flex-direction:column;min-width:0;">
+                  <textarea id="fieldAllies" class="fill-textarea" style="min-height:120px;" rows="8" placeholder="Allies, factions, contacts, mentors..."></textarea>
+                  <div class="print-mirror" data-mirror-for="fieldAllies"></div>
+                </div>
+                <div class="org-box">
+                  <div class="hdr-field">
+                    <span class="micro-label" style="margin:0 0 1px;">Name</span>
+                    <input type="text" id="fieldOrgName" placeholder="Organization name" aria-label="Organization name" />
+                  </div>
+                  <div class="symbol-area">
+                    <img id="symbolImg" class="symbol-preview hidden" alt="Organization symbol" />
+                    <span class="symbol-placeholder" id="symbolPlaceholder">No symbol</span>
+                    <div class="no-print" style="display:flex;gap:4px;margin-top:auto;">
+                      <button type="button" class="btn btn-xs" id="btnUploadSymbol">Upload</button>
+                      <button type="button" class="btn btn-xs btn-ghost hidden" id="btnRemoveSymbol">×</button>
+                    </div>
+                  </div>
+                  <span class="micro-label center">Symbol</span>
+                </div>
+              </div>
+              <span class="micro-label center">Allies &amp; Organizations</span>
+            </div>
+
+            <div class="box" style="flex:1 1 auto;">
+              <textarea id="fieldAdditionalFeatures" class="fill-textarea" style="min-height:110px;" rows="7" placeholder="Additional features, traits, boons, campaign notes..."></textarea>
+              <div class="print-mirror" data-mirror-for="fieldAdditionalFeatures"></div>
+              <label class="micro-label center" for="fieldAdditionalFeatures">Additional Features &amp; Traits</label>
+            </div>
+
+            <div class="box page2-treasure-box" style="flex:0.75 1 auto;">
+              <textarea id="fieldTreasure" class="fill-textarea" style="min-height:95px;" rows="6" placeholder="Gems, art objects, deeds, non-coin valuables..."></textarea>
+              <div class="print-mirror" data-mirror-for="fieldTreasure"></div>
+              <label class="micro-label center" for="fieldTreasure">Treasure</label>
+            </div>
+          </div>
+        </div>
+      </div><!-- /#page2View -->
     </div>
   </main>
 
@@ -1919,8 +2219,8 @@
          1. SCHEMA CONSTANTS & 5E REFERENCE DATA
          ----------------------------------------------------------------------- */
       const FORMAT_ID = 'dnd5e-character-sheet';
-      const SCHEMA_VERSION = 2;
-      const APP_VERSION = '1.2.0';
+      const SCHEMA_VERSION = 3;
+      const APP_VERSION = '1.3.0';
 
       const ABILITIES = [
         { key: 'str', name: 'Strength', abbr: 'STR' },
@@ -1974,7 +2274,9 @@
       /* -----------------------------------------------------------------------
          2. VERSIONED JSON ENGINE (BACKWARD MIGRATIONS + FORWARD PRESERVATION)
          ----------------------------------------------------------------------- */
-      // Sequential schema migrations (v1 -> v2 converts className + level to classes[])
+      // Sequential schema migrations:
+      // v1 -> v2: converts className + level to classes[]
+      // v2 -> v3: adds details object for Page 2 fields
       const MIGRATIONS = {
         1: env => {
           const oldChar = isPlainObject(env.character) ? env.character : {};
@@ -1990,6 +2292,17 @@
                   level: Math.min(20, Math.max(1, Math.round(toNum(level, 1))))
                 }
               ]
+            }
+          };
+        },
+        2: env => {
+          const oldChar = isPlainObject(env.character) ? env.character : {};
+          return {
+            ...env,
+            schemaVersion: 3,
+            character: {
+              ...oldChar,
+              details: isPlainObject(oldChar.details) ? oldChar.details : {}
             }
           };
         }
@@ -2042,7 +2355,23 @@
           currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
           equipment: '',
           personality: { traits: '', ideals: '', bonds: '', flaws: '' },
-          featuresAndTraits: ''
+          featuresAndTraits: '',
+          details: {
+            age: '',
+            height: '',
+            weight: '',
+            eyes: '',
+            skin: '',
+            hair: '',
+            appearance: '',
+            portrait: '',
+            backstory: '',
+            allies: '',
+            organizationName: '',
+            organizationSymbol: '',
+            additionalFeatures: '',
+            treasure: ''
+          }
         };
       }
 
@@ -2056,6 +2385,7 @@
         const srcDeath = isPlainObject(srcCombat.deathSaves) ? srcCombat.deathSaves : {};
         const srcCurr = isPlainObject(src.currency) ? src.currency : {};
         const srcPers = isPlainObject(src.personality) ? src.personality : {};
+        const srcDetails = isPlainObject(src.details) ? src.details : {};
 
         const abilities = {};
         const savingThrows = {};
@@ -2138,7 +2468,23 @@
             bonds: String(srcPers.bonds ?? ''),
             flaws: String(srcPers.flaws ?? '')
           },
-          featuresAndTraits: String(src.featuresAndTraits ?? '')
+          featuresAndTraits: String(src.featuresAndTraits ?? ''),
+          details: {
+            age: String(srcDetails.age ?? ''),
+            height: String(srcDetails.height ?? ''),
+            weight: String(srcDetails.weight ?? ''),
+            eyes: String(srcDetails.eyes ?? ''),
+            skin: String(srcDetails.skin ?? ''),
+            hair: String(srcDetails.hair ?? ''),
+            appearance: String(srcDetails.appearance ?? ''),
+            portrait: String(srcDetails.portrait ?? ''),
+            backstory: String(srcDetails.backstory ?? ''),
+            allies: String(srcDetails.allies ?? ''),
+            organizationName: String(srcDetails.organizationName ?? ''),
+            organizationSymbol: String(srcDetails.organizationSymbol ?? ''),
+            additionalFeatures: String(srcDetails.additionalFeatures ?? ''),
+            treasure: String(srcDetails.treasure ?? '')
+          }
         };
       }
 
@@ -2202,6 +2548,7 @@
         const baseSkills = isPlainObject(baseChar.skills) ? baseChar.skills : {};
         const baseCurr = isPlainObject(baseChar.currency) ? baseChar.currency : {};
         const basePers = isPlainObject(baseChar.personality) ? baseChar.personality : {};
+        const baseDetails = isPlainObject(baseChar.details) ? baseChar.details : {};
 
         const mergedVersion = Math.max(
           SCHEMA_VERSION,
@@ -2259,7 +2606,8 @@
             currency: { ...baseCurr, ...char.currency },
             equipment: char.equipment,
             personality: { ...basePers, ...char.personality },
-            featuresAndTraits: char.featuresAndTraits
+            featuresAndTraits: char.featuresAndTraits,
+            details: { ...baseDetails, ...char.details }
           },
           extensions: isPlainObject(baseEnv.extensions) ? baseEnv.extensions : {}
         };
@@ -2322,6 +2670,54 @@
       let currentFileName = '';
       let isDirty = false;
       let activeLayoutMode = null;
+      let activePage = 1;
+
+      function setActivePage(pageNum) {
+        activePage = pageNum === 2 ? 2 : 1;
+        $('page1View').classList.toggle('hidden', activePage !== 1);
+        $('page2View').classList.toggle('hidden', activePage !== 2);
+        document.querySelectorAll('.page-tab-btn').forEach(btn => {
+          const isMatch = Number(btn.dataset.page) === activePage;
+          btn.classList.toggle('active', isMatch);
+          btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        });
+      }
+
+      function renderDetailImages() {
+        const portrait = character.details.portrait || '';
+        const pImg = $('portraitImg');
+        pImg.src = portrait;
+        pImg.classList.toggle('hidden', !portrait);
+        $('btnRemovePortrait').classList.toggle('hidden', !portrait);
+
+        const symbol = character.details.organizationSymbol || '';
+        const sImg = $('symbolImg');
+        sImg.src = symbol;
+        sImg.classList.toggle('hidden', !symbol);
+        $('symbolPlaceholder').classList.toggle('hidden', Boolean(symbol));
+        $('btnRemoveSymbol').classList.toggle('hidden', !symbol);
+      }
+
+      function compressImageFile(file, maxDim, preferPng = false, callback) {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = preferPng
+              ? canvas.toDataURL('image/png')
+              : canvas.toDataURL('image/jpeg', 0.82);
+            callback(dataUrl);
+          };
+          img.src = String(ev.target.result || '');
+        };
+        reader.readAsDataURL(file);
+      }
 
       const $ = id => document.getElementById(id);
 
@@ -2689,6 +3085,22 @@
         $('fieldFlaws').value = character.personality.flaws;
         $('fieldFeaturesAndTraits').value = character.featuresAndTraits;
 
+        // Page 2 fields
+        $('fieldNameP2').value = character.name;
+        $('fieldAge').value = character.details.age;
+        $('fieldHeight').value = character.details.height;
+        $('fieldWeight').value = character.details.weight;
+        $('fieldEyes').value = character.details.eyes;
+        $('fieldSkin').value = character.details.skin;
+        $('fieldHair').value = character.details.hair;
+        $('fieldAppearance').value = character.details.appearance;
+        $('fieldBackstory').value = character.details.backstory;
+        $('fieldAllies').value = character.details.allies;
+        $('fieldOrgName').value = character.details.organizationName;
+        $('fieldAdditionalFeatures').value = character.details.additionalFeatures;
+        $('fieldTreasure').value = character.details.treasure;
+        renderDetailImages();
+
         $('pbOverrideWrap').classList.add('hidden');
         $('initOverrideWrap').classList.add('hidden');
         $('classPopover').classList.add('hidden');
@@ -2703,11 +3115,13 @@
         applyLayoutMode();
         $('startScreen').classList.add('hidden');
         $('sheetContainer').classList.remove('hidden');
+        $('pageTabs').classList.remove('hidden');
         $('btnNewCharacter').classList.remove('hidden');
         $('btnSaveJson').classList.remove('hidden');
         $('btnDownloadJson').classList.remove('hidden');
         $('btnPrint').classList.remove('hidden');
         showStartError('');
+        setActivePage(1);
         populateSheetInputs();
         updateFileBadge();
         document.title = character.name
@@ -2718,6 +3132,7 @@
       function showStartScreen(openCreateForm = false) {
         $('sheetContainer').classList.add('hidden');
         $('startScreen').classList.remove('hidden');
+        $('pageTabs').classList.add('hidden');
         $('btnNewCharacter').classList.add('hidden');
         $('btnSaveJson').classList.add('hidden');
         $('btnDownloadJson').classList.add('hidden');
@@ -3005,7 +3420,73 @@
 
         bindInput('fieldName', (c, v) => {
           c.name = v;
+          $('fieldNameP2').value = v;
           document.title = v ? `${v} — D&D 5e Character Sheet` : 'D&D 5e Character Sheet';
+        });
+        bindInput('fieldNameP2', (c, v) => {
+          c.name = v;
+          $('fieldName').value = v;
+          document.title = v ? `${v} — D&D 5e Character Sheet` : 'D&D 5e Character Sheet';
+        });
+        bindInput('fieldAge', (c, v) => { c.details.age = v; });
+        bindInput('fieldHeight', (c, v) => { c.details.height = v; });
+        bindInput('fieldWeight', (c, v) => { c.details.weight = v; });
+        bindInput('fieldEyes', (c, v) => { c.details.eyes = v; });
+        bindInput('fieldSkin', (c, v) => { c.details.skin = v; });
+        bindInput('fieldHair', (c, v) => { c.details.hair = v; });
+        bindInput('fieldAppearance', (c, v) => { c.details.appearance = v; });
+        bindInput('fieldBackstory', (c, v) => { c.details.backstory = v; });
+        bindInput('fieldAllies', (c, v) => { c.details.allies = v; });
+        bindInput('fieldOrgName', (c, v) => { c.details.organizationName = v; });
+        bindInput('fieldAdditionalFeatures', (c, v) => { c.details.additionalFeatures = v; });
+        bindInput('fieldTreasure', (c, v) => { c.details.treasure = v; });
+
+        // Page 1 / Page 2 tab switcher
+        $('pageTabs').addEventListener('click', e => {
+          const btn = e.target.closest('.page-tab-btn');
+          if (!btn) return;
+          setActivePage(Number(btn.dataset.page));
+        });
+
+        // Portrait & Organization Symbol uploads (compressed inline data URLs)
+        $('btnUploadPortrait').addEventListener('click', () => {
+          $('portraitFileInput').value = '';
+          $('portraitFileInput').click();
+        });
+        $('portraitFileInput').addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file || !character) return;
+          compressImageFile(file, 420, false, dataUrl => {
+            character.details.portrait = dataUrl;
+            renderDetailImages();
+            setDirty(true);
+          });
+        });
+        $('btnRemovePortrait').addEventListener('click', () => {
+          if (!character) return;
+          character.details.portrait = '';
+          renderDetailImages();
+          setDirty(true);
+        });
+
+        $('btnUploadSymbol').addEventListener('click', () => {
+          $('symbolFileInput').value = '';
+          $('symbolFileInput').click();
+        });
+        $('symbolFileInput').addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file || !character) return;
+          compressImageFile(file, 220, true, dataUrl => {
+            character.details.organizationSymbol = dataUrl;
+            renderDetailImages();
+            setDirty(true);
+          });
+        });
+        $('btnRemoveSymbol').addEventListener('click', () => {
+          if (!character) return;
+          character.details.organizationSymbol = '';
+          renderDetailImages();
+          setDirty(true);
         });
         bindInput('fieldBackground', (c, v) => { c.background = v; });
         bindInput('fieldPlayerName', (c, v) => { c.playerName = v; });

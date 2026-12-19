@@ -1,8 +1,8 @@
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 2,
-  "appVersion": "1.2.0",
-  "savedAt": "2026-12-18T21:09:21.000Z",
+  "schemaVersion": 3,
+  "appVersion": "1.3.0",
+  "savedAt": "2026-12-18T21:13:31.000Z",
   "character": {
     "name": "Lyra Vance",
     "playerName": "Sample Player",
@@ -110,7 +110,23 @@
       "bonds": "My academy mentor vanished seeking an ancient Netherese vault.",
       "flaws": "I sometimes overthink simple problems and hesitate to act."
     },
-    "featuresAndTraits": "High Elf Traits\n• Darkvision (60 ft)\n• Fey Ancestry (advantage vs. charmed; immune to magical sleep)\n• Trance (4 hours of meditation)\n\nFighter (Battle Master 3)\n• Second Wind (Bonus Action, 1d10+3 HP, 1/Short Rest)\n• Action Surge (1/Short Rest)\n• Maneuvers (4d8): Riposte, Precision Attack, Trip Attack\n\nWizard (War Magic 2)\n• Arcane Recovery (recover 1 lvl of slots, 1/Long Rest)\n• Tactical Wit (+INT mod to Initiative; override +6 active)\n• Arcane Deflection (Reaction: +2 AC or +4 Save)"
+    "featuresAndTraits": "High Elf Traits\n• Darkvision (60 ft)\n• Fey Ancestry (advantage vs. charmed; immune to magical sleep)\n• Trance (4 hours of meditation)\n\nFighter (Battle Master 3)\n• Second Wind (Bonus Action, 1d10+3 HP, 1/Short Rest)\n• Action Surge (1/Short Rest)\n• Maneuvers (4d8): Riposte, Precision Attack, Trip Attack\n\nWizard (War Magic 2)\n• Arcane Recovery (recover 1 lvl of slots, 1/Long Rest)\n• Tactical Wit (+INT mod to Initiative; override +6 active)\n• Arcane Deflection (Reaction: +2 AC or +4 Save)",
+    "details": {
+      "age": "118",
+      "height": "5'7\"",
+      "weight": "132 lb",
+      "eyes": "Amber",
+      "skin": "Fair",
+      "hair": "Silver-blonde",
+      "appearance": "Wears a neatly tailored slate-blue surcoat over her breastplate, with her spellbook chained at her hip and an ornate silver-inlaid rapier at her side.",
+      "portrait": "",
+      "backstory": "Trained initially in the ceremonial bladeschools of Evereska, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\nWhen her mentor Archmage Seren vanished while charting an ancient Netherese vault, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.",
+      "allies": "Order of the Gilded Quill (academy scholars)\nCaptain Maeve Harlan — Phandalin town watch\nBarnaby — anxious owlbear-loving cartographer",
+      "organizationName": "The Harpers",
+      "organizationSymbol": "",
+      "additionalFeatures": "Researcher (Sage): When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\nDowntime Progress: Translating Netherese Ledger (14 / 30 hours).",
+      "treasure": "Signet ring of the Gilded Quill (50 gp)\nCarved jade astrolabe (120 gp)\nSealed letter of introduction from Archmage Seren\n2× blue quartz gemstones (10 gp each)"
+    }
   },
   "extensions": {}
 }

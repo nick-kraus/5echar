@@ -161,7 +161,7 @@ await test('Canonical JSON round-trip omits derived fields and records ISO-8601 
   assert.equal(reloaded.character.skills.perception, 2);
 });
 
-await test('Backward migration: v1 (className + level) migrates cleanly to v2 (classes[])', () => {
+await test('Backward migration: v1 chains cleanly through v2 to v3', () => {
   const v1 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 1,
@@ -179,19 +179,38 @@ await test('Backward migration: v1 (className + level) migrates cleanly to v2 (c
   assert.equal(v1.character.abilities.wis, 18);
   assert.equal(v1.character.abilities.dex, 10);
   assert.equal(v1.character.attacks.length, 3);
+  assert.equal(v1.character.details.age, '');
 
   const resaved = api.serializeEnvelope(v1.character, v1.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 2);
+  assert.equal(resaved.schemaVersion, 3);
   assert.deepEqual(resaved.character.classes, [{ name: 'Cleric', level: 7 }]);
   assert.ok(!('className' in resaved.character));
   assert.ok(!('level' in resaved.character));
   assert.equal(resaved.character.customLegacyField, 'keep-me');
 });
 
-await test('Partial v2 JSON backfills missing defaults safely', () => {
-  const partial = api.parseAndLoadJsonText(JSON.stringify({
+await test('Backward migration: v2 upgrades cleanly to v3 adding empty details', () => {
+  const v2 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 2,
+    character: {
+      name: 'V2 Hero',
+      classes: [{ name: 'Wizard', level: 4 }]
+    }
+  }));
+  assert.equal(v2.migratedFrom, 2);
+  assert.deepEqual(v2.character.classes, [{ name: 'Wizard', level: 4 }]);
+  assert.equal(v2.character.details.organizationName, '');
+
+  const resaved = api.serializeEnvelope(v2.character, v2.preservedEnvelope);
+  assert.equal(resaved.schemaVersion, 3);
+  assert.ok('details' in resaved.character);
+});
+
+await test('Partial v3 JSON backfills missing defaults safely', () => {
+  const partial = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 3,
     character: { name: 'Partial Hero', abilities: { str: 18 } }
   }));
   assert.equal(partial.character.name, 'Partial Hero');
@@ -199,6 +218,7 @@ await test('Partial v2 JSON backfills missing defaults safely', () => {
   assert.equal(partial.character.abilities.str, 18);
   assert.equal(partial.character.abilities.dex, 10);
   assert.equal(partial.character.attacks.length, 3);
+  assert.equal(partial.character.details.treasure, '');
 });
 
 await test('Forward compatibility: newer schemaVersion and unknown fields survive round-trip', () => {
@@ -219,7 +239,8 @@ await test('Forward compatibility: newer schemaVersion and unknown fields surviv
       },
       attacks: [{ name: 'Sunblade', atkBonus: '+8', damageType: '1d8+5 radiant', mastery: 'Topple' }],
       currency: { gp: 42, gems: 3 },
-      personality: { traits: 'Bold', secret: 'Shh' }
+      personality: { traits: 'Bold', secret: 'Shh' },
+      details: { age: '32', homeland: 'Waterdeep' }
     },
     extensions: { homebrew: { spellPoints: 12 } }
   };
@@ -235,6 +256,8 @@ await test('Forward compatibility: newer schemaVersion and unknown fields surviv
   assert.equal(resaved.character.name, 'Future Hero Edited');
   assert.equal(resaved.character.classes[0].subclass, 'Battle Master');
   assert.equal(resaved.character.classes[0].hitDie, 10);
+  assert.equal(resaved.character.details.age, '32');
+  assert.equal(resaved.character.details.homeland, 'Waterdeep');
   assert.deepEqual(resaved.futureRootKey, { nested: [1, 2, 3] });
   assert.equal(resaved.character.futureCharacterField, 'keep-me');
   assert.equal(resaved.character.abilities.futureStat, 7);

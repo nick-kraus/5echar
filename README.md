@@ -1,6 +1,6 @@
-# D&D 5e (2014) Character Sheet — Page 1
+# D&D 5e (2014) Character Sheet — Pages 1 & 2
 
-A single-file, offline-capable, responsive D&D 5e (2014) character sheet styled after Page 1 of the official character sheet in a fixed **parchment** theme.
+A single-file, offline-capable, responsive D&D 5e (2014) character sheet styled after Pages 1 & 2 of the official fillable character sheet in a fixed **parchment** theme.
 
 - **No build step or external dependencies.**
 - **No `localStorage` or browser storage.** Your versioned `.json` file is the sole source of truth, so you can open the sheet on any browser or device (or host it on GitHub Pages) and keep your character file synced.
@@ -20,7 +20,13 @@ Push `index.html` to a GitHub repository and enable **Settings → Pages** servi
   - In **Chrome / Edge / Brave / Opera**, opening a file with **Load JSON** links its file handle so **Save** and **`Ctrl+S`** overwrite that exact file in place (after granting permission). For a brand-new character, the first Save prompts where to save once and links that file for all future saves.
   - In **Firefox / Safari / mobile**, Save automatically falls back to downloading a `.json` file.
 - **Download**: Always downloads a separate `.json` backup copy regardless of browser or linked file.
-- **Print / PDF**: Automatically switches to the classic 3-column US Letter portrait layout matching Page 1 of the official fillable sheet, with clean native-PDF text rendering and equal-height columns.
+- **Print / PDF**: Prints **both Page 1 and Page 2** as crisp US Letter portrait sheets matching the official fillable PDF, with native-PDF text rendering and equal-height columns.
+
+### Bio & Details (Page 2)
+Switch between **Stats & Combat** and **Bio & Details** using the tabs in the top bar:
+- **Header**: Synced Character Name + Age, Height, Weight, Eyes, Skin, Hair.
+- **Left Column**: Character Appearance (text + optional compressed portrait upload) and Character Backstory.
+- **Right Column**: Allies & Organizations (with inset Organization Name & optional compressed Symbol upload), Additional Features & Traits, and Treasure.
 
 ### Responsive Layouts
 - **Wide / Landscape Desktop** (`≥ 1200px`, landscape): Compact 4-column equal-height layout designed to fit on one screen without scrolling.
@@ -38,28 +44,29 @@ Push `index.html` to a GitHub repository and enable **Settings → Pages** servi
 - **Passive Wisdom (Perception)**: `10 + Perception total`
 - **Initiative**: Defaults to `DEX` modifier (click the value to set/reset a manual override)
 
-## Versioned JSON Format (`schemaVersion: 2`)
+## Versioned JSON Format (`schemaVersion: 3`)
 
 Only canonical input data is stored (derived modifiers and total level are always recalculated on load and edit):
 
 ```json
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 2,
-  "appVersion": "1.2.0",
-  "savedAt": "2026-12-18T21:09:21.000Z",
+  "schemaVersion": 3,
+  "appVersion": "1.3.0",
+  "savedAt": "2026-12-18T21:13:31.000Z",
   "character": {
     "classes": [
       { "name": "Fighter", "level": 3 },
       { "name": "Wizard", "level": 2 }
     ],
+    "details": { ... },
     ...
   },
   "extensions": {}
 }
 ```
 
-- **Backward compatibility**: `schemaVersion: 1` saves (`className` + `level`) are automatically migrated to `schemaVersion: 2` (`classes[]`) via `MIGRATIONS[1]`, and missing fields backfill via `normalizeCharacter()`.
+- **Backward compatibility**: `schemaVersion: 1` saves (`className` + `level`) automatically chain through `MIGRATIONS[1]` → `MIGRATIONS[2]` → `v3` (`classes[]` + `details`), and `schemaVersion: 2` saves upgrade cleanly to `v3`. Missing fields backfill via `normalizeCharacter()`.
 - **Forward compatibility**: Unrecognized keys at the root, inside `character` / nested objects, inside attack rows, and inside `extensions` are preserved across save/load round-trips. Files with a newer `schemaVersion` display a non-blocking warning and keep their original higher `schemaVersion` when re-saved.
 
 ## Automated Tests
