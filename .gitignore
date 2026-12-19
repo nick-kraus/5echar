@@ -1,0 +1,5 @@
+# Reference PDFs
+*.pdf
+
+# Archived previous prototypes
+archive/

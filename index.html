@@ -1,0 +1,3007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>D&amp;D 5e Character Sheet</title>
+  <style>
+    /* =========================================================================
+       1. PARCHMENT THEME TOKENS & BASE RESET
+       ========================================================================= */
+    :root {
+      --bg-page: #f2e8d5;
+      --bg-card: #fcf8ee;
+      --bg-panel: #e9ddc3;
+      --bg-input: #fffdf8;
+      --bg-topbar: #2c1e16;
+      --text-topbar: #f8f1e3;
+      --text-main: #241b13;
+      --text-muted: #665543;
+      --border: #c5b18e;
+      --border-strong: #544230;
+      --accent: #8c1d18;
+      --accent-hover: #a8241e;
+      --accent-soft: rgba(140, 29, 24, 0.11);
+      --gold: #8a5e14;
+      --gold-soft: rgba(154, 107, 29, 0.17);
+      --success: #236b3b;
+      --warning: #92400e;
+      --warning-bg: #fef3c7;
+      --warning-border: #d97706;
+      --error: #991b1b;
+      --error-bg: #fee2e2;
+      --error-border: #dc2626;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      --font-serif: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius-sm: 4px;
+      --radius-md: 7px;
+      --shadow-sm: 0 1px 3px rgba(36, 27, 19, 0.1);
+      --shadow-md: 0 6px 22px rgba(36, 27, 19, 0.16);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.32;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    textarea {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px 5px;
+      transition: border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    input:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    textarea {
+      width: 100%;
+      resize: none;
+      line-height: 1.36;
+    }
+
+    .hidden { display: none !important; }
+    .print-mirror { display: none; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .btn:hover { background: var(--bg-panel); border-color: var(--accent); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+    .btn-xs { padding: 1px 6px; font-size: 10.5px; }
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+    }
+    .btn-ghost:hover { background: var(--bg-panel); color: var(--text-main); border-color: var(--border); }
+
+    /* =========================================================================
+       2. TOP UTILITY BAR & NOTICE BANNER
+       ========================================================================= */
+    .topbar {
+      background: var(--bg-topbar);
+      color: var(--text-topbar);
+      border-bottom: 2px solid var(--accent);
+      padding: 6px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .topbar-left,
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .brand {
+      font-family: var(--font-serif);
+      font-weight: 700;
+      font-size: 14.5px;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-tag {
+      font-family: var(--font-sans);
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: var(--accent);
+      color: #fff;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    .topbar .btn {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: var(--text-topbar);
+    }
+    .topbar .btn:hover { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.5); }
+    .topbar .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .topbar .btn-primary:hover { background: var(--accent-hover); }
+
+    .file-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #e7d8c1;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 2px 7px;
+      border-radius: 4px;
+      max-width: 190px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .save-status {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #bef264;
+    }
+    .save-status.dirty { color: #fcd34d; }
+
+    .notice-bar {
+      max-width: 1680px;
+      margin: 8px auto 0;
+      padding: 0 12px;
+    }
+    .notice-box {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--warning-border);
+      background: var(--warning-bg);
+      color: var(--warning);
+      font-size: 12px;
+    }
+    .notice-box.error {
+      border-color: var(--error-border);
+      background: var(--error-bg);
+      color: var(--error);
+    }
+    .notice-box.info {
+      border-color: var(--border-strong);
+      background: var(--bg-panel);
+      color: var(--text-main);
+    }
+    .notice-close {
+      background: none;
+      border: none;
+      color: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 4px;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    /* =========================================================================
+       3. START SCREEN (CREATE NEW / LOAD EXISTING JSON)
+       ========================================================================= */
+    .start-screen {
+      min-height: calc(100vh - 48px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 14px;
+    }
+
+    .start-card {
+      width: 100%;
+      max-width: 620px;
+      background: var(--bg-card);
+      border: 2px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      padding: 24px 26px;
+    }
+
+    .start-card h1 {
+      margin: 0 0 6px;
+      font-family: var(--font-serif);
+      font-size: 24px;
+      color: var(--accent);
+      text-align: center;
+    }
+
+    .start-subtitle {
+      margin: 0 0 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
+
+    .start-choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .choice-box {
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 18px 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .choice-box h2 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 16px;
+      color: var(--text-main);
+    }
+
+    .choice-box p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .create-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .create-form h2 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 18px;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+    }
+
+    .create-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+    .create-grid .span-2 { grid-column: 1 / -1; }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .field-group label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .create-abilities {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 7px;
+    }
+    .create-ab-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .create-ab-cell label {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+    .create-ab-cell input {
+      width: 100%;
+      text-align: center;
+      font-weight: 700;
+      padding: 4px 2px;
+    }
+    .create-ab-mod {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .create-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+
+    .start-error {
+      margin-top: 12px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+      color: var(--error);
+      font-size: 12px;
+    }
+
+    /* =========================================================================
+       4. SHEET FRAME, HEADER & EQUAL-HEIGHT COLUMN SYSTEM
+       ========================================================================= */
+    .sheet-container {
+      width: 100%;
+      max-width: 1680px;
+      margin: 10px auto 20px;
+      padding: 0 12px;
+    }
+
+    .sheet-frame {
+      background: var(--bg-card);
+      border: 2px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 10px 12px;
+    }
+
+    .micro-label {
+      display: block;
+      font-size: 8.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-top: 2px;
+      line-height: 1.1;
+    }
+    .micro-label.center { text-align: center; }
+
+    /* Classic 2x3 Header */
+    .sheet-header {
+      display: grid;
+      grid-template-columns: minmax(210px, 0.85fr) 1.75fr;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .name-plate {
+      display: flex;
+      flex-direction: column;
+      padding: 2px 2px 0;
+    }
+    .name-plate input {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 700;
+      border: none;
+      border-bottom: 2px solid var(--border-strong);
+      border-radius: 0;
+      background: transparent;
+      padding: 3px 4px 2px;
+      width: 100%;
+    }
+    .name-plate input:focus {
+      background: var(--bg-input);
+      box-shadow: none;
+      border-bottom-color: var(--accent);
+    }
+
+    .header-meta-box {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr;
+      gap: 4px 10px;
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+    }
+
+    .hdr-field {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .hdr-field input {
+      border: none;
+      border-bottom: 1px solid var(--border-strong);
+      border-radius: 0;
+      background: transparent;
+      padding: 1px 2px;
+      font-size: 12.5px;
+      font-weight: 600;
+      width: 100%;
+    }
+    .hdr-field input:focus {
+      background: var(--bg-input);
+      box-shadow: none;
+      border-bottom-color: var(--accent);
+    }
+
+    .class-level-inputs {
+      display: grid;
+      grid-template-columns: 1fr 44px;
+      gap: 6px;
+      align-items: end;
+    }
+    .class-level-inputs input[type="number"] {
+      text-align: center;
+      font-family: var(--font-mono);
+    }
+
+    /* Main Grid + Equal-Height Column Slots */
+    .main-grid {
+      display: grid;
+      gap: 10px;
+      align-items: stretch;
+    }
+    .main-grid.mode-wide {
+      grid-template-columns: minmax(275px, 1.06fr) minmax(245px, 0.94fr) minmax(255px, 0.98fr) minmax(245px, 0.92fr);
+    }
+    .main-grid.mode-classic {
+      grid-template-columns: 1.06fr 1.02fr 0.92fr;
+    }
+    .main-grid.mode-portrait {
+      grid-template-columns: 1fr 1fr;
+    }
+    .main-grid.mode-mobile {
+      grid-template-columns: 1fr;
+    }
+
+    .col-slot {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      height: 100%;
+    }
+    .col-slot:empty { display: none; }
+
+    /* Semantic Section Blocks */
+    .sec {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .sec-grow { flex: 1 1 auto; }
+
+    .box {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+    }
+    .sec-grow > .box { flex: 1 1 auto; }
+
+    .shaded-panel {
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .fill-textarea {
+      flex: 1 1 auto;
+      min-height: 76px;
+      border: none !important;
+      background: transparent !important;
+      padding: 2px 0 !important;
+      font-size: 12px;
+    }
+    .fill-textarea:focus { box-shadow: none !important; background: var(--bg-input) !important; }
+
+    /* =========================================================================
+       5. CORE: ABILITY STRIP MATCHING INSPIRATION -> SKILLS HEIGHT
+       ========================================================================= */
+    .col1-split {
+      display: grid;
+      grid-template-columns: 78px 1fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+    /* On wide 4-col mode, secCore itself stretches to fill Column 1 height */
+    .mode-wide #secCore { flex: 1 1 auto; }
+    .mode-wide #secCore .col1-split { flex: 1 1 auto; }
+
+    .ability-strip {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 9px;
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 6px 5px 10px;
+      height: 100%;
+    }
+
+    .ability-card {
+      position: relative;
+      flex: 1 1 0;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 4px 3px 10px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 66px;
+    }
+
+    .ability-name {
+      font-size: 7.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      line-height: 1;
+    }
+
+    .ability-mod {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1.15;
+      margin: 2px 0;
+    }
+
+    .ability-score-oval {
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 999px;
+      background: var(--bg-input);
+      padding: 0 3px;
+      z-index: 2;
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+    }
+
+    .ability-score-oval input {
+      width: 34px;
+      border: none;
+      background: transparent;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 11.5px;
+      padding: 1px 0;
+    }
+    .ability-score-oval input:focus { box-shadow: none; }
+
+    .core-right {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      height: 100%;
+      min-width: 0;
+    }
+
+    .skills-box {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+    }
+    .skills-box .prof-list {
+      flex: 1 1 auto;
+      justify-content: space-between;
+    }
+
+    /* Inspiration & Proficiency Bonus Pills */
+    .pill-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 4px 7px;
+    }
+
+    .insp-toggle {
+      width: 26px;
+      height: 24px;
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: var(--gold);
+      flex-shrink: 0;
+      padding: 0;
+    }
+    .insp-toggle[aria-pressed="true"] {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+    }
+
+    .pb-circle {
+      width: 30px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-panel);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--accent);
+      flex-shrink: 0;
+      cursor: pointer;
+      padding: 0;
+    }
+    .pb-circle.overridden {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .pill-text {
+      font-size: 9.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      flex: 1;
+      line-height: 1.1;
+    }
+
+    .inline-override {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .inline-override input {
+      width: 36px;
+      padding: 1px 2px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    /* Saving Throws & Skills */
+    .prof-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5px;
+    }
+
+    .prof-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.2px;
+      line-height: 1.15;
+    }
+
+    .prof-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 8.5px;
+      font-weight: 800;
+      line-height: 1;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .prof-dot[data-level="1"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .prof-dot[data-level="2"] {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #fff;
+    }
+
+    .prof-total {
+      width: 24px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 11px;
+      border-bottom: 1px solid var(--border-strong);
+      flex-shrink: 0;
+    }
+
+    .prof-name {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .prof-ability {
+      color: var(--text-muted);
+      font-size: 9.5px;
+      font-weight: 600;
+    }
+
+    .skill-legend {
+      font-size: 9.5px;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: 3px;
+      padding-top: 2px;
+      border-top: 1px dashed var(--border);
+    }
+
+    /* Passive Wisdom (Perception) */
+    .passive-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 5px 8px;
+    }
+    .passive-circle {
+      width: 30px;
+      height: 25px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-panel);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    /* =========================================================================
+       6. COMBAT, ATTACKS, EQUIPMENT, PERSONALITY
+       ========================================================================= */
+    .combat-top {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    /* Hide browser number spinners inside framed stat boxes for crisp centering */
+    .big-input,
+    .hp-main-input,
+    .hd-current-input,
+    .hd-total-line input,
+    .ability-score-oval input,
+    .coin-box input,
+    .hp-max-line input {
+      -moz-appearance: textfield;
+      appearance: textfield;
+      border: none !important;
+      background: transparent !important;
+    }
+    .big-input::-webkit-inner-spin-button,
+    .big-input::-webkit-outer-spin-button,
+    .hp-main-input::-webkit-inner-spin-button,
+    .hp-main-input::-webkit-outer-spin-button,
+    .ability-score-oval input::-webkit-inner-spin-button,
+    .ability-score-oval input::-webkit-outer-spin-button,
+    .coin-box input::-webkit-inner-spin-button,
+    .coin-box input::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .ac-shield {
+      background: var(--bg-card);
+      border: 2px solid var(--border-strong);
+      border-radius: 7px 7px 46% 46% / 7px 7px 34% 34%;
+      padding: 6px 6px 11px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .combat-mini-box {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 6px 4px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .big-input {
+      width: 100%;
+      max-width: 68px;
+      border: none;
+      background: transparent;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 19px;
+      font-weight: 800;
+      padding: 1px;
+    }
+    .big-input:focus { background: var(--bg-input); box-shadow: none; }
+
+    .init-display {
+      font-family: var(--font-mono);
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--accent);
+      cursor: pointer;
+      padding: 1px 6px;
+      border: none;
+      background: transparent;
+      border-radius: var(--radius-sm);
+    }
+    .init-display:hover { background: var(--bg-panel); }
+    .init-display.overridden { color: var(--gold); }
+
+    .hp-max-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 3px;
+      margin-bottom: 3px;
+    }
+    .hp-max-line label {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .hp-max-line input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 1px 2px;
+    }
+    .hp-max-line input:focus { background: var(--bg-input); box-shadow: none; }
+
+    .hp-main-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 800;
+      padding: 3px 2px;
+    }
+    .hp-main-input:focus { background: var(--bg-input); box-shadow: none; }
+
+    .vitals-pair {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 7px;
+      min-width: 0;
+    }
+    .vitals-pair > .box { min-width: 0; }
+
+    .hd-total-line {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 2px;
+      margin-bottom: 2px;
+      min-width: 0;
+    }
+    .hd-total-line span { font-size: 9px; font-weight: 700; color: var(--text-muted); flex-shrink: 0; }
+    .hd-total-line input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 2px;
+    }
+    .hd-current-input {
+      width: 100%;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13.5px;
+      padding: 3px 2px;
+    }
+
+    .death-saves-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 3px 0;
+      min-width: 0;
+    }
+    .death-saves-row span {
+      font-size: 8px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .death-pips {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .death-pips::before {
+      content: "";
+      position: absolute;
+      left: 5px;
+      right: 5px;
+      top: 50%;
+      height: 1.5px;
+      background: var(--border-strong);
+      transform: translateY(-50%);
+      z-index: 0;
+    }
+    .death-pip {
+      position: relative;
+      z-index: 1;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-input);
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .death-pip.success.active { background: var(--success); border-color: var(--success); }
+    .death-pip.failure.active { background: var(--accent); border-color: var(--accent); }
+
+    /* Attacks Table */
+    .attacks-head,
+    .attack-row {
+      display: grid;
+      grid-template-columns: 1.3fr 0.72fr 1.15fr auto;
+      gap: 4px;
+      align-items: center;
+    }
+    .attacks-head {
+      font-size: 8.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+      padding: 0 2px;
+    }
+    .attack-row { margin-bottom: 4px; }
+    .attack-row input {
+      background: var(--bg-panel);
+      border-color: var(--border);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 5px;
+      width: 100%;
+    }
+    .attack-del {
+      width: 20px;
+      height: 22px;
+      padding: 0;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+    .attack-del:hover { color: var(--error); background: var(--error-bg); }
+
+    /* Equipment & Coins */
+    .equip-layout {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 8px;
+      align-items: stretch;
+      flex: 1 1 auto;
+    }
+    .coin-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .coin-box {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 3px 4px;
+    }
+    .coin-box span {
+      font-size: 9px;
+      font-weight: 800;
+      color: var(--gold);
+      width: 15px;
+      flex-shrink: 0;
+    }
+    .coin-box input {
+      width: 100%;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      padding: 1px 0;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 11.5px;
+    }
+    .coin-box input:focus { background: var(--bg-input); box-shadow: none; }
+
+    /* Personality */
+    .personality-box {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 5px 7px;
+    }
+    .personality-box textarea {
+      border: none;
+      background: transparent;
+      padding: 1px 0;
+      font-size: 11.5px;
+    }
+    .personality-box textarea:focus { box-shadow: none; background: var(--bg-input); }
+
+    /* =========================================================================
+       7. WIDE LANDSCAPE SINGLE-SCREEN TUNING & MOBILE TOUCH
+       ========================================================================= */
+    @media (min-width: 1200px) and (min-aspect-ratio: 6/5) {
+      .sheet-container {
+        margin: 8px auto 12px;
+        min-height: calc(100vh - 64px);
+        display: flex;
+        flex-direction: column;
+      }
+      .sheet-frame {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        padding: 9px 11px;
+      }
+      /* Slim single-row header on wide monitors to maximize sheet space without scrolling */
+      .sheet-header {
+        grid-template-columns: minmax(190px, 0.72fr) 2fr;
+        margin-bottom: 8px;
+      }
+      .header-meta-box {
+        grid-template-columns: 1.4fr 1fr 0.9fr 0.9fr 0.6fr 0.72fr;
+        padding: 5px 10px;
+      }
+      .main-grid.mode-wide {
+        flex: 1 1 auto;
+      }
+      .ability-card { min-height: 60px; }
+    }
+
+    @media (max-width: 1023px) {
+      .sheet-header { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 639px) {
+      .topbar { padding: 6px 10px; }
+      .sheet-container { margin-top: 8px; padding: 0 8px; }
+      .sheet-frame { padding: 9px; }
+      .header-meta-box { grid-template-columns: 1fr 1fr; gap: 5px 8px; }
+      .col1-split { grid-template-columns: 1fr; }
+      .ability-strip {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px 6px;
+        padding-bottom: 12px;
+      }
+      .equip-layout { grid-template-columns: 1fr; }
+      .coin-stack {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .start-choices,
+      .create-grid { grid-template-columns: 1fr; }
+      .create-abilities { grid-template-columns: repeat(3, 1fr); }
+      .btn { min-height: 36px; }
+      .prof-dot { width: 20px; height: 20px; font-size: 10px; }
+      .death-pip { width: 19px; height: 19px; }
+    }
+
+    /* =========================================================================
+       8. PRINT / PDF STYLESHEET (EXACT 1-PAGE US LETTER CLASSIC 5E LAYOUT)
+       ========================================================================= */
+    @media print {
+      @page { size: letter portrait; margin: 0.25in; }
+
+      html, body {
+        background: #fff !important;
+        color: #111 !important;
+        font-size: 8.5px !important;
+        line-height: 1.22 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 8in !important;
+        height: 10.48in !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .topbar,
+      .notice-bar,
+      .start-screen,
+      .no-print {
+        display: none !important;
+      }
+
+      .sheet-container {
+        width: 8in !important;
+        max-width: 8in !important;
+        height: 10.48in !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        display: block !important;
+      }
+
+      .sheet-frame {
+        width: 8in !important;
+        height: 10.48in !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        padding: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+      }
+
+      /* Classic 5e Header */
+      .sheet-header {
+        display: grid !important;
+        grid-template-columns: 2.9in 1fr !important;
+        gap: 0.14in !important;
+        margin-bottom: 0.1in !important;
+        flex: 0 0 auto !important;
+      }
+      .name-plate {
+        border: 1.4pt solid #111 !important;
+        border-radius: 3px !important;
+        padding: 0.08in 0.1in 0.04in !important;
+        justify-content: flex-end !important;
+      }
+      .name-plate input {
+        font-size: 16pt !important;
+        border-bottom: 0.8pt solid #444 !important;
+        padding: 1px 2px !important;
+      }
+      .header-meta-box {
+        grid-template-columns: 1.35fr 1fr 1fr !important;
+        background: #fff !important;
+        border: 1.4pt solid #111 !important;
+        border-radius: 4px !important;
+        padding: 0.06in 0.1in !important;
+        gap: 0.04in 0.12in !important;
+      }
+      .hdr-field input {
+        font-size: 9pt !important;
+        border-bottom: 0.8pt solid #555 !important;
+        padding: 1px !important;
+      }
+      .micro-label {
+        font-size: 6pt !important;
+        color: #222 !important;
+        letter-spacing: 0.05em !important;
+      }
+
+      /* Exact 3 Equal-Height Columns filling remainder of US Letter */
+      .main-grid,
+      .main-grid.mode-classic {
+        flex: 1 1 auto !important;
+        display: grid !important;
+        grid-template-columns: 2.66in 2.58in 2.52in !important;
+        gap: 0.12in !important;
+        align-items: stretch !important;
+        min-height: 0 !important;
+      }
+      .col-slot {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0.08in !important;
+        height: 100% !important;
+        min-height: 0 !important;
+      }
+      #colSlot3 { display: none !important; }
+
+      /* Classic Col 1 Ability Strip matching Inspiration -> Skills */
+      #secCore { flex: 0 0 auto !important; }
+      .col1-split {
+        display: grid !important;
+        grid-template-columns: 0.78in 1fr !important;
+        gap: 0.08in !important;
+        align-items: stretch !important;
+      }
+      .ability-strip {
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        gap: 0.08in !important;
+        background: #ebebeb !important;
+        border: 1pt solid #999 !important;
+        border-radius: 5px !important;
+        padding: 0.06in 0.05in 0.1in !important;
+        height: 100% !important;
+      }
+      .ability-card {
+        background: #fff !important;
+        border: 1.2pt solid #111 !important;
+        border-radius: 5px !important;
+        padding: 3px 2px 9px !important;
+        min-height: 0.68in !important;
+      }
+      .ability-name { font-size: 5.5pt !important; color: #111 !important; }
+      .ability-mod { font-size: 16pt !important; color: #111 !important; margin: 1px 0 !important; }
+      .ability-score-oval {
+        border: 1pt solid #111 !important;
+        background: #fff !important;
+        bottom: -7px !important;
+        padding: 0 2px !important;
+      }
+      .ability-score-oval input { font-size: 8.5pt !important; width: 26px !important; color: #111 !important; }
+
+      .core-right { gap: 0.06in !important; }
+      .pill-row,
+      .passive-row {
+        background: #fff !important;
+        border: 1.2pt solid #111 !important;
+        border-radius: 4px !important;
+        padding: 3px 6px !important;
+      }
+      .insp-toggle {
+        width: 18px !important;
+        height: 18px !important;
+        border: 1pt solid #111 !important;
+        background: #fff !important;
+        color: #111 !important;
+        font-size: 10px !important;
+      }
+      .pb-circle,
+      .passive-circle {
+        width: 22px !important;
+        height: 20px !important;
+        border: 1.2pt solid #111 !important;
+        background: #fff !important;
+        color: #111 !important;
+        font-size: 9pt !important;
+      }
+      .pill-text { font-size: 6.5pt !important; color: #111 !important; }
+
+      .box {
+        background: #fff !important;
+        border: 1.2pt solid #111 !important;
+        border-radius: 5px !important;
+        padding: 5px 6px !important;
+      }
+      .shaded-panel {
+        background: #e8e8e8 !important;
+        border: 1pt solid #999 !important;
+        border-radius: 5px !important;
+        padding: 0.07in !important;
+        gap: 0.06in !important;
+      }
+
+      .prof-row { font-size: 7.5pt !important; gap: 4px !important; }
+      .prof-dot {
+        width: 10px !important;
+        height: 10px !important;
+        border: 0.9pt solid #111 !important;
+        background: #fff !important;
+        font-size: 6px !important;
+      }
+      .prof-dot[data-level="1"] { background: #111 !important; color: #fff !important; }
+      .prof-dot[data-level="2"] { background: #444 !important; color: #fff !important; }
+      .prof-total { width: 18px !important; font-size: 7.5pt !important; border-bottom-color: #111 !important; }
+      .prof-ability { font-size: 6.5pt !important; color: #555 !important; }
+
+      /* Combat boxes */
+      .combat-top { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0.06in !important; }
+      .vitals-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 0.06in !important; }
+      .ac-shield {
+        border: 1.4pt solid #111 !important;
+        background: #fff !important;
+        padding: 4px 5px 9px !important;
+      }
+      .combat-mini-box {
+        border: 1.2pt solid #111 !important;
+        background: #fff !important;
+        padding: 4px 3px !important;
+        min-width: 0 !important;
+      }
+      .big-input, .init-display { font-size: 14pt !important; color: #111 !important; }
+      .hp-main-input { font-size: 15pt !important; color: #111 !important; padding: 2px !important; }
+      .hp-max-line label { font-size: 6pt !important; color: #333 !important; }
+      .hp-max-line input { font-size: 9pt !important; }
+      .hd-total-line span { font-size: 6pt !important; }
+      .hd-total-line input { font-size: 7.5pt !important; }
+      .hd-current-input { font-size: 9.5pt !important; }
+      .death-saves-row { gap: 3px !important; }
+      .death-saves-row span { font-size: 5.5pt !important; color: #111 !important; }
+      .death-pips { gap: 4px !important; }
+      .death-pips::before { left: 4px !important; right: 4px !important; height: 0.8pt !important; background: #111 !important; }
+      .death-pip { width: 9px !important; height: 9px !important; border: 1pt solid #111 !important; background: #fff !important; }
+      .death-pip.success.active, .death-pip.failure.active { background: #111 !important; }
+
+      /* Attacks */
+      .attacks-head, .attack-row {
+        grid-template-columns: 1.3fr 0.72fr 1.15fr !important;
+        gap: 3px !important;
+      }
+      .attacks-head { font-size: 5.5pt !important; }
+      .attack-row input {
+        background: #efefef !important;
+        border: 0.6pt solid #bbb !important;
+        font-size: 7.5pt !important;
+        padding: 2px 3px !important;
+        color: #111 !important;
+      }
+      input::placeholder, textarea::placeholder { color: transparent !important; }
+
+      /* Equipment */
+      .equip-layout { grid-template-columns: 0.56in 1fr !important; gap: 0.06in !important; }
+      .coin-box {
+        background: #fff !important;
+        border: 1pt solid #111 !important;
+        padding: 2px 3px !important;
+      }
+      .coin-box span { color: #111 !important; font-size: 6pt !important; width: 12px !important; }
+      .coin-box input { font-size: 7.5pt !important; color: #111 !important; }
+
+      /* Personality */
+      .personality-box {
+        background: #fff !important;
+        border: 1.2pt solid #111 !important;
+        padding: 4px 5px !important;
+        min-height: 0.56in !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+      }
+
+      /* Swap textareas for crisp native-PDF mirror divs */
+      textarea { display: none !important; }
+      .print-mirror {
+        display: block !important;
+        flex: 1 1 auto !important;
+        white-space: pre-wrap !important;
+        word-break: break-word !important;
+        overflow: hidden !important;
+        font-size: 7.6pt !important;
+        line-height: 1.3 !important;
+        color: #111 !important;
+        min-height: 22px !important;
+        padding: 1px 0 !important;
+      }
+
+      input { color: #111 !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Fallback Hidden File Input (used when File System Access API is unavailable) -->
+  <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" />
+
+  <!-- =========================================================================
+       TOP UTILITY BAR (HIDDEN IN PRINT)
+       ========================================================================= -->
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <div class="brand">
+        <span>D&amp;D 5e Character Sheet</span>
+        <span class="brand-tag">Page 1</span>
+      </div>
+      <span class="file-badge hidden" id="fileBadge" title="Active file linked for in-place Save">Not linked</span>
+      <span class="save-status hidden" id="saveStatus">Saved</span>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="btn btn-sm hidden" id="btnNewCharacter">New</button>
+      <button type="button" class="btn btn-sm" id="btnLoadJson">Load JSON</button>
+      <button type="button" class="btn btn-sm btn-primary hidden" id="btnSaveJson" title="Overwrite opened file in place (Ctrl+S)">Save</button>
+      <button type="button" class="btn btn-sm hidden" id="btnDownloadJson" title="Download a separate .json copy">Download</button>
+      <button type="button" class="btn btn-sm hidden" id="btnPrint">Print / PDF</button>
+    </div>
+  </header>
+
+  <!-- Inline Notice Banner (Schema Warnings / Migrations / Errors / Save Info) -->
+  <div class="notice-bar hidden no-print" id="noticeBar">
+    <div class="notice-box" id="noticeBox" role="alert">
+      <span id="noticeText"></span>
+      <button type="button" class="notice-close" id="noticeClose" aria-label="Dismiss">×</button>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       START SCREEN (NO CHARACTER LOADED)
+       ========================================================================= -->
+  <main class="start-screen no-print" id="startScreen">
+    <div class="start-card">
+      <div id="startChoiceView">
+        <h1>D&amp;D 5e Character Sheet</h1>
+        <p class="start-subtitle">
+          Single-page offline &amp; static-site sheet. Characters are saved directly as versioned <code>.json</code> files — no browser storage is used.
+        </p>
+        <div class="start-choices">
+          <div class="choice-box">
+            <div>
+              <h2>Create New Character</h2>
+              <p>Enter the basics to start a fresh Page 1 sheet with auto-calculated modifiers.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="btnStartCreate">Create New</button>
+          </div>
+          <div class="choice-box">
+            <div>
+              <h2>Load Existing JSON</h2>
+              <p>Open a saved <code>.json</code> file. In Chrome/Edge, <strong>Save</strong> (<code>Ctrl+S</code>) overwrites it directly.</p>
+            </div>
+            <button type="button" class="btn" id="btnStartLoad">Load JSON File</button>
+          </div>
+        </div>
+      </div>
+
+      <form id="createCharacterForm" class="create-form hidden">
+        <h2>New Character</h2>
+        <div class="create-grid">
+          <div class="field-group span-2">
+            <label for="newName">Character Name</label>
+            <input type="text" id="newName" placeholder="e.g. Lyra Vance" required />
+          </div>
+          <div class="field-group">
+            <label for="newClass">Class</label>
+            <input type="text" id="newClass" placeholder="e.g. Fighter" />
+          </div>
+          <div class="field-group">
+            <label for="newLevel">Level</label>
+            <input type="number" id="newLevel" min="1" max="20" value="1" />
+          </div>
+          <div class="field-group">
+            <label for="newRace">Race</label>
+            <input type="text" id="newRace" placeholder="e.g. Human" />
+          </div>
+          <div class="field-group">
+            <label for="newBackground">Background</label>
+            <input type="text" id="newBackground" placeholder="e.g. Soldier" />
+          </div>
+          <div class="field-group">
+            <label for="newPlayerName">Player Name</label>
+            <input type="text" id="newPlayerName" placeholder="Optional" />
+          </div>
+          <div class="field-group">
+            <label for="newAlignment">Alignment</label>
+            <input type="text" id="newAlignment" placeholder="e.g. NG" />
+          </div>
+          <div class="field-group">
+            <label for="newHpMax">Hit Point Maximum</label>
+            <input type="number" id="newHpMax" min="0" value="10" />
+          </div>
+          <div class="field-group">
+            <label for="newSpeed">Speed</label>
+            <input type="text" id="newSpeed" value="30 ft" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Starting Ability Scores</label>
+          <div class="create-abilities" id="createAbilitiesGrid"></div>
+        </div>
+
+        <div class="create-actions">
+          <button type="button" class="btn" id="btnCancelCreate">Back</button>
+          <button type="submit" class="btn btn-primary">Create Sheet</button>
+        </div>
+      </form>
+
+      <div class="start-error hidden" id="startError" role="alert"></div>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       PAGE 1 CHARACTER SHEET
+       ========================================================================= -->
+  <main class="sheet-container hidden" id="sheetContainer">
+    <div class="sheet-frame">
+      <!-- Header Banner -->
+      <section class="sheet-header">
+        <div class="name-plate">
+          <input type="text" id="fieldName" placeholder="Character Name" />
+          <label class="micro-label" for="fieldName">Character Name</label>
+        </div>
+        <div class="header-meta-box">
+          <div class="hdr-field">
+            <div class="class-level-inputs">
+              <input type="text" id="fieldClassName" placeholder="Fighter" aria-label="Class" />
+              <input type="number" id="fieldLevel" min="1" max="20" value="1" aria-label="Level" title="Character Level (drives auto Proficiency Bonus)" />
+            </div>
+            <span class="micro-label">Class &amp; Level</span>
+          </div>
+          <div class="hdr-field">
+            <input type="text" id="fieldBackground" placeholder="Soldier" />
+            <label class="micro-label" for="fieldBackground">Background</label>
+          </div>
+          <div class="hdr-field">
+            <input type="text" id="fieldPlayerName" placeholder="Player" />
+            <label class="micro-label" for="fieldPlayerName">Player Name</label>
+          </div>
+          <div class="hdr-field">
+            <input type="text" id="fieldRace" placeholder="Human" />
+            <label class="micro-label" for="fieldRace">Race</label>
+          </div>
+          <div class="hdr-field">
+            <input type="text" id="fieldAlignment" placeholder="NG" />
+            <label class="micro-label" for="fieldAlignment">Alignment</label>
+          </div>
+          <div class="hdr-field">
+            <input type="number" id="fieldXp" min="0" value="0" />
+            <label class="micro-label" for="fieldXp">Experience Points</label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Responsive Equal-Height Column Slots (populated cleanly by applyLayoutMode) -->
+      <div class="main-grid mode-wide" id="mainGrid">
+        <div class="col-slot" id="colSlot0"></div>
+        <div class="col-slot" id="colSlot1"></div>
+        <div class="col-slot" id="colSlot2"></div>
+        <div class="col-slot" id="colSlot3"></div>
+      </div>
+
+      <!-- Hidden staging pool while building; sections moved directly into colSlots -->
+      <div id="sectionPool" class="hidden">
+        <!-- SECTION: Core (Ability Strip + Inspiration + PB + Saves + Skills) -->
+        <div class="sec" id="secCore">
+          <div class="col1-split">
+            <div class="ability-strip" id="abilitiesStrip" aria-label="Ability Scores"></div>
+
+            <div class="core-right">
+              <div class="pill-row">
+                <button type="button" class="insp-toggle" id="btnInspiration" aria-pressed="false" aria-label="Toggle Inspiration"></button>
+                <span class="pill-text">Inspiration</span>
+              </div>
+
+              <div class="pill-row">
+                <button type="button" class="pb-circle" id="pbDisplay" title="Click to set or clear manual override">+2</button>
+                <span class="pill-text">Proficiency Bonus</span>
+                <div class="inline-override hidden no-print" id="pbOverrideWrap">
+                  <input type="number" id="fieldPbOverride" placeholder="Auto" aria-label="Proficiency Bonus Override" />
+                  <button type="button" class="btn btn-xs btn-ghost" id="btnResetPb" title="Reset to auto">↺</button>
+                </div>
+              </div>
+
+              <div class="box">
+                <div class="prof-list" id="savingThrowsList"></div>
+                <span class="micro-label center">Saving Throws</span>
+              </div>
+
+              <div class="box skills-box">
+                <div class="prof-list" id="skillsList"></div>
+                <div class="skill-legend no-print">○ None · ● Prof · ★ Expertise</div>
+                <span class="micro-label center">Skills</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION: Passive Wisdom (Perception) -->
+        <div class="sec" id="secPassive">
+          <div class="passive-row">
+            <span class="passive-circle" id="passivePerceptionDisplay">10</span>
+            <span class="pill-text">Passive Wisdom (Perception)</span>
+          </div>
+        </div>
+
+        <!-- SECTION: Other Proficiencies & Languages -->
+        <div class="sec sec-grow" id="secProfs">
+          <div class="box">
+            <textarea id="fieldOtherProficiencies" class="fill-textarea" rows="5" placeholder="Armor, weapons, tools, languages..."></textarea>
+            <div class="print-mirror" data-mirror-for="fieldOtherProficiencies"></div>
+            <label class="micro-label center" for="fieldOtherProficiencies">Other Proficiencies &amp; Languages</label>
+          </div>
+        </div>
+
+        <!-- SECTION: Combat Vitals -->
+        <div class="sec" id="secCombat">
+          <div class="shaded-panel">
+            <div class="combat-top">
+              <div class="ac-shield">
+                <input type="number" id="fieldAc" class="big-input" value="10" aria-label="Armor Class" />
+                <span class="micro-label center">Armor Class</span>
+              </div>
+              <div class="combat-mini-box">
+                <button type="button" class="init-display" id="initDisplay" title="Click to set or clear manual override">+0</button>
+                <div class="inline-override hidden no-print" id="initOverrideWrap" style="margin:2px auto 0;">
+                  <input type="number" id="fieldInitOverride" placeholder="Auto" aria-label="Initiative Override" />
+                  <button type="button" class="btn btn-xs btn-ghost" id="btnResetInit" title="Reset to DEX modifier">↺</button>
+                </div>
+                <span class="micro-label center">Initiative</span>
+              </div>
+              <div class="combat-mini-box">
+                <input type="text" id="fieldSpeed" class="big-input" style="font-size:15.5px;" value="30 ft" aria-label="Speed" />
+                <span class="micro-label center">Speed</span>
+              </div>
+            </div>
+
+            <div class="box">
+              <div class="hp-max-line">
+                <label for="fieldHpMax">Hit Point Maximum</label>
+                <input type="number" id="fieldHpMax" min="0" value="0" />
+              </div>
+              <input type="number" id="fieldHpCurrent" class="hp-main-input" value="0" aria-label="Current Hit Points" />
+              <label class="micro-label center" for="fieldHpCurrent">Current Hit Points</label>
+            </div>
+
+            <div class="box">
+              <input type="number" id="fieldHpTemp" class="hp-main-input" style="font-size:18px;" min="0" value="0" aria-label="Temporary Hit Points" />
+              <label class="micro-label center" for="fieldHpTemp">Temporary Hit Points</label>
+            </div>
+
+            <div class="vitals-pair">
+              <div class="box">
+                <div class="hd-total-line">
+                  <span>Total</span>
+                  <input type="text" id="fieldHitDiceTotal" placeholder="1d10" aria-label="Total Hit Dice" />
+                </div>
+                <input type="text" id="fieldHitDiceCurrent" class="hd-current-input" placeholder="1d10" aria-label="Remaining Hit Dice" />
+                <label class="micro-label center" for="fieldHitDiceCurrent">Hit Dice</label>
+              </div>
+              <div class="box" style="justify-content:space-between;">
+                <div>
+                  <div class="death-saves-row">
+                    <span>Successes</span>
+                    <div class="death-pips" id="deathSuccessPips"></div>
+                  </div>
+                  <div class="death-saves-row">
+                    <span>Failures</span>
+                    <div class="death-pips" id="deathFailurePips"></div>
+                  </div>
+                </div>
+                <span class="micro-label center">Death Saves</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION: Attacks & Spellcasting -->
+        <div class="sec" id="secAttacks">
+          <div class="box">
+            <div class="attacks-head">
+              <span>Name</span>
+              <span>Atk Bonus</span>
+              <span>Damage/Type</span>
+              <span class="no-print"></span>
+            </div>
+            <div id="attacksList"></div>
+            <div style="text-align:right;margin-bottom:4px;" class="no-print">
+              <button type="button" class="btn btn-xs" id="btnAddAttack">+ Add Row</button>
+            </div>
+            <textarea id="fieldAttacksNotes" class="fill-textarea" style="min-height:64px;" rows="4" placeholder="Attack properties, spellcasting summary, cantrips..."></textarea>
+            <div class="print-mirror" data-mirror-for="fieldAttacksNotes"></div>
+            <span class="micro-label center">Attacks &amp; Spellcasting</span>
+          </div>
+        </div>
+
+        <!-- SECTION: Equipment & Coins -->
+        <div class="sec sec-grow" id="secEquipment">
+          <div class="box">
+            <div class="equip-layout">
+              <div class="coin-stack">
+                <div class="coin-box"><span>CP</span><input type="number" id="fieldCp" min="0" value="0" aria-label="Copper Pieces" /></div>
+                <div class="coin-box"><span>SP</span><input type="number" id="fieldSp" min="0" value="0" aria-label="Silver Pieces" /></div>
+                <div class="coin-box"><span>EP</span><input type="number" id="fieldEp" min="0" value="0" aria-label="Electrum Pieces" /></div>
+                <div class="coin-box"><span>GP</span><input type="number" id="fieldGp" min="0" value="0" aria-label="Gold Pieces" /></div>
+                <div class="coin-box"><span>PP</span><input type="number" id="fieldPp" min="0" value="0" aria-label="Platinum Pieces" /></div>
+              </div>
+              <div style="display:flex;flex-direction:column;min-width:0;">
+                <textarea id="fieldEquipment" class="fill-textarea" rows="7" placeholder="Weapons, armor, gear, packs..."></textarea>
+                <div class="print-mirror" data-mirror-for="fieldEquipment"></div>
+              </div>
+            </div>
+            <span class="micro-label center">Equipment</span>
+          </div>
+        </div>
+
+        <!-- SECTION: Personality -->
+        <div class="sec" id="secPersonality">
+          <div class="shaded-panel">
+            <div class="personality-box">
+              <textarea id="fieldTraits" rows="2"></textarea>
+              <div class="print-mirror" data-mirror-for="fieldTraits"></div>
+              <label class="micro-label center" for="fieldTraits">Personality Traits</label>
+            </div>
+            <div class="personality-box">
+              <textarea id="fieldIdeals" rows="2"></textarea>
+              <div class="print-mirror" data-mirror-for="fieldIdeals"></div>
+              <label class="micro-label center" for="fieldIdeals">Ideals</label>
+            </div>
+            <div class="personality-box">
+              <textarea id="fieldBonds" rows="2"></textarea>
+              <div class="print-mirror" data-mirror-for="fieldBonds"></div>
+              <label class="micro-label center" for="fieldBonds">Bonds</label>
+            </div>
+            <div class="personality-box">
+              <textarea id="fieldFlaws" rows="2"></textarea>
+              <div class="print-mirror" data-mirror-for="fieldFlaws"></div>
+              <label class="micro-label center" for="fieldFlaws">Flaws</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION: Features & Traits -->
+        <div class="sec sec-grow" id="secFeatures">
+          <div class="box">
+            <textarea id="fieldFeaturesAndTraits" class="fill-textarea" rows="10" placeholder="Racial traits, class features, feats..."></textarea>
+            <div class="print-mirror" data-mirror-for="fieldFeaturesAndTraits"></div>
+            <label class="micro-label center" for="fieldFeaturesAndTraits">Features &amp; Traits</label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       APPLICATION SCRIPT (NO localStorage — VERSIONED JSON + FILE SYSTEM API)
+       ========================================================================= -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* -----------------------------------------------------------------------
+         1. SCHEMA CONSTANTS & 5E REFERENCE DATA
+         ----------------------------------------------------------------------- */
+      const FORMAT_ID = 'dnd5e-character-sheet';
+      const SCHEMA_VERSION = 1;
+      const APP_VERSION = '1.1.0';
+
+      const ABILITIES = [
+        { key: 'str', name: 'Strength', abbr: 'STR' },
+        { key: 'dex', name: 'Dexterity', abbr: 'DEX' },
+        { key: 'con', name: 'Constitution', abbr: 'CON' },
+        { key: 'int', name: 'Intelligence', abbr: 'INT' },
+        { key: 'wis', name: 'Wisdom', abbr: 'WIS' },
+        { key: 'cha', name: 'Charisma', abbr: 'CHA' }
+      ];
+
+      const SKILLS = [
+        { key: 'acrobatics', name: 'Acrobatics', ability: 'dex' },
+        { key: 'animal_handling', name: 'Animal Handling', ability: 'wis' },
+        { key: 'arcana', name: 'Arcana', ability: 'int' },
+        { key: 'athletics', name: 'Athletics', ability: 'str' },
+        { key: 'deception', name: 'Deception', ability: 'cha' },
+        { key: 'history', name: 'History', ability: 'int' },
+        { key: 'insight', name: 'Insight', ability: 'wis' },
+        { key: 'intimidation', name: 'Intimidation', ability: 'cha' },
+        { key: 'investigation', name: 'Investigation', ability: 'int' },
+        { key: 'medicine', name: 'Medicine', ability: 'wis' },
+        { key: 'nature', name: 'Nature', ability: 'int' },
+        { key: 'perception', name: 'Perception', ability: 'wis' },
+        { key: 'performance', name: 'Performance', ability: 'cha' },
+        { key: 'persuasion', name: 'Persuasion', ability: 'cha' },
+        { key: 'religion', name: 'Religion', ability: 'int' },
+        { key: 'sleight_of_hand', name: 'Sleight of Hand', ability: 'dex' },
+        { key: 'stealth', name: 'Stealth', ability: 'dex' },
+        { key: 'survival', name: 'Survival', ability: 'wis' }
+      ];
+
+      const fmtMod = n => (n >= 0 ? `+${n}` : `${n}`);
+      const deepClone = obj => (obj === undefined ? undefined : JSON.parse(JSON.stringify(obj)));
+      const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+      const toNum = (v, fallback = 0) => {
+        if (v === '' || v === null || v === undefined) return fallback;
+        const n = Number(v);
+        return Number.isFinite(n) ? n : fallback;
+      };
+      const toNullableNum = v => {
+        if (v === '' || v === null || v === undefined) return null;
+        const n = Number(v);
+        return Number.isFinite(n) ? n : null;
+      };
+      const slugify = str =>
+        String(str || 'character')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'character';
+
+      /* -----------------------------------------------------------------------
+         2. VERSIONED JSON ENGINE (BACKWARD MIGRATIONS + FORWARD PRESERVATION)
+         ----------------------------------------------------------------------- */
+      const MIGRATIONS = {};
+
+      function createDefaultCharacter() {
+        const abilities = {};
+        const savingThrows = {};
+        ABILITIES.forEach(a => {
+          abilities[a.key] = 10;
+          savingThrows[a.key] = false;
+        });
+
+        const skills = {};
+        SKILLS.forEach(s => {
+          skills[s.key] = 0; // 0 = None, 1 = Proficient, 2 = Expertise
+        });
+
+        return {
+          name: '',
+          playerName: '',
+          className: '',
+          level: 1,
+          background: '',
+          race: '',
+          alignment: '',
+          xp: 0,
+          inspiration: false,
+          proficiencyBonusOverride: null,
+          abilities,
+          savingThrows,
+          skills,
+          otherProficiencies: '',
+          combat: {
+            ac: 10,
+            initiativeOverride: null,
+            speed: '30 ft',
+            hpMax: 0,
+            hpCurrent: 0,
+            hpTemp: 0,
+            hitDiceTotal: '',
+            hitDiceCurrent: '',
+            deathSaves: { successes: 0, failures: 0 }
+          },
+          attacks: [
+            { name: '', atkBonus: '', damageType: '' },
+            { name: '', atkBonus: '', damageType: '' },
+            { name: '', atkBonus: '', damageType: '' }
+          ],
+          attacksNotes: '',
+          currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
+          equipment: '',
+          personality: { traits: '', ideals: '', bonds: '', flaws: '' },
+          featuresAndTraits: ''
+        };
+      }
+
+      function normalizeCharacter(raw) {
+        const base = createDefaultCharacter();
+        const src = isPlainObject(raw) ? raw : {};
+        const srcAb = isPlainObject(src.abilities) ? src.abilities : {};
+        const srcSaves = isPlainObject(src.savingThrows) ? src.savingThrows : {};
+        const srcSkills = isPlainObject(src.skills) ? src.skills : {};
+        const srcCombat = isPlainObject(src.combat) ? src.combat : {};
+        const srcDeath = isPlainObject(srcCombat.deathSaves) ? srcCombat.deathSaves : {};
+        const srcCurr = isPlainObject(src.currency) ? src.currency : {};
+        const srcPers = isPlainObject(src.personality) ? src.personality : {};
+
+        const abilities = {};
+        const savingThrows = {};
+        ABILITIES.forEach(a => {
+          abilities[a.key] = Math.min(30, Math.max(1, Math.round(toNum(srcAb[a.key], 10))));
+          savingThrows[a.key] = Boolean(srcSaves[a.key]);
+        });
+
+        const skills = {};
+        SKILLS.forEach(s => {
+          const val = Math.round(toNum(srcSkills[s.key], 0));
+          skills[s.key] = val === 1 || val === 2 ? val : 0;
+        });
+
+        const attacks = Array.isArray(src.attacks)
+          ? src.attacks.map(row => {
+              const r = isPlainObject(row) ? row : {};
+              return {
+                ...deepClone(r),
+                name: String(r.name ?? ''),
+                atkBonus: String(r.atkBonus ?? ''),
+                damageType: String(r.damageType ?? '')
+              };
+            })
+          : base.attacks;
+
+        return {
+          ...base,
+          name: String(src.name ?? ''),
+          playerName: String(src.playerName ?? ''),
+          className: String(src.className ?? ''),
+          level: Math.min(20, Math.max(1, Math.round(toNum(src.level, 1)))),
+          background: String(src.background ?? ''),
+          race: String(src.race ?? ''),
+          alignment: String(src.alignment ?? ''),
+          xp: Math.max(0, Math.round(toNum(src.xp, 0))),
+          inspiration: Boolean(src.inspiration),
+          proficiencyBonusOverride: toNullableNum(src.proficiencyBonusOverride),
+          abilities,
+          savingThrows,
+          skills,
+          otherProficiencies: String(src.otherProficiencies ?? ''),
+          combat: {
+            ac: Math.round(toNum(srcCombat.ac, 10)),
+            initiativeOverride: toNullableNum(srcCombat.initiativeOverride),
+            speed: String(srcCombat.speed ?? '30 ft'),
+            hpMax: Math.max(0, Math.round(toNum(srcCombat.hpMax, 0))),
+            hpCurrent: Math.round(toNum(srcCombat.hpCurrent, 0)),
+            hpTemp: Math.max(0, Math.round(toNum(srcCombat.hpTemp, 0))),
+            hitDiceTotal: String(srcCombat.hitDiceTotal ?? ''),
+            hitDiceCurrent: String(srcCombat.hitDiceCurrent ?? ''),
+            deathSaves: {
+              successes: Math.min(3, Math.max(0, Math.round(toNum(srcDeath.successes, 0)))),
+              failures: Math.min(3, Math.max(0, Math.round(toNum(srcDeath.failures, 0))))
+            }
+          },
+          attacks,
+          attacksNotes: String(src.attacksNotes ?? ''),
+          currency: {
+            cp: Math.max(0, Math.round(toNum(srcCurr.cp, 0))),
+            sp: Math.max(0, Math.round(toNum(srcCurr.sp, 0))),
+            ep: Math.max(0, Math.round(toNum(srcCurr.ep, 0))),
+            gp: Math.max(0, Math.round(toNum(srcCurr.gp, 0))),
+            pp: Math.max(0, Math.round(toNum(srcCurr.pp, 0)))
+          },
+          equipment: String(src.equipment ?? ''),
+          personality: {
+            traits: String(srcPers.traits ?? ''),
+            ideals: String(srcPers.ideals ?? ''),
+            bonds: String(srcPers.bonds ?? ''),
+            flaws: String(srcPers.flaws ?? '')
+          },
+          featuresAndTraits: String(src.featuresAndTraits ?? '')
+        };
+      }
+
+      function migrateEnvelope(parsed) {
+        if (!isPlainObject(parsed)) {
+          throw new Error('Invalid save file: expected a JSON object.');
+        }
+        if (parsed.format !== FORMAT_ID) {
+          throw new Error(`Unrecognized format "${String(parsed.format ?? 'missing')}". Expected "${FORMAT_ID}".`);
+        }
+        const fileVersion = parsed.schemaVersion;
+        if (!Number.isInteger(fileVersion) || fileVersion < 1) {
+          throw new Error(`Invalid schemaVersion "${String(fileVersion)}". Expected a positive integer.`);
+        }
+        if (!isPlainObject(parsed.character)) {
+          throw new Error('Invalid save file: missing "character" object.');
+        }
+
+        let current = deepClone(parsed);
+        const migratedFrom = fileVersion < SCHEMA_VERSION ? fileVersion : null;
+        const isFutureVersion = fileVersion > SCHEMA_VERSION;
+
+        while (current.schemaVersion < SCHEMA_VERSION) {
+          const fn = MIGRATIONS[current.schemaVersion];
+          if (typeof fn !== 'function') {
+            throw new Error(`Missing migration path from schemaVersion ${current.schemaVersion} to ${current.schemaVersion + 1}.`);
+          }
+          current = fn(current);
+        }
+
+        if (!isPlainObject(current.extensions)) {
+          current.extensions = {};
+        }
+
+        return {
+          character: normalizeCharacter(current.character),
+          preservedEnvelope: current,
+          originalSchemaVersion: fileVersion,
+          migratedFrom,
+          isFutureVersion
+        };
+      }
+
+      function parseAndLoadJsonText(rawText) {
+        let parsed;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch (err) {
+          throw new Error(`Could not parse JSON: ${err.message}`);
+        }
+        return migrateEnvelope(parsed);
+      }
+
+      function serializeEnvelope(char, preservedEnvelope) {
+        const baseEnv = isPlainObject(preservedEnvelope) ? deepClone(preservedEnvelope) : {};
+        const baseChar = isPlainObject(baseEnv.character) ? baseEnv.character : {};
+        const baseCombat = isPlainObject(baseChar.combat) ? baseChar.combat : {};
+        const baseDeath = isPlainObject(baseCombat.deathSaves) ? baseCombat.deathSaves : {};
+        const baseAb = isPlainObject(baseChar.abilities) ? baseChar.abilities : {};
+        const baseSaves = isPlainObject(baseChar.savingThrows) ? baseChar.savingThrows : {};
+        const baseSkills = isPlainObject(baseChar.skills) ? baseChar.skills : {};
+        const baseCurr = isPlainObject(baseChar.currency) ? baseChar.currency : {};
+        const basePers = isPlainObject(baseChar.personality) ? baseChar.personality : {};
+
+        const mergedVersion = Math.max(
+          SCHEMA_VERSION,
+          Number.isInteger(baseEnv.schemaVersion) ? baseEnv.schemaVersion : SCHEMA_VERSION
+        );
+
+        return {
+          ...baseEnv,
+          format: FORMAT_ID,
+          schemaVersion: mergedVersion,
+          appVersion: APP_VERSION,
+          savedAt: new Date().toISOString(),
+          character: {
+            ...baseChar,
+            name: char.name,
+            playerName: char.playerName,
+            className: char.className,
+            level: char.level,
+            background: char.background,
+            race: char.race,
+            alignment: char.alignment,
+            xp: char.xp,
+            inspiration: char.inspiration,
+            proficiencyBonusOverride: char.proficiencyBonusOverride,
+            abilities: { ...baseAb, ...char.abilities },
+            savingThrows: { ...baseSaves, ...char.savingThrows },
+            skills: { ...baseSkills, ...char.skills },
+            otherProficiencies: char.otherProficiencies,
+            combat: {
+              ...baseCombat,
+              ac: char.combat.ac,
+              initiativeOverride: char.combat.initiativeOverride,
+              speed: char.combat.speed,
+              hpMax: char.combat.hpMax,
+              hpCurrent: char.combat.hpCurrent,
+              hpTemp: char.combat.hpTemp,
+              hitDiceTotal: char.combat.hitDiceTotal,
+              hitDiceCurrent: char.combat.hitDiceCurrent,
+              deathSaves: {
+                ...baseDeath,
+                successes: char.combat.deathSaves.successes,
+                failures: char.combat.deathSaves.failures
+              }
+            },
+            attacks: char.attacks.map(row => ({
+              ...deepClone(row),
+              name: row.name,
+              atkBonus: row.atkBonus,
+              damageType: row.damageType
+            })),
+            attacksNotes: char.attacksNotes,
+            currency: { ...baseCurr, ...char.currency },
+            equipment: char.equipment,
+            personality: { ...basePers, ...char.personality },
+            featuresAndTraits: char.featuresAndTraits
+          },
+          extensions: isPlainObject(baseEnv.extensions) ? baseEnv.extensions : {}
+        };
+      }
+
+      /* -----------------------------------------------------------------------
+         3. PURE 5E (2014) DERIVED CALCULATIONS
+         ----------------------------------------------------------------------- */
+      function computeDerived(char) {
+        const abilityMods = {};
+        ABILITIES.forEach(a => {
+          const score = toNum(char.abilities[a.key], 10);
+          abilityMods[a.key] = Math.floor((score - 10) / 2);
+        });
+
+        const level = Math.min(20, Math.max(1, Math.round(toNum(char.level, 1))));
+        const autoPb = Math.ceil(level / 4) + 1;
+        const pb = char.proficiencyBonusOverride !== null ? char.proficiencyBonusOverride : autoPb;
+
+        const savingThrows = {};
+        ABILITIES.forEach(a => {
+          savingThrows[a.key] = abilityMods[a.key] + (char.savingThrows[a.key] ? pb : 0);
+        });
+
+        const skills = {};
+        SKILLS.forEach(s => {
+          const rank = char.skills[s.key] || 0;
+          skills[s.key] = abilityMods[s.ability] + rank * pb;
+        });
+
+        const passivePerception = 10 + skills.perception;
+        const initiative =
+          char.combat.initiativeOverride !== null
+            ? char.combat.initiativeOverride
+            : abilityMods.dex;
+
+        return { abilityMods, autoPb, pb, savingThrows, skills, passivePerception, initiative };
+      }
+
+      /* -----------------------------------------------------------------------
+         4. APPLICATION STATE (IN-MEMORY + FILE SYSTEM ACCESS HANDLE)
+         ----------------------------------------------------------------------- */
+      const SUPPORTS_FS_OPEN = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
+      const SUPPORTS_FS_SAVE = typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function';
+
+      let character = null;
+      let preservedEnvelope = null;
+      let currentFileHandle = null;
+      let currentFileName = '';
+      let isDirty = false;
+      let activeLayoutMode = null;
+
+      const $ = id => document.getElementById(id);
+
+      function updateFileBadge() {
+        const badge = $('fileBadge');
+        if (!character) {
+          badge.classList.add('hidden');
+          return;
+        }
+        badge.classList.remove('hidden');
+        if (currentFileHandle && currentFileName) {
+          badge.textContent = currentFileName;
+          badge.title = `Save (Ctrl+S) will overwrite "${currentFileName}" in place`;
+        } else if (currentFileName) {
+          badge.textContent = `${currentFileName} (copy)`;
+          badge.title = 'Browser did not grant a writable file handle — Save will pick a file or download';
+        } else {
+          badge.textContent = 'Not linked';
+          badge.title = 'Click Save (Ctrl+S) to choose a file to save to';
+        }
+      }
+
+      function setDirty(dirty, savedLabel = '✓ Saved') {
+        isDirty = Boolean(dirty);
+        const status = $('saveStatus');
+        if (!character) {
+          status.classList.add('hidden');
+          return;
+        }
+        status.classList.remove('hidden');
+        status.textContent = isDirty ? '● Unsaved changes' : savedLabel;
+        status.classList.toggle('dirty', isDirty);
+      }
+
+      function showNotice(message, type = 'info') {
+        const bar = $('noticeBar');
+        const box = $('noticeBox');
+        $('noticeText').textContent = message;
+        box.className = `notice-box ${type === 'error' ? 'error' : type === 'info' ? 'info' : ''}`;
+        bar.classList.remove('hidden');
+      }
+
+      function hideNotice() {
+        $('noticeBar').classList.add('hidden');
+      }
+
+      function showStartError(message) {
+        const el = $('startError');
+        if (!message) {
+          el.textContent = '';
+          el.classList.add('hidden');
+          return;
+        }
+        el.textContent = message;
+        el.classList.remove('hidden');
+      }
+
+      /* -----------------------------------------------------------------------
+         5. RESPONSIVE EQUAL-HEIGHT LAYOUT ENGINE (WIDE / CLASSIC / PORTRAIT / MOBILE)
+         ----------------------------------------------------------------------- */
+      const LAYOUT_MAP = {
+        wide: [
+          ['secCore'],
+          ['secCombat', 'secPassive', 'secProfs'],
+          ['secAttacks', 'secEquipment'],
+          ['secPersonality', 'secFeatures']
+        ],
+        classic: [
+          ['secCore', 'secPassive', 'secProfs'],
+          ['secCombat', 'secAttacks', 'secEquipment'],
+          ['secPersonality', 'secFeatures'],
+          []
+        ],
+        portrait: [
+          ['secCore', 'secPassive', 'secProfs', 'secPersonality'],
+          ['secCombat', 'secAttacks', 'secEquipment', 'secFeatures'],
+          [],
+          []
+        ],
+        mobile: [
+          ['secCore', 'secCombat', 'secAttacks', 'secEquipment', 'secPassive', 'secProfs', 'secPersonality', 'secFeatures'],
+          [],
+          [],
+          []
+        ]
+      };
+
+      function detectLayoutMode() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        if (w < 640) return 'mobile';
+        // Wide landscape monitors get the 4-column no-scroll layout
+        if (w >= 1200 && w / Math.max(1, h) >= 1.2) return 'wide';
+        // Portrait tablets / tall windows horizontally condense to 2 columns
+        if (h > w || w < 900) return 'portrait';
+        // Classic 3-column 5e sheet proportions
+        return 'classic';
+      }
+
+      function applyLayoutMode(forceMode = null) {
+        const mode = forceMode || detectLayoutMode();
+        if (mode === activeLayoutMode) return;
+        activeLayoutMode = mode;
+
+        const grid = $('mainGrid');
+        grid.className = `main-grid mode-${mode}`;
+
+        const slots = [$('colSlot0'), $('colSlot1'), $('colSlot2'), $('colSlot3')];
+        const plan = LAYOUT_MAP[mode] || LAYOUT_MAP.classic;
+        plan.forEach((secIds, i) => {
+          const slot = slots[i];
+          secIds.forEach(id => {
+            const el = $(id);
+            if (el && el.parentElement !== slot) slot.appendChild(el);
+          });
+        });
+      }
+
+      /* -----------------------------------------------------------------------
+         6. DOM BUILDERS, RENDERING & PRINT MIRRORS
+         ----------------------------------------------------------------------- */
+      function buildCreateAbilitiesGrid() {
+        $('createAbilitiesGrid').innerHTML = ABILITIES.map(a => `
+          <div class="create-ab-cell">
+            <label for="newAb_${a.key}">${a.abbr}</label>
+            <input type="number" id="newAb_${a.key}" min="1" max="30" value="10" data-new-ab="${a.key}" />
+            <span class="create-ab-mod" id="newAbMod_${a.key}">+0</span>
+          </div>
+        `).join('');
+      }
+
+      function buildStaticSheetLists() {
+        $('abilitiesStrip').innerHTML = ABILITIES.map(a => `
+          <div class="ability-card">
+            <span class="ability-name">${a.name}</span>
+            <span class="ability-mod" id="mod_${a.key}">+0</span>
+            <div class="ability-score-oval">
+              <input type="number" id="score_${a.key}" min="1" max="30" value="10" data-ability="${a.key}" aria-label="${a.name} score" />
+            </div>
+          </div>
+        `).join('');
+
+        $('savingThrowsList').innerHTML = ABILITIES.map(a => `
+          <div class="prof-row">
+            <button type="button" class="prof-dot" id="saveDot_${a.key}" data-save-toggle="${a.key}" data-level="0" aria-label="Toggle ${a.name} saving throw proficiency"></button>
+            <span class="prof-total" id="saveTotal_${a.key}">+0</span>
+            <span class="prof-name">${a.name}</span>
+          </div>
+        `).join('');
+
+        $('skillsList').innerHTML = SKILLS.map(s => {
+          const abLabel = s.ability.charAt(0).toUpperCase() + s.ability.slice(1);
+          return `
+            <div class="prof-row">
+              <button type="button" class="prof-dot" id="skillDot_${s.key}" data-skill-cycle="${s.key}" data-level="0" aria-label="Cycle ${s.name} proficiency" title="Click to cycle: None → Proficient → Expertise"></button>
+              <span class="prof-total" id="skillTotal_${s.key}">+0</span>
+              <span class="prof-name">${s.name} <span class="prof-ability">(${abLabel})</span></span>
+            </div>
+          `;
+        }).join('');
+
+        $('deathSuccessPips').innerHTML = [1, 2, 3].map(n =>
+          `<button type="button" class="death-pip success" data-death-succ="${n}" aria-label="Death save success ${n}"></button>`
+        ).join('');
+        $('deathFailurePips').innerHTML = [1, 2, 3].map(n =>
+          `<button type="button" class="death-pip failure" data-death-fail="${n}" aria-label="Death save failure ${n}"></button>`
+        ).join('');
+      }
+
+      function syncPrintMirrors() {
+        document.querySelectorAll('.print-mirror[data-mirror-for]').forEach(div => {
+          const src = $(div.dataset.mirrorFor);
+          div.textContent = src ? src.value : '';
+        });
+      }
+
+      function renderAttacks() {
+        const container = $('attacksList');
+        container.innerHTML = '';
+        character.attacks.forEach((atk, idx) => {
+          const row = document.createElement('div');
+          row.className = 'attack-row';
+
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.value = atk.name;
+          nameInput.placeholder = 'Weapon / Spell';
+          nameInput.setAttribute('aria-label', `Attack ${idx + 1} name`);
+          nameInput.addEventListener('input', () => {
+            character.attacks[idx].name = nameInput.value;
+            setDirty(true);
+          });
+
+          const bonusInput = document.createElement('input');
+          bonusInput.type = 'text';
+          bonusInput.value = atk.atkBonus;
+          bonusInput.placeholder = '+5';
+          bonusInput.setAttribute('aria-label', `Attack ${idx + 1} bonus`);
+          bonusInput.addEventListener('input', () => {
+            character.attacks[idx].atkBonus = bonusInput.value;
+            setDirty(true);
+          });
+
+          const dmgInput = document.createElement('input');
+          dmgInput.type = 'text';
+          dmgInput.value = atk.damageType;
+          dmgInput.placeholder = '1d8+3 slashing';
+          dmgInput.setAttribute('aria-label', `Attack ${idx + 1} damage and type`);
+          dmgInput.addEventListener('input', () => {
+            character.attacks[idx].damageType = dmgInput.value;
+            setDirty(true);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'attack-del no-print';
+          delBtn.textContent = '×';
+          delBtn.title = 'Remove row';
+          delBtn.addEventListener('click', () => {
+            character.attacks.splice(idx, 1);
+            renderAttacks();
+            setDirty(true);
+          });
+
+          row.append(nameInput, bonusInput, dmgInput, delBtn);
+          container.appendChild(row);
+        });
+      }
+
+      function updateDerivedDOM() {
+        if (!character) return;
+        const d = computeDerived(character);
+
+        ABILITIES.forEach(a => {
+          $(`mod_${a.key}`).textContent = fmtMod(d.abilityMods[a.key]);
+          const saveDot = $(`saveDot_${a.key}`);
+          const isSaveProf = Boolean(character.savingThrows[a.key]);
+          saveDot.dataset.level = isSaveProf ? '1' : '0';
+          saveDot.textContent = isSaveProf ? '●' : '';
+          $(`saveTotal_${a.key}`).textContent = fmtMod(d.savingThrows[a.key]);
+        });
+
+        SKILLS.forEach(s => {
+          const rank = character.skills[s.key] || 0;
+          const dot = $(`skillDot_${s.key}`);
+          dot.dataset.level = String(rank);
+          dot.textContent = rank === 2 ? '★' : rank === 1 ? '●' : '';
+          $(`skillTotal_${s.key}`).textContent = fmtMod(d.skills[s.key]);
+        });
+
+        const pbEl = $('pbDisplay');
+        pbEl.textContent = fmtMod(d.pb);
+        pbEl.classList.toggle('overridden', character.proficiencyBonusOverride !== null);
+
+        $('passivePerceptionDisplay').textContent = d.passivePerception;
+
+        const initEl = $('initDisplay');
+        initEl.textContent = fmtMod(d.initiative);
+        initEl.classList.toggle('overridden', character.combat.initiativeOverride !== null);
+
+        const inspBtn = $('btnInspiration');
+        inspBtn.setAttribute('aria-pressed', character.inspiration ? 'true' : 'false');
+        inspBtn.textContent = character.inspiration ? '★' : '';
+
+        document.querySelectorAll('[data-death-succ]').forEach(btn => {
+          const n = Number(btn.dataset.deathSucc);
+          btn.classList.toggle('active', character.combat.deathSaves.successes >= n);
+        });
+        document.querySelectorAll('[data-death-fail]').forEach(btn => {
+          const n = Number(btn.dataset.deathFail);
+          btn.classList.toggle('active', character.combat.deathSaves.failures >= n);
+        });
+      }
+
+      function populateSheetInputs() {
+        $('fieldName').value = character.name;
+        $('fieldClassName').value = character.className;
+        $('fieldLevel').value = character.level;
+        $('fieldBackground').value = character.background;
+        $('fieldPlayerName').value = character.playerName;
+        $('fieldRace').value = character.race;
+        $('fieldAlignment').value = character.alignment;
+        $('fieldXp').value = character.xp;
+
+        $('fieldPbOverride').value = character.proficiencyBonusOverride ?? '';
+        ABILITIES.forEach(a => {
+          $(`score_${a.key}`).value = character.abilities[a.key];
+        });
+        $('fieldOtherProficiencies').value = character.otherProficiencies;
+
+        $('fieldAc').value = character.combat.ac;
+        $('fieldInitOverride').value = character.combat.initiativeOverride ?? '';
+        $('fieldSpeed').value = character.combat.speed;
+        $('fieldHpMax').value = character.combat.hpMax;
+        $('fieldHpCurrent').value = character.combat.hpCurrent;
+        $('fieldHpTemp').value = character.combat.hpTemp;
+        $('fieldHitDiceTotal').value = character.combat.hitDiceTotal;
+        $('fieldHitDiceCurrent').value = character.combat.hitDiceCurrent;
+
+        $('fieldAttacksNotes').value = character.attacksNotes;
+        $('fieldCp').value = character.currency.cp;
+        $('fieldSp').value = character.currency.sp;
+        $('fieldEp').value = character.currency.ep;
+        $('fieldGp').value = character.currency.gp;
+        $('fieldPp').value = character.currency.pp;
+        $('fieldEquipment').value = character.equipment;
+
+        $('fieldTraits').value = character.personality.traits;
+        $('fieldIdeals').value = character.personality.ideals;
+        $('fieldBonds').value = character.personality.bonds;
+        $('fieldFlaws').value = character.personality.flaws;
+        $('fieldFeaturesAndTraits').value = character.featuresAndTraits;
+
+        $('pbOverrideWrap').classList.add('hidden');
+        $('initOverrideWrap').classList.add('hidden');
+
+        renderAttacks();
+        updateDerivedDOM();
+        syncPrintMirrors();
+      }
+
+      function showSheetView() {
+        applyLayoutMode();
+        $('startScreen').classList.add('hidden');
+        $('sheetContainer').classList.remove('hidden');
+        $('btnNewCharacter').classList.remove('hidden');
+        $('btnSaveJson').classList.remove('hidden');
+        $('btnDownloadJson').classList.remove('hidden');
+        $('btnPrint').classList.remove('hidden');
+        showStartError('');
+        populateSheetInputs();
+        updateFileBadge();
+        document.title = character.name
+          ? `${character.name} — D&D 5e Character Sheet`
+          : 'D&D 5e Character Sheet';
+      }
+
+      function showStartScreen(openCreateForm = false) {
+        $('sheetContainer').classList.add('hidden');
+        $('startScreen').classList.remove('hidden');
+        $('btnNewCharacter').classList.add('hidden');
+        $('btnSaveJson').classList.add('hidden');
+        $('btnDownloadJson').classList.add('hidden');
+        $('btnPrint').classList.add('hidden');
+        $('saveStatus').classList.add('hidden');
+        $('fileBadge').classList.add('hidden');
+        $('startChoiceView').classList.toggle('hidden', openCreateForm);
+        $('createCharacterForm').classList.toggle('hidden', !openCreateForm);
+        showStartError('');
+        document.title = 'D&D 5e Character Sheet';
+      }
+
+      /* -----------------------------------------------------------------------
+         7. FILE I/O: IN-PLACE SAVE (draw.io pattern) + DOWNLOAD COPY
+         ----------------------------------------------------------------------- */
+      function buildSerializedJson() {
+        const envelope = serializeEnvelope(character, preservedEnvelope);
+        return {
+          envelope,
+          jsonText: JSON.stringify(envelope, null, 2),
+          suggestedName: currentFileName || `${slugify(character.name)}.json`
+        };
+      }
+
+      function downloadJsonCopy() {
+        if (!character) return;
+        const { envelope, jsonText, suggestedName } = buildSerializedJson();
+        preservedEnvelope = envelope;
+
+        const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = suggestedName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        // If no file handle is linked, treat Download as satisfying the save state
+        if (!currentFileHandle) {
+          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          setDirty(false, `✓ Downloaded ${t}`);
+        }
+      }
+
+      async function ensureReadWritePermission(handle) {
+        if (!handle || typeof handle.queryPermission !== 'function') return true;
+        const opts = { mode: 'readwrite' };
+        if ((await handle.queryPermission(opts)) === 'granted') return true;
+        if (typeof handle.requestPermission === 'function') {
+          return (await handle.requestPermission(opts)) === 'granted';
+        }
+        return false;
+      }
+
+      async function writeToHandle(handle, jsonText) {
+        const writable = await handle.createWritable();
+        await writable.write(jsonText);
+        await writable.close();
+      }
+
+      async function saveInPlace() {
+        if (!character) return;
+        const { envelope, jsonText, suggestedName } = buildSerializedJson();
+
+        // 1. Overwrite existing opened file handle directly (like draw.io in Chromium)
+        if (currentFileHandle) {
+          try {
+            const ok = await ensureReadWritePermission(currentFileHandle);
+            if (!ok) {
+              showNotice(
+                `Write permission was declined for "${currentFileName}". Click Download to save a copy instead.`,
+                'warning'
+              );
+              return;
+            }
+            await writeToHandle(currentFileHandle, jsonText);
+            preservedEnvelope = envelope;
+            const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            setDirty(false, `✓ Saved ${t}`);
+            hideNotice();
+            return;
+          } catch (err) {
+            console.warn('In-place write failed:', err);
+            showNotice(
+              `Could not overwrite "${currentFileName}" (${err.message}). Use Download to save a backup copy.`,
+              'error'
+            );
+            return;
+          }
+        }
+
+        // 2. First save on a new/unlinked character: ask where to save once and keep handle
+        if (SUPPORTS_FS_SAVE) {
+          try {
+            const handle = await window.showSaveFilePicker({
+              suggestedName,
+              types: [{ description: 'D&D Character JSON', accept: { 'application/json': ['.json'] } }]
+            });
+            await writeToHandle(handle, jsonText);
+            currentFileHandle = handle;
+            currentFileName = handle.name || suggestedName;
+            preservedEnvelope = envelope;
+            updateFileBadge();
+            const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            setDirty(false, `✓ Saved ${t}`);
+            hideNotice();
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            console.warn('showSaveFilePicker unavailable, falling back to download:', err);
+          }
+        }
+
+        // 3. Fallback for browsers without File System Access API (Firefox, Safari, mobile)
+        downloadJsonCopy();
+        showNotice(
+          'This browser does not support overwriting local files directly, so a copy was downloaded. Chrome/Edge support in-place Save (Ctrl+S).',
+          'info'
+        );
+      }
+
+      function applyLoadedJson(rawText, handle, fileName) {
+        try {
+          const result = parseAndLoadJsonText(rawText);
+          character = result.character;
+          preservedEnvelope = result.preservedEnvelope;
+          currentFileHandle = handle || null;
+          currentFileName = fileName || '';
+          setDirty(false);
+          showSheetView();
+
+          if (result.isFutureVersion) {
+            showNotice(
+              `Loaded "${character.name || 'Unnamed'}" from newer schema v${result.originalSchemaVersion} (this page supports v${SCHEMA_VERSION}). Unknown fields and version v${result.originalSchemaVersion} will be preserved when you save.`,
+              'warning'
+            );
+          } else if (result.migratedFrom !== null) {
+            showNotice(
+              `Migrated "${character.name || 'Unnamed'}" from schema v${result.migratedFrom} to v${SCHEMA_VERSION}. Click Save to persist the updated format.`,
+              'info'
+            );
+            setDirty(true);
+          } else {
+            hideNotice();
+          }
+        } catch (err) {
+          if (!character) {
+            showStartError(err.message);
+          } else {
+            showNotice(`Load failed: ${err.message} (your current character was kept intact).`, 'error');
+          }
+        }
+      }
+
+      function openLegacyFileInput() {
+        const input = $('jsonFileInput');
+        input.value = '';
+        input.click();
+      }
+
+      async function openJsonFile() {
+        if (SUPPORTS_FS_OPEN) {
+          try {
+            const [handle] = await window.showOpenFilePicker({
+              multiple: false,
+              types: [{ description: 'D&D Character JSON', accept: { 'application/json': ['.json'] } }]
+            });
+            if (!handle) return;
+            if (character && isDirty && !confirm('You have unsaved changes. Replace the current character with this file?')) {
+              return;
+            }
+            const file = await handle.getFile();
+            const text = await file.text();
+            applyLoadedJson(text, handle, file.name || handle.name);
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            console.warn('showOpenFilePicker failed, falling back to file input:', err);
+          }
+        }
+        openLegacyFileInput();
+      }
+
+      /* -----------------------------------------------------------------------
+         8. EVENT WIRING
+         ----------------------------------------------------------------------- */
+      function bindEvents() {
+        $('btnLoadJson').addEventListener('click', openJsonFile);
+        $('btnSaveJson').addEventListener('click', () => { saveInPlace(); });
+        $('btnDownloadJson').addEventListener('click', downloadJsonCopy);
+        $('btnPrint').addEventListener('click', () => window.print());
+        $('noticeClose').addEventListener('click', hideNotice);
+
+        $('btnNewCharacter').addEventListener('click', () => {
+          if (isDirty && !confirm('You have unsaved changes. Start a new character anyway?')) return;
+          character = null;
+          preservedEnvelope = null;
+          currentFileHandle = null;
+          currentFileName = '';
+          isDirty = false;
+          hideNotice();
+          showStartScreen(false);
+        });
+
+        $('jsonFileInput').addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          if (character && isDirty && !confirm('You have unsaved changes. Replace the current character with this file?')) {
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = ev => applyLoadedJson(String(ev.target.result || ''), null, file.name);
+          reader.onerror = () => {
+            const msg = 'Could not read the selected file.';
+            if (!character) showStartError(msg);
+            else showNotice(msg, 'error');
+          };
+          reader.readAsText(file);
+        });
+
+        // Start screen
+        $('btnStartCreate').addEventListener('click', () => {
+          $('startChoiceView').classList.add('hidden');
+          $('createCharacterForm').classList.remove('hidden');
+          showStartError('');
+          $('newName').focus();
+        });
+        $('btnStartLoad').addEventListener('click', openJsonFile);
+        $('btnCancelCreate').addEventListener('click', () => {
+          $('createCharacterForm').classList.add('hidden');
+          $('startChoiceView').classList.remove('hidden');
+          showStartError('');
+        });
+
+        $('createAbilitiesGrid').addEventListener('input', e => {
+          const key = e.target.dataset.newAb;
+          if (!key) return;
+          const score = Math.min(30, Math.max(1, Math.round(toNum(e.target.value, 10))));
+          $(`newAbMod_${key}`).textContent = fmtMod(Math.floor((score - 10) / 2));
+        });
+
+        $('createCharacterForm').addEventListener('submit', e => {
+          e.preventDefault();
+          const c = createDefaultCharacter();
+          c.name = $('newName').value.trim() || 'Unnamed Character';
+          c.className = $('newClass').value.trim();
+          c.level = Math.min(20, Math.max(1, Math.round(toNum($('newLevel').value, 1))));
+          c.race = $('newRace').value.trim();
+          c.background = $('newBackground').value.trim();
+          c.playerName = $('newPlayerName').value.trim();
+          c.alignment = $('newAlignment').value.trim();
+          c.combat.hpMax = Math.max(0, Math.round(toNum($('newHpMax').value, 10)));
+          c.combat.hpCurrent = c.combat.hpMax;
+          c.combat.speed = $('newSpeed').value.trim() || '30 ft';
+          ABILITIES.forEach(a => {
+            c.abilities[a.key] = Math.min(30, Math.max(1, Math.round(toNum($(`newAb_${a.key}`).value, 10))));
+          });
+
+          character = c;
+          preservedEnvelope = null;
+          currentFileHandle = null;
+          currentFileName = '';
+          hideNotice();
+          showSheetView();
+          setDirty(true);
+        });
+
+        // Direct text/number bindings (focus-safe)
+        const bindInput = (id, setter, recalc = false) => {
+          $(id).addEventListener('input', e => {
+            if (!character) return;
+            setter(character, e.target.value);
+            if (recalc) updateDerivedDOM();
+            const mirror = document.querySelector(`.print-mirror[data-mirror-for="${id}"]`);
+            if (mirror) mirror.textContent = e.target.value;
+            setDirty(true);
+          });
+        };
+
+        bindInput('fieldName', (c, v) => {
+          c.name = v;
+          document.title = v ? `${v} — D&D 5e Character Sheet` : 'D&D 5e Character Sheet';
+        });
+        bindInput('fieldClassName', (c, v) => { c.className = v; });
+        bindInput('fieldLevel', (c, v) => { c.level = Math.min(20, Math.max(1, Math.round(toNum(v, 1)))); }, true);
+        bindInput('fieldBackground', (c, v) => { c.background = v; });
+        bindInput('fieldPlayerName', (c, v) => { c.playerName = v; });
+        bindInput('fieldRace', (c, v) => { c.race = v; });
+        bindInput('fieldAlignment', (c, v) => { c.alignment = v; });
+        bindInput('fieldXp', (c, v) => { c.xp = Math.max(0, Math.round(toNum(v, 0))); });
+        bindInput('fieldOtherProficiencies', (c, v) => { c.otherProficiencies = v; });
+
+        bindInput('fieldAc', (c, v) => { c.combat.ac = Math.round(toNum(v, 10)); });
+        bindInput('fieldSpeed', (c, v) => { c.combat.speed = v; });
+        bindInput('fieldHpMax', (c, v) => { c.combat.hpMax = Math.max(0, Math.round(toNum(v, 0))); });
+        bindInput('fieldHpCurrent', (c, v) => { c.combat.hpCurrent = Math.round(toNum(v, 0)); });
+        bindInput('fieldHpTemp', (c, v) => { c.combat.hpTemp = Math.max(0, Math.round(toNum(v, 0))); });
+        bindInput('fieldHitDiceTotal', (c, v) => { c.combat.hitDiceTotal = v; });
+        bindInput('fieldHitDiceCurrent', (c, v) => { c.combat.hitDiceCurrent = v; });
+
+        bindInput('fieldAttacksNotes', (c, v) => { c.attacksNotes = v; });
+        bindInput('fieldCp', (c, v) => { c.currency.cp = Math.max(0, Math.round(toNum(v, 0))); });
+        bindInput('fieldSp', (c, v) => { c.currency.sp = Math.max(0, Math.round(toNum(v, 0))); });
+        bindInput('fieldEp', (c, v) => { c.currency.ep = Math.max(0, Math.round(toNum(v, 0))); });
+        bindInput('fieldGp', (c, v) => { c.currency.gp = Math.max(0, Math.round(toNum(v, 0))); });
+        bindInput('fieldPp', (c, v) => { c.currency.pp = Math.max(0, Math.round(toNum(v, 0))); });
+        bindInput('fieldEquipment', (c, v) => { c.equipment = v; });
+
+        bindInput('fieldTraits', (c, v) => { c.personality.traits = v; });
+        bindInput('fieldIdeals', (c, v) => { c.personality.ideals = v; });
+        bindInput('fieldBonds', (c, v) => { c.personality.bonds = v; });
+        bindInput('fieldFlaws', (c, v) => { c.personality.flaws = v; });
+        bindInput('fieldFeaturesAndTraits', (c, v) => { c.featuresAndTraits = v; });
+
+        // Overrides
+        $('pbDisplay').addEventListener('click', () => {
+          $('pbOverrideWrap').classList.toggle('hidden');
+          if (!$('pbOverrideWrap').classList.contains('hidden')) $('fieldPbOverride').focus();
+        });
+        $('fieldPbOverride').addEventListener('input', e => {
+          if (!character) return;
+          character.proficiencyBonusOverride = toNullableNum(e.target.value);
+          updateDerivedDOM();
+          setDirty(true);
+        });
+        $('btnResetPb').addEventListener('click', () => {
+          if (!character) return;
+          character.proficiencyBonusOverride = null;
+          $('fieldPbOverride').value = '';
+          $('pbOverrideWrap').classList.add('hidden');
+          updateDerivedDOM();
+          setDirty(true);
+        });
+
+        $('initDisplay').addEventListener('click', () => {
+          $('initOverrideWrap').classList.toggle('hidden');
+          if (!$('initOverrideWrap').classList.contains('hidden')) $('fieldInitOverride').focus();
+        });
+        $('fieldInitOverride').addEventListener('input', e => {
+          if (!character) return;
+          character.combat.initiativeOverride = toNullableNum(e.target.value);
+          updateDerivedDOM();
+          setDirty(true);
+        });
+        $('btnResetInit').addEventListener('click', () => {
+          if (!character) return;
+          character.combat.initiativeOverride = null;
+          $('fieldInitOverride').value = '';
+          $('initOverrideWrap').classList.add('hidden');
+          updateDerivedDOM();
+          setDirty(true);
+        });
+
+        $('btnInspiration').addEventListener('click', () => {
+          if (!character) return;
+          character.inspiration = !character.inspiration;
+          updateDerivedDOM();
+          setDirty(true);
+        });
+
+        $('abilitiesStrip').addEventListener('input', e => {
+          const key = e.target.dataset.ability;
+          if (!key || !character) return;
+          character.abilities[key] = Math.min(30, Math.max(1, Math.round(toNum(e.target.value, 10))));
+          updateDerivedDOM();
+          setDirty(true);
+        });
+
+        $('savingThrowsList').addEventListener('click', e => {
+          const key = e.target.dataset.saveToggle;
+          if (!key || !character) return;
+          character.savingThrows[key] = !character.savingThrows[key];
+          updateDerivedDOM();
+          setDirty(true);
+        });
+
+        $('skillsList').addEventListener('click', e => {
+          const key = e.target.dataset.skillCycle;
+          if (!key || !character) return;
+          character.skills[key] = ((character.skills[key] || 0) + 1) % 3;
+          updateDerivedDOM();
+          setDirty(true);
+        });
+
+        $('deathSuccessPips').addEventListener('click', e => {
+          const n = Number(e.target.dataset.deathSucc);
+          if (!n || !character) return;
+          character.combat.deathSaves.successes =
+            character.combat.deathSaves.successes === n ? n - 1 : n;
+          updateDerivedDOM();
+          setDirty(true);
+        });
+        $('deathFailurePips').addEventListener('click', e => {
+          const n = Number(e.target.dataset.deathFail);
+          if (!n || !character) return;
+          character.combat.deathSaves.failures =
+            character.combat.deathSaves.failures === n ? n - 1 : n;
+          updateDerivedDOM();
+          setDirty(true);
+        });
+
+        $('btnAddAttack').addEventListener('click', () => {
+          if (!character) return;
+          character.attacks.push({ name: '', atkBonus: '', damageType: '' });
+          renderAttacks();
+          setDirty(true);
+        });
+
+        // Keyboard shortcut: Ctrl+S / Cmd+S overwrites opened file (like draw.io)
+        document.addEventListener('keydown', e => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+            e.preventDefault();
+            if (character) saveInPlace();
+          }
+        });
+
+        window.addEventListener('beforeunload', e => {
+          if (character && isDirty) {
+            e.preventDefault();
+            e.returnValue = '';
+          }
+        });
+
+        // Responsive layout switching
+        window.addEventListener('resize', () => applyLayoutMode());
+
+        // Print always uses exact classic 3-column US Letter layout & crisp mirror divs
+        window.addEventListener('beforeprint', () => {
+          syncPrintMirrors();
+          applyLayoutMode('classic');
+        });
+        window.addEventListener('afterprint', () => {
+          applyLayoutMode();
+        });
+      }
+
+      // Initialize
+      buildCreateAbilitiesGrid();
+      buildStaticSheetLists();
+      applyLayoutMode();
+      bindEvents();
+      showStartScreen(false);
+    })();
+  </script>
+</body>
+</html>

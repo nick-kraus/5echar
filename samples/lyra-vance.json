@@ -1,0 +1,108 @@
+{
+  "format": "dnd5e-character-sheet",
+  "schemaVersion": 1,
+  "appVersion": "1.1.0",
+  "savedAt": "2026-12-18T21:03:53.000Z",
+  "character": {
+    "name": "Lyra Vance",
+    "playerName": "Sample Player",
+    "className": "Fighter / Wizard",
+    "level": 5,
+    "background": "Sage",
+    "race": "High Elf",
+    "alignment": "NG",
+    "xp": 6500,
+    "inspiration": true,
+    "proficiencyBonusOverride": null,
+    "abilities": {
+      "str": 12,
+      "dex": 16,
+      "con": 14,
+      "int": 16,
+      "wis": 12,
+      "cha": 8
+    },
+    "savingThrows": {
+      "str": true,
+      "dex": false,
+      "con": true,
+      "int": false,
+      "wis": false,
+      "cha": false
+    },
+    "skills": {
+      "acrobatics": 1,
+      "animal_handling": 0,
+      "arcana": 1,
+      "athletics": 0,
+      "deception": 0,
+      "history": 1,
+      "insight": 0,
+      "intimidation": 0,
+      "investigation": 2,
+      "medicine": 0,
+      "nature": 0,
+      "perception": 1,
+      "performance": 0,
+      "persuasion": 0,
+      "religion": 0,
+      "sleight_of_hand": 0,
+      "stealth": 1,
+      "survival": 0
+    },
+    "otherProficiencies": "Armor: Light, Medium, Heavy, Shields\nWeapons: Simple, Martial\nTools: Calligrapher's Supplies\nLanguages: Common, Elvish, Draconic, Sylvan",
+    "combat": {
+      "ac": 19,
+      "initiativeOverride": 6,
+      "speed": "30 ft",
+      "hpMax": 40,
+      "hpCurrent": 34,
+      "hpTemp": 5,
+      "hitDiceTotal": "3d10 + 2d6",
+      "hitDiceCurrent": "2d10 + 2d6",
+      "deathSaves": {
+        "successes": 2,
+        "failures": 1
+      }
+    },
+    "attacks": [
+      {
+        "name": "Rapier +1",
+        "atkBonus": "+7",
+        "damageType": "1d8+4 piercing"
+      },
+      {
+        "name": "Longbow",
+        "atkBonus": "+6",
+        "damageType": "1d8+3 piercing"
+      },
+      {
+        "name": "Fire Bolt",
+        "atkBonus": "+6",
+        "damageType": "2d10 fire"
+      },
+      {
+        "name": "Magic Missile",
+        "atkBonus": "Auto",
+        "damageType": "3 × (1d4+1) force"
+      }
+    ],
+    "attacksNotes": "Fighting Style — Dueling: +2 damage when wielding a melee weapon in one hand.\nSpell Save DC: 14 (INT) · Spell Attack Bonus: +6\nReaction: Shield (+5 AC until start of next turn).",
+    "currency": {
+      "cp": 15,
+      "sp": 40,
+      "ep": 5,
+      "gp": 125,
+      "pp": 2
+    },
+    "equipment": "Breastplate (AC 14 + DEX, max +2)\nShield (+2 AC)\nRapier +1 (finesse)\nLongbow & 20 Arrows\nRing of Protection (attuned)\nSpellbook & Component Pouch\nExplorer's Pack\n2× Potion of Healing",
+    "personality": {
+      "traits": "I analyze every battlefield like a chessboard before drawing my blade.",
+      "ideals": "Knowledge and discipline together can protect the innocent.",
+      "bonds": "My academy mentor vanished seeking an ancient Netherese vault.",
+      "flaws": "I sometimes overthink simple problems and hesitate to act."
+    },
+    "featuresAndTraits": "High Elf Traits\n• Darkvision (60 ft)\n• Fey Ancestry (advantage vs. charmed; immune to magical sleep)\n• Trance (4 hours of meditation)\n\nFighter (Battle Master 3)\n• Second Wind (Bonus Action, 1d10+3 HP, 1/Short Rest)\n• Action Surge (1/Short Rest)\n• Maneuvers (4d8): Riposte, Precision Attack, Trip Attack\n\nWizard (War Magic 2)\n• Arcane Recovery (recover 1 lvl of slots, 1/Long Rest)\n• Tactical Wit (+INT mod to Initiative; override +6 active)\n• Arcane Deflection (Reaction: +2 AC or +4 Save)"
+  },
+  "extensions": {}
+}
