@@ -2352,6 +2352,8 @@
       .res-step-btn { display: none !important; }
       .res-reset-tag { border-color: #666 !important; color: #333 !important; background: #fff !important; font-size: 5.5pt !important; }
       .resources-modal-backdrop { display: none !important; }
+      .rest-modal-backdrop { display: none !important; }
+      .hd-rest-btn { display: none !important; }
     }
 
     /* =========================================================================
@@ -2546,6 +2548,20 @@
       gap: 5px;
     }
     #btnDiceDrawer.hidden { display: none; }
+    #btnRestModal {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 7px;
+      line-height: 0;
+    }
+    #btnRestModal.hidden { display: none; }
+    .ico-bed {
+      width: 15px;
+      height: 15px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
     .dice-drawer-head h2 {
       display: inline-flex;
       align-items: center;
@@ -3388,6 +3404,140 @@
       .res-edit-head { display: none; }
       .res-edit-row { grid-template-columns: 1fr 1fr; }
     }
+
+    /* =========================================================================
+       SHORT REST & LONG REST MODAL
+       ========================================================================= */
+    .hd-rest-btn {
+      background: transparent;
+      border: none;
+      padding: 0;
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      cursor: pointer;
+      margin-left: auto;
+    }
+    .hd-rest-btn:hover { text-decoration: underline; }
+    .rest-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 16, 10, 0.52);
+      z-index: 72;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .rest-modal-backdrop.hidden { display: none; }
+    .rest-modal {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      background: var(--bg-card);
+      border: 2px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .rest-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: var(--bg-panel);
+      padding: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .rest-tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .rest-tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .rest-hd-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .rest-hd-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 6px 9px;
+      font-size: 12px;
+    }
+    .rest-hd-label {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .rest-hd-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .rest-hd-actions input {
+      width: 48px;
+      text-align: center;
+      padding: 2px 4px;
+      font-size: 12px;
+      background: var(--bg-input);
+    }
+    .rest-summary-box {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg-input);
+      padding: 9px 11px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .rest-summary-box ul {
+      margin: 4px 0 0;
+      padding-left: 16px;
+    }
+    .rest-summary-box li { margin-bottom: 2px; }
+    .rest-option-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--text-main);
+    }
+    .rest-option-row input { width: auto; }
+    .rest-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(139, 38, 29, 0.06);
+      border-left: 3px solid var(--accent);
+      padding: 6px 9px;
+      border-radius: 0 3px 3px 0;
+    }
+    .rest-modal-foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-panel);
+    }
   </style>
 </head>
 <body>
@@ -3412,6 +3562,14 @@
       <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">
         <circle cx="12" cy="12" r="3.2"/>
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74-.02-1.25.4-1.51 1z"/>
+      </g>
+    </symbol>
+    <symbol id="ico-bed" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M2 7v11"/>
+        <path d="M2 15h20"/>
+        <path d="M22 18v-5a3 3 0 0 0-3-3h-8v5"/>
+        <circle cx="6.5" cy="11.5" r="2"/>
       </g>
     </symbol>
   </svg>
@@ -3440,6 +3598,7 @@
       <button type="button" class="btn btn-sm btn-icon hidden" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
       <button type="button" class="btn btn-sm btn-icon hidden" id="btnRedo" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
       <button type="button" class="btn btn-sm hidden" id="btnDiceDrawer" title="Toggle Dice Roller (D)" aria-expanded="false"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg><span>Dice</span></button>
+      <button type="button" class="btn btn-sm hidden" id="btnRestModal" title="Take a Short or Long Rest" aria-label="Take a Rest"><svg class="ico-bed" aria-hidden="true"><use href="#ico-bed"/></svg></button>
       <button type="button" class="btn btn-sm" id="btnStartTopLoad">Load JSON</button>
       <div class="menu-wrap hidden" id="fileMenuWrap">
         <button type="button" class="btn btn-sm" id="btnFileMenu" title="File &amp; Sheet Menu" aria-label="Open menu" aria-haspopup="menu" aria-expanded="false">
@@ -3710,6 +3869,7 @@
                 <div class="hd-total-line">
                   <span>Total</span>
                   <input type="text" id="fieldHitDiceTotal" placeholder="1d10" aria-label="Total Hit Dice" />
+                  <button type="button" class="hd-rest-btn no-print" id="btnOpenRest" title="Take a Short or Long Rest">Rest</button>
                 </div>
                 <input type="text" id="fieldHitDiceCurrent" class="hd-current-input" placeholder="1d10" aria-label="Remaining Hit Dice" />
                 <label class="micro-label center" for="fieldHitDiceCurrent">Hit Dice</label>
@@ -4082,6 +4242,27 @@
           <select id="resourcePresetSelect" aria-label="SRD 5.1 resource preset"></select>
           <button type="button" class="btn btn-sm" id="btnAddPresetResource">+ Add Preset</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Short Rest & Long Rest Automation Modal (screen only) -->
+  <div class="rest-modal-backdrop hidden no-print" id="restModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="restModalTitle">
+    <div class="rest-modal">
+      <div class="status-modal-head">
+        <h2 id="restModalTitle">Take a Rest</h2>
+        <button type="button" class="btn btn-xs" id="btnCloseRestModal" aria-label="Close rest modal">×</button>
+      </div>
+      <div class="rest-tabs" role="tablist" aria-label="Rest Type">
+        <button type="button" class="rest-tab-btn active" role="tab" data-rest-tab="short" aria-selected="true">Short Rest</button>
+        <button type="button" class="rest-tab-btn" role="tab" data-rest-tab="long" aria-selected="false">Long Rest</button>
+      </div>
+      <div class="status-modal-body" id="restModalBody">
+        <!-- Populated dynamically by renderRestModal() -->
+      </div>
+      <div class="rest-modal-foot">
+        <button type="button" class="btn btn-sm" id="btnCancelRest">Cancel</button>
+        <button type="button" class="btn btn-sm btn-primary" id="btnApplyRest">Apply Short Rest</button>
       </div>
     </div>
   </div>
@@ -4488,6 +4669,79 @@
           }
         });
         return restored;
+      }
+
+      function resetResourcesForRest(char, restType) {
+        if (!char || !Array.isArray(char.resources)) return 0;
+        let restored = 0;
+        char.resources.forEach(r => {
+          const shouldReset =
+            restType === 'all' ||
+            (restType === 'short' && r.resetOn === 'short') ||
+            (restType === 'long' && (r.resetOn === 'short' || r.resetOn === 'long'));
+          if (shouldReset && r.current < r.max) {
+            r.current = r.max;
+            restored++;
+          }
+        });
+        return restored;
+      }
+
+      /* Hit Dice parsing & Long Rest recovery (supports multiclass e.g. "3d10 + 2d6") */
+      function parseHitDicePool(raw) {
+        const s = String(raw ?? '').trim();
+        if (!s) return [];
+        const bySides = new Map();
+        const re = /(\d+)\s*d\s*(\d+)/gi;
+        let m;
+        while ((m = re.exec(s)) !== null) {
+          const count = Number(m[1]);
+          const sides = Number(m[2]);
+          if (count > 0 && sides >= 2) {
+            bySides.set(sides, (bySides.get(sides) || 0) + count);
+          }
+        }
+        return [...bySides.entries()]
+          .sort((a, b) => b[0] - a[0])
+          .map(([sides, count]) => ({ count, sides }));
+      }
+
+      function formatHitDicePool(pool) {
+        return (pool || [])
+          .filter(d => d.count > 0)
+          .sort((a, b) => b.sides - a.sides)
+          .map(d => `${d.count}d${d.sides}`)
+          .join(' + ');
+      }
+
+      function computeLongRestHitDiceRecovery(totalStr, currentStr) {
+        const totalPool = parseHitDicePool(totalStr);
+        const curPool = parseHitDicePool(currentStr);
+        if (totalPool.length === 0) {
+          return { totalCount: 0, cap: 0, regainedCount: 0, nextPool: curPool, nextStr: String(currentStr ?? '') };
+        }
+        const totalCount = totalPool.reduce((sum, d) => sum + d.count, 0);
+        const cap = Math.max(1, Math.floor(totalCount / 2));
+        const curBySides = new Map(curPool.map(d => [d.sides, d.count]));
+        let remaining = cap;
+        let regainedCount = 0;
+
+        const nextPool = totalPool.map(d => {
+          const cur = Math.min(d.count, curBySides.get(d.sides) || 0);
+          const missing = Math.max(0, d.count - cur);
+          const gain = Math.min(missing, remaining);
+          remaining -= gain;
+          regainedCount += gain;
+          return { sides: d.sides, count: cur + gain };
+        });
+
+        return {
+          totalCount,
+          cap,
+          regainedCount,
+          nextPool,
+          nextStr: formatHitDicePool(nextPool)
+        };
       }
 
       function createDefaultStatus() {
@@ -6589,6 +6843,256 @@
         if (open) renderResourcesEditor();
       }
 
+      /* -----------------------------------------------------------------------
+         SHORT REST & LONG REST MODAL STATE
+         ----------------------------------------------------------------------- */
+      let restModalTab = 'short';
+      let restPendingSpend = new Map(); // sides -> count spent
+      let restPendingHealed = 0;
+      let restRollLog = [];
+      let restOpts = {
+        clearTempHp: true,
+        reduceExhaustion: true,
+        clearConcentration: true
+      };
+
+      function getEffectiveHdCurrentPool() {
+        const base = parseHitDicePool(character.combat.hitDiceCurrent);
+        const out = base.map(d => {
+          const spent = restPendingSpend.get(d.sides) || 0;
+          return { sides: d.sides, count: Math.max(0, d.count - spent) };
+        });
+        return out;
+      }
+
+      function openRestModal(tab = 'short') {
+        if (!character) return;
+        restModalTab = tab === 'long' ? 'long' : 'short';
+        restPendingSpend = new Map();
+        restPendingHealed = 0;
+        restRollLog = [];
+        restOpts = {
+          clearTempHp: true,
+          reduceExhaustion: (character.status?.exhaustion || 0) > 0,
+          clearConcentration: Boolean((character.status?.concentration || '').trim())
+        };
+        $('restModalBackdrop').classList.remove('hidden');
+        renderRestModal();
+      }
+
+      function closeRestModal() {
+        $('restModalBackdrop').classList.add('hidden');
+      }
+
+      function renderRestModal() {
+        if (!character) return;
+        const body = $('restModalBody');
+        const applyBtn = $('btnApplyRest');
+        document.querySelectorAll('[data-rest-tab]').forEach(btn => {
+          const active = btn.dataset.restTab === restModalTab;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+
+        const d = computeDerived(character);
+        const conMod = d.abilityMods.con;
+        const hpCur = character.combat.hpCurrent;
+        const hpMax = character.combat.hpMax;
+        const fx = computeStatusEffects(character.status);
+
+        if (restModalTab === 'short') {
+          applyBtn.textContent = 'Apply Short Rest';
+          const remainingPool = getEffectiveHdCurrentPool();
+          const basePool = parseHitDicePool(character.combat.hitDiceCurrent);
+          const totalSpent = [...restPendingSpend.values()].reduce((a, b) => a + b, 0);
+          const nextHp = Math.min(hpMax > 0 ? hpMax : hpCur + restPendingHealed, hpCur + restPendingHealed);
+          const shortRes = (character.resources || []).filter(r => r.resetOn === 'short' && r.current < r.max);
+          const hasWizard = character.classes.some(cl => /wizard/i.test(cl.name || ''));
+          const hasWarlock = character.classes.some(cl => /warlock/i.test(cl.name || ''));
+
+          const hdRowsHtml = basePool.length === 0
+            ? '<div class="status-effects-empty">No remaining Hit Dice parsed. Enter dice like <code>3d10 + 2d6</code> in the Hit Dice box to spend them here.</div>'
+            : basePool.map(entry => {
+                const rem = remainingPool.find(x => x.sides === entry.sides)?.count ?? 0;
+                const spent = restPendingSpend.get(entry.sides) || 0;
+                return `
+                  <div class="rest-hd-row">
+                    <div>
+                      <span class="rest-hd-label">d${entry.sides}</span>
+                      <span style="color:var(--text-muted);font-size:11px;margin-left:5px;">${rem} remaining${spent ? ` (${spent} queued)` : ''}</span>
+                    </div>
+                    <div class="rest-hd-actions">
+                      <button type="button" class="btn btn-xs btn-primary" data-spend-roll="${entry.sides}" ${rem <= 0 ? 'disabled' : ''}>Roll +${fmtMod(conMod).replace('+', '')}</button>
+                      <input type="number" min="0" placeholder="Roll" id="manualHdRoll_${entry.sides}" aria-label="Manual d${entry.sides} roll" ${rem <= 0 ? 'disabled' : ''} />
+                      <button type="button" class="btn btn-xs" data-spend-manual="${entry.sides}" ${rem <= 0 ? 'disabled' : ''}>Add</button>
+                    </div>
+                  </div>
+                `;
+              }).join('');
+
+          const summaryLines = [];
+          if (totalSpent > 0 || restPendingHealed > 0) {
+            summaryLines.push(`<li><strong>Hit Points:</strong> ${hpCur} → <strong>${nextHp}</strong>${hpMax > 0 ? ` / ${hpMax}` : ''} (+${restPendingHealed} rolled)</li>`);
+            summaryLines.push(`<li><strong>Hit Dice:</strong> spend ${totalSpent} (${escHtml(formatHitDicePool(remainingPool) || '0')} left)</li>`);
+          } else {
+            summaryLines.push(`<li><strong>Hit Points:</strong> ${hpCur}${hpMax > 0 ? ` / ${hpMax}` : ''} <em>(spend Hit Dice above to heal)</em></li>`);
+          }
+          if (shortRes.length > 0) {
+            shortRes.forEach(r => {
+              summaryLines.push(`<li><strong>${escHtml(r.name)}:</strong> ${r.current}/${r.max} → <strong>${r.max}/${r.max}</strong></li>`);
+            });
+          } else {
+            summaryLines.push('<li><strong>Short-Rest Resources:</strong> All already full (or none tracked).</li>');
+          }
+
+          const notes = [];
+          if (hasWizard) notes.push('Wizard reminder: You may use <strong>Arcane Recovery</strong> once per day to recover expended spell slots.');
+          if (hasWarlock) notes.push('Warlock reminder: Restore your <strong>Pact Magic</strong> spell slots on a Short Rest.');
+          if (fx.hpMaxHint === 'half') notes.push('Exhaustion level 4+: Effective HP maximum is halved until Exhaustion drops below 4.');
+
+          body.innerHTML = `
+            <div>
+              <div class="status-section-title">
+                <span>Spend Hit Dice (CON ${fmtMod(conMod)}, min 0/die)</span>
+                <span style="color:var(--text-main);">HP ${hpCur} / ${hpMax}</span>
+              </div>
+              <div class="rest-hd-list">${hdRowsHtml}</div>
+              ${restRollLog.length ? `<div style="margin-top:6px;font-size:11px;color:var(--text-muted);">Queued: ${restRollLog.map(escHtml).join(' · ')}</div>` : ''}
+            </div>
+            <div class="rest-summary-box">
+              <strong>Changes on Apply</strong>
+              <ul>${summaryLines.join('')}</ul>
+            </div>
+            ${notes.map(n => `<div class="rest-note">${n}</div>`).join('')}
+          `;
+        } else {
+          applyBtn.textContent = 'Apply Long Rest';
+          const hdRec = computeLongRestHitDiceRecovery(character.combat.hitDiceTotal, character.combat.hitDiceCurrent);
+          let expendedSlots = 0;
+          for (let lvl = 1; lvl <= 9; lvl++) {
+            expendedSlots += character.spellcasting.levels[String(lvl)]?.slotsExpended || 0;
+          }
+          const longRes = (character.resources || []).filter(
+            r => (r.resetOn === 'short' || r.resetOn === 'long') && r.current < r.max
+          );
+          const hasDeathSaves = character.combat.deathSaves.successes > 0 || character.combat.deathSaves.failures > 0;
+
+          const lines = [];
+          lines.push(`<li><strong>Hit Points:</strong> ${hpCur} → <strong>${hpMax}</strong></li>`);
+          if (character.combat.hpTemp > 0) {
+            lines.push(`<li><strong>Temp HP:</strong> ${restOpts.clearTempHp ? `${character.combat.hpTemp} → <strong>0</strong>` : `keep ${character.combat.hpTemp}`}</li>`);
+          }
+          if (hdRec.totalCount > 0) {
+            lines.push(`<li><strong>Hit Dice:</strong> regain up to ${hdRec.cap} (${escHtml(character.combat.hitDiceCurrent || '0')} → <strong>${escHtml(hdRec.nextStr || '0')}</strong>)</li>`);
+          }
+          lines.push(`<li><strong>Spell Slots:</strong> ${expendedSlots > 0 ? `restore <strong>${expendedSlots}</strong> expended slot${expendedSlots === 1 ? '' : 's'}` : 'all already full'}</li>`);
+          if (hasDeathSaves) {
+            lines.push('<li><strong>Death Saves:</strong> reset to 0 / 0</li>');
+          }
+          if (longRes.length > 0) {
+            longRes.forEach(r => {
+              lines.push(`<li><strong>${escHtml(r.name)}:</strong> ${r.current}/${r.max} → <strong>${r.max}/${r.max}</strong></li>`);
+            });
+          } else {
+            lines.push('<li><strong>Resources (SR/LR):</strong> all already full (Dawn/Manual unchanged).</li>');
+          }
+          if (fx.exhaustion > 0 && restOpts.reduceExhaustion) {
+            lines.push(`<li><strong>Exhaustion:</strong> ${fx.exhaustion} → <strong>${fx.exhaustion - 1}</strong></li>`);
+          }
+          if (fx.concentration && restOpts.clearConcentration) {
+            lines.push(`<li><strong>Concentration:</strong> end <em>${escHtml(fx.concentration)}</em></li>`);
+          }
+
+          const checks = [];
+          if (character.combat.hpTemp > 0) {
+            checks.push(`<label class="rest-option-row"><input type="checkbox" id="optClearTempHp"${restOpts.clearTempHp ? ' checked' : ''} /> Clear Temporary HP (${character.combat.hpTemp} → 0)</label>`);
+          }
+          if (fx.exhaustion > 0) {
+            checks.push(`<label class="rest-option-row"><input type="checkbox" id="optReduceExhaustion"${restOpts.reduceExhaustion ? ' checked' : ''} /> Had food &amp; water (reduce Exhaustion ${fx.exhaustion} → ${fx.exhaustion - 1})</label>`);
+          }
+          if (fx.concentration) {
+            checks.push(`<label class="rest-option-row"><input type="checkbox" id="optClearConcentration"${restOpts.clearConcentration ? ' checked' : ''} /> End active Concentration (${escHtml(fx.concentration)})</label>`);
+          }
+
+          body.innerHTML = `
+            <div class="rest-summary-box">
+              <strong>Long Rest Preview (8 hours)</strong>
+              <ul>${lines.join('')}</ul>
+            </div>
+            ${checks.length ? `<div style="display:flex;flex-direction:column;gap:6px;">${checks.join('')}</div>` : ''}
+            ${fx.hpMaxHint === 'half' && !restOpts.reduceExhaustion ? '<div class="rest-note">Exhaustion level 4+: Effective HP maximum remains halved until Exhaustion drops below 4.</div>' : ''}
+          `;
+        }
+      }
+
+      function applyShortRest() {
+        if (!character) return;
+        const remainingPool = getEffectiveHdCurrentPool();
+        const totalSpent = [...restPendingSpend.values()].reduce((a, b) => a + b, 0);
+        const beforeHp = character.combat.hpCurrent;
+        if (totalSpent > 0 || restPendingHealed > 0) {
+          const cap = character.combat.hpMax > 0 ? character.combat.hpMax : beforeHp + restPendingHealed;
+          character.combat.hpCurrent = Math.min(cap, beforeHp + restPendingHealed);
+          if (totalSpent > 0) {
+            character.combat.hitDiceCurrent = formatHitDicePool(remainingPool) || '0';
+          }
+        }
+        const resCount = resetResourcesForRest(character, 'short');
+        closeRestModal();
+        populateSheetInputs();
+        setDirty(true, undefined, { immediate: true });
+        showNotice(
+          `Short Rest applied: HP ${beforeHp} → ${character.combat.hpCurrent}` +
+          (totalSpent ? `, spent ${totalSpent} Hit Die/Dice` : '') +
+          (resCount ? `, restored ${resCount} resource${resCount === 1 ? '' : 's'}` : '') +
+          '. (Undo available)',
+          'info'
+        );
+      }
+
+      function applyLongRest() {
+        if (!character) return;
+        const beforeHp = character.combat.hpCurrent;
+        character.combat.hpCurrent = character.combat.hpMax;
+        if (restOpts.clearTempHp) character.combat.hpTemp = 0;
+
+        const hdRec = computeLongRestHitDiceRecovery(character.combat.hitDiceTotal, character.combat.hitDiceCurrent);
+        if (hdRec.totalCount > 0 && hdRec.regainedCount > 0) {
+          character.combat.hitDiceCurrent = hdRec.nextStr;
+        }
+
+        let slotsRestored = 0;
+        for (let lvl = 1; lvl <= 9; lvl++) {
+          const entry = character.spellcasting.levels[String(lvl)];
+          if (entry && entry.slotsExpended > 0) {
+            slotsRestored += entry.slotsExpended;
+            entry.slotsExpended = 0;
+          }
+        }
+        character.combat.deathSaves.successes = 0;
+        character.combat.deathSaves.failures = 0;
+
+        const resCount = resetResourcesForRest(character, 'long');
+        if (restOpts.reduceExhaustion && character.status.exhaustion > 0) {
+          character.status.exhaustion -= 1;
+        }
+        if (restOpts.clearConcentration) {
+          character.status.concentration = '';
+        }
+
+        closeRestModal();
+        populateSheetInputs();
+        setDirty(true, undefined, { immediate: true });
+        showNotice(
+          `Long Rest applied: HP ${beforeHp} → ${character.combat.hpCurrent}` +
+          (hdRec.regainedCount ? `, +${hdRec.regainedCount} Hit Die/Dice` : '') +
+          (slotsRestored ? `, restored ${slotsRestored} spell slot${slotsRestored === 1 ? '' : 's'}` : '') +
+          (resCount ? `, restored ${resCount} resource${resCount === 1 ? '' : 's'}` : '') +
+          '. (Undo available)',
+          'info'
+        );
+      }
+
       function setStatusModalOpen(open) {
         const backdrop = $('statusModalBackdrop');
         if (!backdrop) return;
@@ -7005,6 +7509,7 @@
         $('btnUndo').classList.remove('hidden');
         $('btnRedo').classList.remove('hidden');
         $('btnDiceDrawer').classList.remove('hidden');
+        $('btnRestModal').classList.remove('hidden');
         $('btnStartTopLoad').classList.add('hidden');
         $('fileMenuWrap').classList.remove('hidden');
         $('fileMenu').classList.add('hidden');
@@ -7026,6 +7531,7 @@
         $('btnUndo').classList.add('hidden');
         $('btnRedo').classList.add('hidden');
         $('btnDiceDrawer').classList.add('hidden');
+        $('btnRestModal').classList.add('hidden');
         setDiceDrawerOpen(false);
         $('btnStartTopLoad').classList.remove('hidden');
         $('fileMenuWrap').classList.add('hidden');
@@ -7036,6 +7542,7 @@
         $('concHeaderBadge').classList.add('hidden');
         setStatusModalOpen(false);
         setResourcesModalOpen(false);
+        closeRestModal();
         updateUndoRedoButtons();
         $('startChoiceView').classList.toggle('hidden', openCreateForm);
         $('createCharacterForm').classList.toggle('hidden', !openCreateForm);
@@ -7277,6 +7784,63 @@
         $('btnLoadJson').addEventListener('click', () => { setFileMenuOpen(false); openJsonFile(); });
         $('btnSaveJson').addEventListener('click', () => { setFileMenuOpen(false); saveInPlace(); });
         $('btnDownloadJson').addEventListener('click', () => { setFileMenuOpen(false); downloadJsonCopy(); });
+        $('btnRestModal').addEventListener('click', () => openRestModal('short'));
+        $('btnOpenRest').addEventListener('click', () => openRestModal('short'));
+        $('btnCloseRestModal').addEventListener('click', closeRestModal);
+        $('btnCancelRest').addEventListener('click', closeRestModal);
+        $('restModalBackdrop').addEventListener('click', e => {
+          if (e.target === $('restModalBackdrop')) closeRestModal();
+        });
+        document.querySelectorAll('[data-rest-tab]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            restModalTab = btn.dataset.restTab;
+            renderRestModal();
+          });
+        });
+        $('restModalBody').addEventListener('click', e => {
+          const rollBtn = e.target.closest('[data-spend-roll]');
+          if (rollBtn && character) {
+            const sides = Number(rollBtn.dataset.spendRoll);
+            const conMod = computeDerived(character).abilityMods.con;
+            const entry = executeRoll(`1d${sides}`, `Short Rest Hit Die (d${sides})`, { ignoreMode: true, openDrawer: false });
+            const rolled = entry ? entry.total : 1;
+            const gain = Math.max(0, rolled + conMod);
+            restPendingSpend.set(sides, (restPendingSpend.get(sides) || 0) + 1);
+            restPendingHealed += gain;
+            restRollLog.push(`d${sides} (${rolled}${fmtMod(conMod)}) = +${gain}`);
+            renderRestModal();
+            return;
+          }
+          const manualBtn = e.target.closest('[data-spend-manual]');
+          if (manualBtn && character) {
+            const sides = Number(manualBtn.dataset.spendManual);
+            const inp = $(`manualHdRoll_${sides}`);
+            const val = toNullableNum(inp?.value);
+            if (val === null) return;
+            const conMod = computeDerived(character).abilityMods.con;
+            const gain = Math.max(0, Math.round(val) + conMod);
+            restPendingSpend.set(sides, (restPendingSpend.get(sides) || 0) + 1);
+            restPendingHealed += gain;
+            restRollLog.push(`d${sides} (${Math.round(val)}${fmtMod(conMod)}) = +${gain}`);
+            renderRestModal();
+          }
+        });
+        $('restModalBody').addEventListener('change', e => {
+          if (e.target.id === 'optClearTempHp') {
+            restOpts.clearTempHp = e.target.checked;
+            renderRestModal();
+          } else if (e.target.id === 'optReduceExhaustion') {
+            restOpts.reduceExhaustion = e.target.checked;
+            renderRestModal();
+          } else if (e.target.id === 'optClearConcentration') {
+            restOpts.clearConcentration = e.target.checked;
+            renderRestModal();
+          }
+        });
+        $('btnApplyRest').addEventListener('click', () => {
+          if (restModalTab === 'short') applyShortRest();
+          else applyLongRest();
+        });
         $('btnPrint').addEventListener('click', () => { setFileMenuOpen(false); window.print(); });
         $('noticeClose').addEventListener('click', hideNotice);
 
@@ -7941,6 +8505,7 @@
             setFileMenuOpen(false);
             setStatusModalOpen(false);
             setResourcesModalOpen(false);
+            closeRestModal();
             setDiceDrawerOpen(false);
             clearRollToast();
           }

@@ -34,6 +34,9 @@ const instrumented =
       computeStatusEffects,
       normalizeResourceEntry,
       resetResourcesForRest,
+      parseHitDicePool,
+      formatHitDicePool,
+      computeLongRestHitDiceRecovery,
       createDefaultCharacter,
       normalizeCharacter,
       parseAndLoadJsonText,
@@ -385,6 +388,41 @@ await test('Class resources normalize, clamp, reset by rest type, and preserve u
 
   const resaved = api.serializeEnvelope(loaded.character, loaded.preservedEnvelope);
   assert.equal(resaved.character.resources[0].extraTag, 'keep-me');
+});
+
+await test('Hit Dice parser and Long Rest recovery handle single-class, multiclass, and min-1 rule', () => {
+  // Single class
+  assert.deepEqual(api.parseHitDicePool('5d8'), [{ count: 5, sides: 8 }]);
+  // Multiclass merges duplicates and sorts largest die first
+  assert.deepEqual(api.parseHitDicePool('2d6 + 3d10 + 1d6'), [
+    { count: 3, sides: 10 },
+    { count: 3, sides: 6 }
+  ]);
+  assert.equal(api.formatHitDicePool([{ count: 2, sides: 6 }, { count: 3, sides: 10 }]), '3d10 + 2d6');
+
+  // Level 5 multiclass (3d10 + 2d6) recovers floor(5/2) = 2 dice, largest first
+  const rec = api.computeLongRestHitDiceRecovery('3d10 + 2d6', '2d10 + 1d6');
+  assert.equal(rec.totalCount, 5);
+  assert.equal(rec.cap, 2);
+  assert.equal(rec.regainedCount, 2);
+  assert.equal(rec.nextStr, '3d10 + 2d6');
+
+  // Level 1 character always recovers at least 1 Hit Die
+  const rec1 = api.computeLongRestHitDiceRecovery('1d8', '0d8');
+  assert.equal(rec1.cap, 1);
+  assert.equal(rec1.regainedCount, 1);
+  assert.equal(rec1.nextStr, '1d8');
+
+  // Partial recovery when more spent than cap
+  const recPartial = api.computeLongRestHitDiceRecovery('3d10 + 2d6', '0d10 + 0d6');
+  assert.equal(recPartial.cap, 2);
+  assert.equal(recPartial.regainedCount, 2);
+  assert.equal(recPartial.nextStr, '2d10');
+
+  // Empty pool returns unchanged
+  const empty = api.computeLongRestHitDiceRecovery('', '');
+  assert.equal(empty.totalCount, 0);
+  assert.equal(empty.regainedCount, 0);
 });
 
 await test('Status effects compute cumulative exhaustion, condition hints, and preserve unknown fields', () => {
