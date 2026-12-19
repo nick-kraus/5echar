@@ -1,6 +1,8 @@
-# D&D 5e (2014) Character Sheet — Pages 1–3
+# 5echar — D&D 5e (2014) Character Sheet
 
 A single-file, offline-capable, responsive D&D 5e (2014) character sheet styled after all 3 pages of the official fillable character sheet in a fixed **parchment** theme.
+
+- **Hosted sheet:** [https://nick-kraus.github.io/5echar/](https://nick-kraus.github.io/5echar/)
 
 - **No build step or external dependencies.**
 - **No `localStorage` or browser storage.** Your versioned **`.5echar`** character file (JSON under the hood; legacy `.json` files still open cleanly) is the sole source of truth, so you can open the sheet on any browser or device (or host it on GitHub Pages) and keep your character file synced.
@@ -11,7 +13,7 @@ A single-file, offline-capable, responsive D&D 5e (2014) character sheet styled 
 Open [`index.html`](index.html) directly in any modern browser.
 
 ### GitHub Pages / Static Hosting
-Push `index.html` to a GitHub repository and enable **Settings → Pages** serving from the root of your default branch.
+Served directly from the root of `main` at [https://nick-kraus.github.io/5echar/](https://nick-kraus.github.io/5echar/) (enable **Settings → Pages → Branch: `main` / `(root)`**). Shareable links generated from a local `file://` copy automatically use this hosted URL.
 
 ### Start Screen & Controls
 - **Create New Character**: Enter basic Page 1 info (Name, Class, Level, Race, Background, Player Name, Alignment, HP Max, Speed, and starting Ability Scores) to launch the sheet.
@@ -26,7 +28,8 @@ Push `index.html` to a GitHub repository and enable **Settings → Pages** servi
   - **Status-aware roll hints & Nat-20 Crit Damage**: Subtle non-blocking reminder notes appear in roll popups and the Dice Drawer when Exhaustion or conditions affect a roll; Nat 20 attacks offer a 1-click **Roll Crit Damage** button that doubles dice only.
   - **XP & Wealth**: XP field tooltip shows next 5e (2014) level threshold (with a `★ LV UP` badge when reached), and the coin stack displays total wealth in **GP** (hidden in print).
 - **Undo / Redo (`↶` / `↷`)**: Keeps up to **50** in-memory editing steps (`Ctrl+Z` / `Cmd+Z` to undo, `Ctrl+Y` or `Ctrl+Shift+Z` to redo when not focused inside a text input so native browser text undo continues working normally). Rapid typing groups automatically into one step; discrete toggles and add/remove actions create immediate steps. Undoing back to your last saved state restores the `Saved` indicator.
-- **Gear Menu (File)**: Condenses **New Character**, **Open Character…**, **Save** (`Ctrl+S`), **Download Copy**, and **Print / PDF** (`Ctrl+P`) into a single top-right gear dropdown menu once a character is open (leaving **Undo / Redo**, **Dice**, and **Rest** directly accessible on the bar).
+- **Gear Menu (File)**: Condenses **New Character**, **Open Character…**, **Save** (`Ctrl+S`), **Download Copy**, **Share…**, and **Print / PDF** (`Ctrl+P`) into a single top-right gear dropdown menu once a character is open (leaving **Undo / Redo**, **Dice**, and **Rest** directly accessible on the bar).
+- **Share… (Snapshot Link & Mobile File Share)**: Generates a compressed URL fragment link (`#s=...` via native `CompressionStream`, zero server required) that opens straight into an unlinked copy on any device — automatically omitting embedded portrait/symbol images to keep links short. On supported phones/browsers, **Share File…** opens the native OS share sheet (`navigator.share`) to send the full `.5echar` file directly to iCloud Drive, Google Drive, Messages, AirDrop, or email.
 - **Save (`Ctrl+S` / `Cmd+S`)**: Uses the **File System Access API** (the same mechanism draw.io / diagrams.net uses):
   - In **Chrome / Edge / Brave / Opera**, opening a file with **Open Character File** links its file handle so **Save** and **`Ctrl+S`** overwrite that exact file in place (after granting permission). For a brand-new character, the first Save prompts where to save once (defaulting to `.5echar`) and links that file for all future saves.
   - In **Firefox / Safari / mobile**, Save automatically falls back to downloading a `.5echar` file.

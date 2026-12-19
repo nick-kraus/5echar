@@ -24,10 +24,11 @@ const htmlWithoutScript = html.replace(/<script>[\s\S]*?<\/script>/, '');
 const instrumented =
   'return ' +
   script.trim().replace(
-    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      applyLayoutMode();\n      bindEvents();\n      showStartScreen(false);',
+    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      applyLayoutMode();\n      bindEvents();\n      showStartScreen(false);\n      maybeLoadFromHash();',
     `return {
       FORMAT_ID,
       SCHEMA_VERSION,
+      PUBLIC_SHARE_URL,
       LAYOUT_MAP,
       CONDITIONS,
       RESOURCE_PRESETS,
@@ -44,6 +45,12 @@ const instrumented =
       applyDeathSaveRoll,
       doubleDamageDice,
       getRollStatusHints,
+      stripImagesForShare,
+      bytesToBase64Url,
+      base64UrlToBytes,
+      encodeShareFragment,
+      decodeShareFragment,
+      getShareBaseUrl,
       createDefaultCharacter,
       normalizeCharacter,
       parseAndLoadJsonText,
@@ -928,6 +935,51 @@ await test('File pickers accept .5echar (with legacy .json fallback) and avoid u
   assert.ok(!visibleMarkup.includes('Load JSON'));
   assert.ok(!visibleMarkup.includes('.json'));
   assert.ok(!/>\s*[^<]*\bJSON\b[^<]*</i.test(visibleMarkup));
+});
+
+await test('Share link encoding/decoding compresses sample character cleanly, strips images, and handles invalid links', async () => {
+  const sampleRaw = fs.readFileSync(path.resolve(__dirname, '..', 'samples', 'lyra-vance.5echar'), 'utf8');
+  const env = JSON.parse(sampleRaw);
+  env.character.details.portrait = 'data:image/jpeg;base64,' + 'A'.repeat(2000);
+  env.character.details.organizationSymbol = 'data:image/png;base64,' + 'B'.repeat(500);
+
+  // Image stripping leaves original untouched
+  const stripped = api.stripImagesForShare(env);
+  assert.equal(stripped.removedImages, true);
+  assert.equal(stripped.envelope.character.details.portrait, '');
+  assert.equal(stripped.envelope.character.details.organizationSymbol, '');
+  assert.ok(env.character.details.portrait.length > 1000, 'Must not mutate original envelope');
+
+  // Round-trip compression using native deflate-raw CompressionStream
+  const payload = JSON.stringify(stripped.envelope);
+  const enc = await api.encodeShareFragment(payload);
+  assert.ok(enc.fragment.startsWith('#s='));
+  assert.equal(enc.compressed, true);
+  assert.ok(enc.length < payload.length, `Expected compressed link (${enc.length}) to be smaller than raw (${payload.length})`);
+
+  const decoded = await api.decodeShareFragment(enc.fragment);
+  assert.deepEqual(JSON.parse(decoded), stripped.envelope);
+
+  // Uncompressed fallback (#u=) decodes cleanly too
+  const uBytes = new TextEncoder().encode('{"hello":"world"}');
+  const uHash = `#u=${api.bytesToBase64Url(uBytes)}`;
+  assert.equal(await api.decodeShareFragment(uHash), '{"hello":"world"}');
+
+  // Non-share hash returns null; corrupted compressed hash rejects cleanly
+  assert.equal(await api.decodeShareFragment('#other'), null);
+  assert.equal(await api.decodeShareFragment(''), null);
+  await assert.rejects(() => api.decodeShareFragment('#s=NOT_VALID_DEFLATE_DATA!!!'));
+
+  // Share base URL falls back to GitHub Pages when opened from file://
+  assert.equal(api.PUBLIC_SHARE_URL, 'https://nick-kraus.github.io/5echar/');
+  assert.equal(
+    api.getShareBaseUrl({ protocol: 'file:', origin: 'null', pathname: '/C:/sheet/index.html', search: '' }),
+    'https://nick-kraus.github.io/5echar/'
+  );
+  assert.equal(
+    api.getShareBaseUrl({ protocol: 'https:', origin: 'https://example.com', pathname: '/sheet/', search: '' }),
+    'https://example.com/sheet/'
+  );
 });
 
 console.log(`\nAll ${passed} tests passed.`);

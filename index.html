@@ -2353,6 +2353,7 @@
       .res-reset-tag { border-color: #666 !important; color: #333 !important; background: #fff !important; font-size: 5.5pt !important; }
       .resources-modal-backdrop { display: none !important; }
       .rest-modal-backdrop { display: none !important; }
+      .share-modal-backdrop { display: none !important; }
       .hd-rest-btn { display: none !important; }
       .hp-helper-btn,
       .hp-helper-popover,
@@ -3659,6 +3660,62 @@
       cursor: pointer;
     }
     .roll-crit-btn:hover { background: #1d6b3c; }
+
+    /* =========================================================================
+       SHARE MODAL (COMPRESSED #hash LINK & MOBILE NATIVE FILE SHARE)
+       ========================================================================= */
+    .share-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 16, 10, 0.52);
+      z-index: 72;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .share-modal-backdrop.hidden { display: none; }
+    .share-modal {
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      background: var(--bg-card);
+      border: 2px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .share-link-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .share-link-row input {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 6px 8px;
+      background: var(--bg-input);
+    }
+    .share-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      margin-top: 5px;
+    }
+    .share-meta.warn {
+      color: #8a5a10;
+      font-weight: 600;
+    }
+    .share-actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
   </style>
 </head>
 <body>
@@ -3731,6 +3788,7 @@
           <button type="button" class="menu-item" id="btnLoadJson" role="menuitem"><span>Open Character…</span></button>
           <button type="button" class="menu-item primary" id="btnSaveJson" role="menuitem" title="Overwrite opened file in place (Ctrl+S)"><span>Save</span><span class="menu-item-hint">Ctrl+S</span></button>
           <button type="button" class="menu-item" id="btnDownloadJson" role="menuitem" title="Download a separate .5echar copy"><span>Download Copy</span></button>
+          <button type="button" class="menu-item" id="btnOpenShare" role="menuitem" title="Create a shareable link or send the character file"><span>Share…</span></button>
           <div class="menu-divider" role="separator"></div>
           <button type="button" class="menu-item" id="btnPrint" role="menuitem"><span>Print / PDF</span><span class="menu-item-hint">Ctrl+P</span></button>
         </div>
@@ -4399,6 +4457,42 @@
     </div>
   </div>
 
+  <!-- Share Character Modal (compressed link + OS file share, screen only) -->
+  <div class="share-modal-backdrop hidden no-print" id="shareModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="share-modal">
+      <div class="status-modal-head">
+        <h2 id="shareModalTitle">Share Character</h2>
+        <button type="button" class="btn btn-xs" id="btnCloseShareModal" aria-label="Close share modal">×</button>
+      </div>
+      <div class="status-modal-body">
+        <div>
+          <div class="status-section-title">
+            <span>Shareable Link (Snapshot)</span>
+            <span id="shareLinkSize" style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);"></span>
+          </div>
+          <div class="share-link-row">
+            <input type="text" id="shareLinkInput" readonly aria-label="Shareable character link" />
+            <button type="button" class="btn btn-sm btn-primary" id="btnCopyShareLink">Copy Link</button>
+          </div>
+          <div class="share-meta" id="shareLinkMeta">
+            Links capture a snapshot of your character right now — future edits don't update the link.
+          </div>
+          <div class="share-meta warn hidden" id="shareLinkWarn"></div>
+        </div>
+        <div style="border-top:1px dashed var(--border-strong);padding-top:12px;">
+          <div class="status-section-title"><span>Send Full Character File (Includes Images)</span></div>
+          <div class="share-actions-row">
+            <button type="button" class="btn btn-sm btn-primary hidden" id="btnNativeShareFile">Share File…</button>
+            <button type="button" class="btn btn-sm" id="btnShareDownload">Download .5echar Copy</button>
+          </div>
+          <div class="share-meta" id="shareFileHint">
+            Send the full <code>.5echar</code> file via iCloud Drive, Google Drive, Messages, AirDrop, or email.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script type="application/json" id="embeddedSampleData">{"format":"dnd5e-character-sheet","schemaVersion":7,"appVersion":"1.7.0","savedAt":"2026-12-18T21:32:31.000Z","character":{"name":"Lyra Vance","playerName":"Sample Player","classes":[{"name":"Fighter","level":3},{"name":"Wizard","level":2}],"background":"Sage","race":"High Elf","alignment":"NG","xp":6500,"inspiration":true,"proficiencyBonusOverride":null,"abilities":{"str":12,"dex":16,"con":14,"int":16,"wis":12,"cha":8},"savingThrows":{"str":true,"dex":false,"con":true,"int":false,"wis":false,"cha":false},"savingThrowOverrides":{},"skills":{"acrobatics":1,"animal_handling":0,"arcana":1,"athletics":0,"deception":0,"history":1,"insight":0,"intimidation":0,"investigation":2,"medicine":0,"nature":0,"perception":1,"performance":0,"persuasion":0,"religion":0,"sleight_of_hand":0,"stealth":1,"survival":0},"skillOverrides":{},"otherProficiencies":"**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan","combat":{"ac":19,"initiativeOverride":6,"speed":"30 ft","hpMax":40,"hpCurrent":34,"hpTemp":5,"hitDiceTotal":"3d10 + 2d6","hitDiceCurrent":"2d10 + 2d6","deathSaves":{"successes":2,"failures":1}},"attacks":[{"name":"Rapier +1","atkBonus":"+7","damageType":"1d8+4 piercing"},{"name":"Longbow","atkBonus":"+6","damageType":"1d8+3 piercing"},{"name":"Fire Bolt","atkBonus":"+6","damageType":"2d10 fire"},{"name":"Magic Missile","atkBonus":"Auto","damageType":"3 × (1d4+1) force"}],"attacksNotes":"**Fighting Style — Dueling:** +2 damage when wielding a melee weapon in one hand.\n**Spell Save DC:** 14 (INT) · **Spell Attack:** +6\n*Reaction:* `Shield` (+5 AC until start of next turn).","currency":{"cp":15,"sp":40,"ep":5,"gp":125,"pp":2},"equipment":"- **Breastplate** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- **Rapier +1** (*finesse*)\n- **Longbow** & 20 Arrows\n- **Ring of Protection** (*attuned*)\n- Spellbook & Component Pouch\n- Explorer's Pack\n- 2× Potion of Healing","personality":{"traits":"I analyze every battlefield like a chessboard before drawing my blade.","ideals":"Knowledge and discipline together can protect the innocent.","bonds":"My academy mentor vanished seeking an ancient Netherese vault.","flaws":"I sometimes overthink simple problems and hesitate to act."},"featuresAndTraits":"### High Elf Traits\n- **Darkvision** (60 ft)\n- **Fey Ancestry** — advantage vs. charmed; immune to magical sleep\n- **Trance** (4 hours of meditation)\n\n### Fighter (Battle Master 3)\n- **Second Wind** — Bonus Action, `1d10+3` HP (*1/Short Rest*)\n- **Action Surge** (*1/Short Rest*)\n- **Maneuvers** (`4d8`): Riposte, Precision Attack, Trip Attack\n\n### Wizard (War Magic 2)\n- **Arcane Recovery** — recover 1 lvl of slots (*1/Long Rest*)\n- **Tactical Wit** — +INT mod to Initiative *(override +6 active)*\n- **Arcane Deflection** — Reaction: `+2 AC` or `+4 Save`","details":{"age":"118","height":"5'7\"","weight":"132 lb","eyes":"Amber","skin":"Fair","hair":"Silver-blonde","appearance":"Wears a neatly tailored **slate-blue surcoat** over her breastplate, with her spellbook chained at her hip and an ornate *silver-inlaid rapier* at her side.","portrait":"","backstory":"### Evereska & the Academy\nTrained initially in the ceremonial bladeschools of **Evereska**, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\n### The Missing Mentor\nWhen her mentor **Archmage Seren** vanished while charting an ancient *Netherese vault*, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.\n\n> \"Prepare the board before the first blade is drawn.\"","allies":"- **Order of the Gilded Quill** — academy scholars\n- **Captain Maeve Harlan** — Phandalin town watch\n- **Barnaby** — anxious owlbear-loving cartographer","organizationName":"The Harpers","organizationSymbol":"","additionalFeatures":"**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)","treasure":"- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)"},"spellcasting":{"className":"Wizard","ability":"int","saveDcOverride":null,"attackBonusOverride":null,"cantrips":[{"name":"Fire Bolt","school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Make a ranged spell attack at a creature or object within range. On a hit, the target takes **1d10 fire damage** (flammable unattended objects ignite).\n\n- **5th level:** `2d10` · **11th:** `3d10` · **17th:** `4d10`"},{"name":"Ray of Frost","school":"Evocation","castingTime":"1 action","range":"60 feet","components":"V, S","duration":"Instantaneous","description":"A frigid beam strikes toward a creature in range. Make a ranged spell attack; on a hit, it takes **1d8 cold damage** and its speed drops by **10 feet** until the start of your next turn.\n\n- **5th level:** `2d8` · **11th:** `3d8` · **17th:** `4d8`"},{"name":"Mage Hand","school":"Conjuration","castingTime":"1 action","range":"30 feet","components":"V, S","duration":"1 minute","description":"Create a floating spectral hand that lasts until dismissed or moved more than 30 feet from you. As an action, move it up to 30 feet to manipulate objects, open unlocked containers, or pour out a vial (max **10 pounds**). It cannot attack, activate magic items, or carry more than 10 lb."},{"name":"Prestidigitation","school":"Transmutation","castingTime":"1 action","range":"10 feet","components":"V, S","duration":"Up to 1 hour","description":"Perform minor magical tricks (up to three non-instantaneous effects active at once):\n- Harmless sensory effect (sparks, breeze, odor, faint sound)\n- Light or snuff a candle, torch, or small campfire\n- Clean or soil an object up to 1 cubic foot\n- Chill, warm, or flavor nonliving material for 1 hour\n- Make a small mark or symbol appear for 1 hour"}],"levels":{"1":{"slotsTotal":3,"slotsExpended":1,"spells":[{"name":"Shield","prepared":true,"school":"Abjuration","castingTime":"1 reaction","range":"Self","components":"V, S","duration":"1 round","description":"Cast when hit by an attack or targeted by *magic missile*. Until the start of your next turn, gain a **+5 bonus to AC** (including against the triggering attack) and take **no damage from *magic missile***."},{"name":"Magic Missile","prepared":true,"school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Create **3 glowing darts** of magical force. Each strikes a creature of your choice that you can see automatically for **`1d4 + 1` force damage**.\n\n*At Higher Levels:* +1 dart per slot level above 1st."},{"name":"Feather Fall","prepared":true,"school":"Transmutation","castingTime":"1 reaction","range":"60 feet","components":"V, M (a small feather or piece of down)","duration":"1 minute","description":"Choose up to **5 falling creatures** within range. Their rate of descent slows to **60 feet per round** until the spell ends. If a creature lands before the spell ends, it takes no falling damage and lands on its feet."},{"name":"Find Familiar (R)","prepared":false,"school":"Conjuration","castingTime":"1 hour","range":"10 feet","components":"V, S, M (10 gp charcoal, incense, herbs)","duration":"Instantaneous","description":"Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you."},{"name":"Detect Magic (R)","prepared":false,"school":"Divination","castingTime":"1 action","range":"Self","components":"V, S","duration":"Concentration, up to 10 minutes","description":"Sense the presence of magic within **30 feet**. As an action, see a faint aura around any visible creature or object bearing magic and learn its school of magic, if any.\n\n*Blocked by:* 1 ft of stone, 1 in of common metal, thin lead, or 3 ft of wood/dirt."}]},"2":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"3":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"4":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"5":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"6":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"7":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"8":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"9":{"slotsTotal":0,"slotsExpended":0,"spells":[]}}},"status":{"exhaustion":0,"conditions":[],"concentration":""},"resources":[{"id":"res_1","name":"Second Wind","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_2","name":"Action Surge","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_3","name":"Maneuver Dice (d8)","current":3,"max":4,"resetOn":"short","display":"pips"},{"id":"res_4","name":"Arcane Recovery","current":1,"max":1,"resetOn":"long","display":"pips"}]},"extensions":{}}</script>
 
   <!-- =========================================================================
@@ -4414,6 +4508,7 @@
       const FORMAT_ID = 'dnd5e-character-sheet';
       const SCHEMA_VERSION = 7;
       const APP_VERSION = '1.7.0';
+      const PUBLIC_SHARE_URL = 'https://nick-kraus.github.io/5echar/';
 
       const ABILITIES = [
         { key: 'str', name: 'Strength', abbr: 'STR' },
@@ -7900,6 +7995,7 @@
         setStatusModalOpen(false);
         setResourcesModalOpen(false);
         closeRestModal();
+        closeShareModal();
         updateUndoRedoButtons();
         $('startChoiceView').classList.toggle('hidden', openCreateForm);
         $('createCharacterForm').classList.toggle('hidden', !openCreateForm);
@@ -8089,6 +8185,198 @@
           }
         }
         openLegacyFileInput();
+      }
+
+      /* -----------------------------------------------------------------------
+         7b. SHAREABLE #hash LINKS (NATIVE COMPRESSIONSTREAM) & OS FILE SHARE
+         ----------------------------------------------------------------------- */
+      function stripImagesForShare(envelope) {
+        const cloned = deepClone(envelope);
+        let removedImages = false;
+        if (cloned && isPlainObject(cloned.character) && isPlainObject(cloned.character.details)) {
+          if (cloned.character.details.portrait) {
+            cloned.character.details.portrait = '';
+            removedImages = true;
+          }
+          if (cloned.character.details.organizationSymbol) {
+            cloned.character.details.organizationSymbol = '';
+            removedImages = true;
+          }
+        }
+        return { envelope: cloned, removedImages };
+      }
+
+      function bytesToBase64Url(bytes) {
+        let binary = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+        }
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function base64UrlToBytes(str) {
+        const clean = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+        const pad = clean.length % 4 ? '='.repeat(4 - (clean.length % 4)) : '';
+        const binary = atob(clean + pad);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+      }
+
+      async function encodeShareFragment(rawText) {
+        const inputBytes = new TextEncoder().encode(String(rawText ?? ''));
+        if (typeof CompressionStream === 'function') {
+          const cs = new CompressionStream('deflate-raw');
+          const writer = cs.writable.getWriter();
+          writer.write(inputBytes);
+          writer.close();
+          const outBuf = await new Response(cs.readable).arrayBuffer();
+          const b64 = bytesToBase64Url(new Uint8Array(outBuf));
+          return { fragment: `#s=${b64}`, compressed: true, length: b64.length + 3 };
+        }
+        const b64 = bytesToBase64Url(inputBytes);
+        return { fragment: `#u=${b64}`, compressed: false, length: b64.length + 3 };
+      }
+
+      async function decodeShareFragment(hashStr) {
+        const h = String(hashStr ?? '').trim();
+        if (!h.startsWith('#s=') && !h.startsWith('#u=')) return null;
+        const match = h.match(/^#([su])=([A-Za-z0-9\-_]+)$/);
+        if (!match) {
+          throw new Error('The link looks incomplete or damaged.');
+        }
+        const mode = match[1];
+        const bytes = base64UrlToBytes(match[2]);
+        if (mode === 'u') {
+          return new TextDecoder().decode(bytes);
+        }
+        if (typeof DecompressionStream !== 'function') {
+          throw new Error('This browser cannot open compressed share links. Ask for the .5echar file instead.');
+        }
+        const ds = new DecompressionStream('deflate-raw');
+        const writer = ds.writable.getWriter();
+        writer.write(bytes);
+        writer.close();
+        const outBuf = await new Response(ds.readable).arrayBuffer();
+        return new TextDecoder().decode(new Uint8Array(outBuf));
+      }
+
+      function canShareCharacterFile() {
+        try {
+          if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof File !== 'function') {
+            return false;
+          }
+          if (typeof navigator.canShare !== 'function') return true;
+          const probe = new File(['{}'], 'probe.5echar', { type: 'application/json' });
+          return navigator.canShare({ files: [probe] });
+        } catch {
+          return false;
+        }
+      }
+
+      function getShareBaseUrl(loc = window.location, fallbackUrl = PUBLIC_SHARE_URL) {
+        if (!loc || loc.protocol === 'file:' || loc.origin === 'null') {
+          return fallbackUrl;
+        }
+        return `${loc.origin}${loc.pathname}${loc.search}`;
+      }
+
+      async function openShareModal() {
+        if (!character) return;
+        const backdrop = $('shareModalBackdrop');
+        const input = $('shareLinkInput');
+        const sizeEl = $('shareLinkSize');
+        const warnEl = $('shareLinkWarn');
+        const copyBtn = $('btnCopyShareLink');
+        const nativeBtn = $('btnNativeShareFile');
+        const fileHint = $('shareFileHint');
+
+        copyBtn.textContent = 'Copy Link';
+        input.value = 'Generating link…';
+        sizeEl.textContent = '';
+        warnEl.classList.add('hidden');
+        warnEl.textContent = '';
+
+        const supportsShareFile = canShareCharacterFile();
+        nativeBtn.classList.toggle('hidden', !supportsShareFile);
+        fileHint.textContent = supportsShareFile
+          ? 'Tap Share File… to send your full .5echar file via iCloud Drive, Google Drive, Messages, AirDrop, or email.'
+          : 'This browser does not support direct file sharing — use Download .5echar Copy to save or send the full file.';
+
+        backdrop.classList.remove('hidden');
+
+        try {
+          const { envelope } = buildSerializedJson();
+          const { envelope: linkEnv, removedImages } = stripImagesForShare(envelope);
+          const { fragment, compressed } = await encodeShareFragment(JSON.stringify(linkEnv));
+          const isLocalFile = window.location.protocol === 'file:' || window.location.origin === 'null';
+          const baseUrl = getShareBaseUrl(window.location, PUBLIC_SHARE_URL);
+          const fullUrl = `${baseUrl}${fragment}`;
+          input.value = fullUrl;
+          sizeEl.textContent = `${fullUrl.length.toLocaleString()} chars${compressed ? '' : ' (uncompressed)'}`;
+
+          const warnings = [];
+          if (removedImages) {
+            warnings.push('Portrait / organization symbol images were left out so the link stays short. Use Share File or Download to include images.');
+          }
+          if (fullUrl.length > 16000) {
+            warnings.push('This link is very long and may get cut off in chat apps or SMS. Sending the .5echar file is recommended.');
+          }
+          if (isLocalFile) {
+            $('shareLinkMeta').textContent = 'Links capture a snapshot right now (future edits do not update it). Uses your hosted 5echar link so it opens on any device.';
+          } else {
+            $('shareLinkMeta').textContent = 'Links capture a snapshot of your character right now — future edits don\'t update the link.';
+          }
+          if (warnings.length) {
+            warnEl.textContent = warnings.join(' ');
+            warnEl.classList.remove('hidden');
+          }
+        } catch (err) {
+          input.value = '';
+          warnEl.textContent = `Could not create share link: ${err.message}`;
+          warnEl.classList.remove('hidden');
+        }
+      }
+
+      function closeShareModal() {
+        $('shareModalBackdrop')?.classList.add('hidden');
+      }
+
+      async function shareCharacterFileNative() {
+        if (!character || !canShareCharacterFile()) return;
+        const { jsonText, suggestedName } = buildSerializedJson();
+        const file = new File([jsonText], suggestedName, { type: 'application/json' });
+        try {
+          await navigator.share({
+            title: character.name ? `${character.name} — D&D 5e Character` : 'D&D 5e Character',
+            files: [file]
+          });
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          showNotice(`Could not share file: ${err.message}`, 'error');
+        }
+      }
+
+      async function maybeLoadFromHash() {
+        const hash = typeof window !== 'undefined' ? window.location.hash : '';
+        if (!hash || (!hash.startsWith('#s=') && !hash.startsWith('#u='))) return;
+        try {
+          const text = await decodeShareFragment(hash);
+          if (!text) return;
+          if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+          applyLoadedJson(text, null, '');
+          if (character) {
+            showNotice(
+              `Loaded shared snapshot of "${character.name || 'Unnamed'}". Use Menu → Save to keep your own .5echar file.`,
+              'info'
+            );
+          }
+        } catch (err) {
+          showStartError(`Could not open this share link (${err.message}).`);
+        }
       }
 
       /* -----------------------------------------------------------------------
@@ -8312,6 +8600,31 @@
         $('btnLoadJson').addEventListener('click', () => { setFileMenuOpen(false); openJsonFile(); });
         $('btnSaveJson').addEventListener('click', () => { setFileMenuOpen(false); saveInPlace(); });
         $('btnDownloadJson').addEventListener('click', () => { setFileMenuOpen(false); downloadJsonCopy(); });
+        $('btnOpenShare').addEventListener('click', () => { setFileMenuOpen(false); openShareModal(); });
+        $('btnCloseShareModal').addEventListener('click', closeShareModal);
+        $('shareModalBackdrop').addEventListener('click', e => {
+          if (e.target === $('shareModalBackdrop')) closeShareModal();
+        });
+        $('btnCopyShareLink').addEventListener('click', async () => {
+          const input = $('shareLinkInput');
+          const btn = $('btnCopyShareLink');
+          if (!input.value) return;
+          try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+              await navigator.clipboard.writeText(input.value);
+            } else {
+              input.select();
+              document.execCommand('copy');
+            }
+            btn.textContent = '✓ Copied!';
+            setTimeout(() => { btn.textContent = 'Copy Link'; }, 1800);
+          } catch {
+            input.select();
+            btn.textContent = 'Select & Ctrl+C';
+          }
+        });
+        $('btnNativeShareFile').addEventListener('click', shareCharacterFileNative);
+        $('btnShareDownload').addEventListener('click', downloadJsonCopy);
         $('btnRestModal').addEventListener('click', () => openRestModal('short'));
         $('btnOpenRest').addEventListener('click', () => openRestModal('short'));
         $('btnCloseRestModal').addEventListener('click', closeRestModal);
@@ -9038,6 +9351,7 @@
             setStatusModalOpen(false);
             setResourcesModalOpen(false);
             closeRestModal();
+            closeShareModal();
             setDiceDrawerOpen(false);
             clearRollToast();
           }
@@ -9073,6 +9387,7 @@
       applyLayoutMode();
       bindEvents();
       showStartScreen(false);
+      maybeLoadFromHash();
     })();
   </script>
 </body>
