@@ -4686,6 +4686,8 @@
       font-size: 0.95em;
       line-height: 1.3;
       color: var(--accent);
+      cursor: pointer;
+      user-select: none;
     }
     .notes-empty {
       background: var(--bg-card);
@@ -8642,7 +8644,7 @@
             return nm ? `${nm} ${lv}` : `Level ${lv}`;
           })
           .join(' / ');
-        const autoPbBase = Math.ceil(totalLevel / 4) + 1;
+        const autoPbBase = Math.min(6, Math.ceil(Math.min(20, totalLevel) / 4) + 1);
         const pbRes = applyModList(autoPbBase, `Level ${totalLevel}`, getMods('pb'), { signed: true });
         const autoPb = pbRes.value;
         const pbOverridden = char.proficiencyBonusOverride !== null;
@@ -9656,7 +9658,10 @@
         closeLiveEditors.forEach(fn => fn());
         flushHistoryCommit();
         const prev = history.undo();
-        if (prev) applyHistorySnapshot(prev);
+        if (prev) {
+          applyHistorySnapshot(prev);
+          showNotice('Undid last change.', 'info');
+        }
         updateUndoRedoButtons();
       }
 
@@ -9665,7 +9670,10 @@
         closeLiveEditors.forEach(fn => fn());
         flushHistoryCommit();
         const next = history.redo();
-        if (next) applyHistorySnapshot(next);
+        if (next) {
+          applyHistorySnapshot(next);
+          showNotice('Redid change.', 'info');
+        }
         updateUndoRedoButtons();
       }
 
@@ -10489,6 +10497,20 @@
                       openNoteByWikilink(wikiBtn.dataset.wikilink || '');
                       return;
                     }
+                    const checkEl = e.target.closest('.md-l-check');
+                    if (checkEl) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      lines[idx] = toggleMarkdownTaskLine(lines[idx], 0);
+                      syncToSource();
+                      setDirty(true, undefined, { immediate: true });
+                      const curInp = editor.querySelector('.md-live-input');
+                      const curPos = curInp ? curInp.selectionStart : null;
+                      switching = true;
+                      renderLive(activeIdx, curPos);
+                      switching = false;
+                      return;
+                    }
                   }
                   e.preventDefault();
                   switching = true;
@@ -10644,6 +10666,9 @@
             updateDerivedDOM();
             setDirty(true);
           });
+          lvlInput.addEventListener('change', () => {
+            lvlInput.value = character.classes[idx].level;
+          });
 
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
@@ -10652,7 +10677,8 @@
           delBtn.title = 'Remove class';
           delBtn.disabled = character.classes.length <= 1;
           delBtn.style.opacity = character.classes.length <= 1 ? '0.35' : '1';
-          delBtn.addEventListener('click', () => {
+          delBtn.addEventListener('click', e => {
+            e.stopPropagation();
             if (character.classes.length <= 1) return;
             character.classes.splice(idx, 1);
             renderClassRows();
@@ -11006,18 +11032,20 @@
             title.textContent = note.title.trim() || 'Untitled Note';
             btn.appendChild(title);
 
-            if (note.tag || note.date) {
+            const tagTrim = String(note.tag || '').trim();
+            const dateTrim = String(note.date || '').trim();
+            if (tagTrim || dateTrim) {
               const meta = document.createElement('div');
               meta.className = 'note-item-meta';
-              if (note.tag) {
+              if (tagTrim) {
                 const pill = document.createElement('span');
                 pill.className = 'note-tag-pill';
-                pill.textContent = note.tag;
+                pill.textContent = tagTrim;
                 meta.appendChild(pill);
               }
-              if (note.date) {
+              if (dateTrim) {
                 const dSpan = document.createElement('span');
-                dSpan.textContent = note.date;
+                dSpan.textContent = dateTrim;
                 meta.appendChild(dSpan);
               }
               btn.appendChild(meta);
@@ -11840,8 +11868,8 @@
                       <span style="color:var(--text-muted);font-size:11px;margin-left:5px;">${rem} remaining${spent ? ` (${spent} queued)` : ''}</span>
                     </div>
                     <div class="rest-hd-actions">
-                      <button type="button" class="btn btn-xs btn-primary" data-spend-roll="${entry.sides}" ${rem <= 0 ? 'disabled' : ''}>Roll +${fmtMod(conMod).replace('+', '')}</button>
-                      <input type="number" min="0" placeholder="Roll" id="manualHdRoll_${entry.sides}" aria-label="Manual d${entry.sides} roll" ${rem <= 0 ? 'disabled' : ''} />
+                      <button type="button" class="btn btn-xs btn-primary" data-spend-roll="${entry.sides}" ${rem <= 0 ? 'disabled' : ''}>Roll ${fmtMod(conMod)}</button>
+                      <input type="number" min="1" max="${entry.sides}" placeholder="Roll" id="manualHdRoll_${entry.sides}" aria-label="Manual d${entry.sides} roll" ${rem <= 0 ? 'disabled' : ''} />
                       <button type="button" class="btn btn-xs" data-spend-manual="${entry.sides}" ${rem <= 0 ? 'disabled' : ''}>Add</button>
                     </div>
                   </div>
@@ -11881,7 +11909,7 @@
             <div>
               <div class="status-section-title">
                 <span>Spend Hit Dice (CON ${fmtMod(conMod)}, min 0/die)</span>
-                <span style="color:var(--text-main);">HP ${hpCur} / ${hpMax}</span>
+                <span style="color:var(--text-main);">HP ${hpCur} / ${effectiveMax > 0 ? effectiveMax : hpMax}${effectiveMax > 0 && fx.hpMaxHint === 'half' ? ` (½ of ${hpMax})` : ''}</span>
               </div>
               <div class="rest-hd-list">${hdRowsHtml}</div>
               ${restRollLog.length ? `<div style="margin-top:6px;font-size:11px;color:var(--text-muted);">Queued: ${restRollLog.map(escHtml).join(' · ')}</div>` : ''}
@@ -14698,6 +14726,8 @@
         $('btnRollDeathSave').addEventListener('click', () => {
           if (!character) return;
           const entry = rollDiceFormula('1d20', { mode: 'normal', label: 'Death Save' });
+          const hints = getRollStatusHints(character.status, 'save', null);
+          if (hints.length) entry.hints = hints;
           const res = applyDeathSaveRoll(character.combat.deathSaves, entry.total);
           character.combat.deathSaves.successes = res.successes;
           character.combat.deathSaves.failures = res.failures;
@@ -15068,11 +15098,17 @@
             const inp = $(`manualHdRoll_${sides}`);
             const val = toNullableNum(inp?.value);
             if (val === null) return;
+            const rawRoll = Math.round(val);
+            if (rawRoll < 1 || rawRoll > sides) {
+              showNotice(`Enter a d${sides} roll between 1 and ${sides}.`, 'error');
+              if (inp) inp.focus();
+              return;
+            }
             const conMod = computeDerived(character).abilityMods.con;
-            const gain = Math.max(0, Math.round(val) + conMod);
+            const gain = Math.max(0, rawRoll + conMod);
             restPendingSpend.set(sides, (restPendingSpend.get(sides) || 0) + 1);
             restPendingHealed += gain;
-            restRollLog.push(`d${sides} (${Math.round(val)}${fmtMod(conMod)}) = +${gain}`);
+            restRollLog.push(`d${sides} (${rawRoll}${fmtMod(conMod)}) = +${gain}`);
             renderRestModal();
           }
         });
@@ -15212,6 +15248,10 @@
           currentFileHandle = null;
           currentFileName = '';
           currentFileLastModified = 0;
+          currentDropboxPath = '';
+          currentGDriveFileId = '';
+          diceLog = [];
+          renderDiceLog();
           if (sessionTabId) idbDeleteHandle(sessionTabId);
           ensureSessionTabId();
           cancelHistoryTimer();
@@ -15270,7 +15310,7 @@
           $('spellDcOverrideWrap').classList.toggle('hidden');
           if (!$('spellDcOverrideWrap').classList.contains('hidden')) {
             $('fieldSpellDcOverride').focus();
-            openStatBreakdown('spellSaveDc', $('spellSaveDcDisplay'));
+            openStatBreakdown('spellSaveDc', $('spellDcOverrideWrap'));
           } else if (activeBreakdownKey === 'spellSaveDc') {
             closeStatBreakdown();
           }
@@ -15286,6 +15326,7 @@
           character.spellcasting.saveDcOverride = null;
           $('fieldSpellDcOverride').value = '';
           $('spellDcOverrideWrap').classList.add('hidden');
+          if (activeBreakdownKey === 'spellSaveDc') closeStatBreakdown();
           updateDerivedDOM();
           setDirty(true, undefined, { immediate: true });
         });
@@ -15294,7 +15335,7 @@
           $('spellAtkOverrideWrap').classList.toggle('hidden');
           if (!$('spellAtkOverrideWrap').classList.contains('hidden')) {
             $('fieldSpellAtkOverride').focus();
-            openStatBreakdown('spellAttackBonus', $('spellAttackDisplay'));
+            openStatBreakdown('spellAttackBonus', $('spellAtkOverrideWrap'));
           } else if (activeBreakdownKey === 'spellAttackBonus') {
             closeStatBreakdown();
           }
@@ -15310,6 +15351,7 @@
           character.spellcasting.attackBonusOverride = null;
           $('fieldSpellAtkOverride').value = '';
           $('spellAtkOverrideWrap').classList.add('hidden');
+          if (activeBreakdownKey === 'spellAttackBonus') closeStatBreakdown();
           updateDerivedDOM();
           setDirty(true, undefined, { immediate: true });
         });
@@ -15350,6 +15392,11 @@
           renderSpellSlotPips(Number(totalLvl));
           refreshOpenSpellCastBars();
           setDirty(true);
+        });
+        $('spellbookGrid').addEventListener('change', e => {
+          const totalLvl = e.target.dataset.slotsTotal;
+          if (!totalLvl || !character) return;
+          e.target.value = character.spellcasting.levels[totalLvl].slotsTotal;
         });
 
         // Feature F: Spell toolbar & Pact Magic listeners
@@ -15570,8 +15617,8 @@
           updateDerivedDOM();
           setDirty(true, undefined, { immediate: true });
           showNotice(`Deleted modifier "${removed.label || getModifierTargetLabel(removed.target)}".`, 'info', {
-            actionLabel: 'Undo',
-            onAction: performUndo
+            label: 'Undo',
+            onClick: performUndo
           });
         });
 
@@ -15721,7 +15768,10 @@
           return character.notes.find(n => n.id === selectedNoteId) || null;
         };
         const updateActiveNoteRowUI = note => {
-          const btn = document.querySelector(`.note-list-item[data-note-id="${note.id}"]`);
+          const safeId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(String(note.id))
+            : String(note.id).replace(/["\\]/g, '\\$&');
+          const btn = document.querySelector(`.note-list-item[data-note-id="${safeId}"]`);
           if (btn) {
             const titleEl = btn.querySelector('.note-item-title');
             if (titleEl) {
@@ -15744,16 +15794,32 @@
         $('fieldNoteTag').addEventListener('input', e => {
           const note = getSelectedNote();
           if (!note) return;
-          note.tag = e.target.value.trim();
+          note.tag = e.target.value;
           renderNotes();
           setDirty(true);
+        });
+        $('fieldNoteTag').addEventListener('change', e => {
+          const note = getSelectedNote();
+          if (!note) return;
+          note.tag = e.target.value.trim();
+          e.target.value = note.tag;
+          renderNotes();
+          setDirty(true, undefined, { immediate: true });
         });
         $('fieldNoteDate').addEventListener('input', e => {
           const note = getSelectedNote();
           if (!note) return;
-          note.date = e.target.value.trim();
+          note.date = e.target.value;
           renderNotes();
           setDirty(true);
+        });
+        $('fieldNoteDate').addEventListener('change', e => {
+          const note = getSelectedNote();
+          if (!note) return;
+          note.date = e.target.value.trim();
+          e.target.value = note.date;
+          renderNotes();
+          setDirty(true, undefined, { immediate: true });
         });
         $('fieldNoteBody').addEventListener('input', e => {
           const note = getSelectedNote();
@@ -15898,7 +15964,7 @@
           $('pbOverrideWrap').classList.toggle('hidden');
           if (!$('pbOverrideWrap').classList.contains('hidden')) {
             $('fieldPbOverride').focus();
-            openStatBreakdown('pb', $('pbDisplay'));
+            openStatBreakdown('pb', $('pbOverrideWrap'));
           } else if (activeBreakdownKey === 'pb') {
             closeStatBreakdown();
           }
@@ -15914,6 +15980,7 @@
           character.proficiencyBonusOverride = null;
           $('fieldPbOverride').value = '';
           $('pbOverrideWrap').classList.add('hidden');
+          if (activeBreakdownKey === 'pb') closeStatBreakdown();
           updateDerivedDOM();
           setDirty(true, undefined, { immediate: true });
         });
@@ -15922,7 +15989,7 @@
           $('initOverrideWrap').classList.toggle('hidden');
           if (!$('initOverrideWrap').classList.contains('hidden')) {
             $('fieldInitOverride').focus();
-            openStatBreakdown('initiative', $('initDisplay'));
+            openStatBreakdown('initiative', $('initOverrideWrap'));
           } else if (activeBreakdownKey === 'initiative') {
             closeStatBreakdown();
           }
@@ -15938,6 +16005,7 @@
           character.combat.initiativeOverride = null;
           $('fieldInitOverride').value = '';
           $('initOverrideWrap').classList.add('hidden');
+          if (activeBreakdownKey === 'initiative') closeStatBreakdown();
           updateDerivedDOM();
           setDirty(true, undefined, { immediate: true });
         });
@@ -15955,6 +16023,11 @@
           character.abilities[key] = Math.min(30, Math.max(1, Math.round(toNum(e.target.value, 10))));
           updateDerivedDOM();
           setDirty(true);
+        });
+        $('abilitiesStrip').addEventListener('change', e => {
+          const key = e.target.dataset.ability;
+          if (!key || !character) return;
+          e.target.value = character.abilities[key];
         });
         $('abilitiesStrip').addEventListener('click', e => {
           const btn = e.target.closest('[data-roll-ability]');
@@ -16195,7 +16268,7 @@
               performRedo();
             }
           } else if (!mod && !e.altKey && !e.shiftKey && key === 'd') {
-            if (!character || isTextEditingElement(document.activeElement)) return;
+            if (!character || guideOpen || isTextEditingElement(document.activeElement)) return;
             e.preventDefault();
             const isOpen = !$('diceDrawer').classList.contains('hidden');
             setDiceDrawerOpen(!isOpen);

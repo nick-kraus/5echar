@@ -1846,4 +1846,32 @@ await test('Static lint guards: balanced CSS comments/braces, defined CSS vars, 
   assert.deepEqual(dupFns, [], `Duplicate top-level JS functions: ${dupFns.join(', ')}`);
 });
 
+test('Batch 1 QA regressions: PB cap, Death Save exhaustion hint, Undo notice wiring, guards', () => {
+  // Multiclass total level > 20 caps automatic Proficiency Bonus at +6
+  const epic = api.createDefaultCharacter();
+  epic.classes = [
+    { name: 'Fighter', level: 20 },
+    { name: 'Wizard', level: 20 },
+    { name: 'Warlock', level: 20 }
+  ];
+  assert.equal(api.computeDerived(epic).totalLevel, 60);
+  assert.equal(api.computeDerived(epic).pb, 6);
+
+  // Exhaustion level 3+ applies disadvantage to saving throws (including Death Saves)
+  const exhHints = api.getRollStatusHints({ exhaustion: 3, conditions: [] }, 'save', null);
+  assert.ok(exhHints.some(h => h.includes('Disadv: Exhaustion 3')), `Unexpected hints: ${JSON.stringify(exhHints)}`);
+
+  // Static wiring guards
+  assert.ok(script.includes("label: 'Undo'") && script.includes('onClick: performUndo'));
+  assert.ok(!script.includes('actionLabel:'), 'Stray actionLabel key passed to showNotice');
+  assert.ok(script.includes('Roll ${fmtMod(conMod)}'));
+  assert.ok(!script.includes("Roll +${fmtMod(conMod).replace('+', '')}"));
+  assert.ok(script.includes("if (!character || guideOpen || isTextEditingElement(document.activeElement)) return;"));
+  assert.ok(script.includes('CSS.escape(String(note.id))'));
+  assert.ok(script.includes("currentDropboxPath = '';") && script.includes("currentGDriveFileId = '';"));
+  // Create form specifically resets cloud links
+  const createBlock = script.match(/\$\('createCharacterForm'\)\.addEventListener\('submit'[\s\S]{0,1600}/);
+  assert.ok(createBlock && createBlock[0].includes("currentDropboxPath = '';") && createBlock[0].includes("currentGDriveFileId = '';"));
+});
+
 console.log(`\nAll ${passed} tests passed.`);
