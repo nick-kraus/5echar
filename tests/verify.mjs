@@ -51,6 +51,7 @@ const instrumented =
       encodeShareFragment,
       decodeShareFragment,
       getShareBaseUrl,
+      buildShareLinkPayloads,
       createDefaultCharacter,
       normalizeCharacter,
       parseAndLoadJsonText,
@@ -980,6 +981,18 @@ await test('Share link encoding/decoding compresses sample character cleanly, st
     api.getShareBaseUrl({ protocol: 'https:', origin: 'https://example.com', pathname: '/sheet/', search: '' }),
     'https://example.com/sheet/'
   );
+
+  // Rich HTML + Markdown + plain payloads escape special characters cleanly
+  const payloads = api.buildShareLinkPayloads(
+    { name: 'Lyra <Vance> [Test]' },
+    'Fighter 3 / Wizard 2',
+    'https://nick-kraus.github.io/5echar/#s=abc'
+  );
+  assert.equal(payloads.label, 'Lyra <Vance> [Test] — Fighter 3 / Wizard 2 (5echar)');
+  assert.equal(payloads.plain, 'https://nick-kraus.github.io/5echar/#s=abc');
+  assert.ok(payloads.html.includes('href="https://nick-kraus.github.io/5echar/#s=abc"'));
+  assert.ok(payloads.html.includes('Lyra &lt;Vance&gt; [Test]'), 'Escapes HTML in rich link label');
+  assert.equal(payloads.markdown, '[Lyra <Vance> Test — Fighter 3 / Wizard 2 (5echar)](https://nick-kraus.github.io/5echar/#s=abc)');
 });
 
 console.log(`\nAll ${passed} tests passed.`);

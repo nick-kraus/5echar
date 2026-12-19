@@ -3825,7 +3825,7 @@
           <div class="choice-box">
             <div>
               <h2>Open Character File</h2>
-              <p>Open a saved <code>.5echar</code> file. In Chrome/Edge, <strong>Save</strong> (<code>Ctrl+S</code>) overwrites it directly.</p>
+              <p>Open a saved <code>.5echar</code> file to pick up where you left off.</p>
             </div>
             <button type="button" class="btn" id="btnStartLoad">Open Character File</button>
           </div>
@@ -4472,7 +4472,11 @@
           </div>
           <div class="share-link-row">
             <input type="text" id="shareLinkInput" readonly aria-label="Shareable character link" />
-            <button type="button" class="btn btn-sm btn-primary" id="btnCopyShareLink">Copy Link</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnCopyShareLink" title="Copies as a clickable named link">Copy Link</button>
+          </div>
+          <div class="share-actions-row" style="margin-top:6px;">
+            <button type="button" class="btn btn-xs" id="btnCopyShareMarkdown" title="Copies as Markdown [Name](url)">Copy Markdown</button>
+            <button type="button" class="btn btn-xs" id="btnCopyShareRaw" title="Copies only the raw URL text">Copy Raw URL</button>
           </div>
           <div class="share-meta" id="shareLinkMeta">
             Links capture a snapshot of your character right now — future edits don't update the link.
@@ -8113,12 +8117,9 @@
           }
         }
 
-        // 3. Fallback for browsers without File System Access API (Firefox, Safari, mobile)
+        // 3. Fallback download when direct file saving is unavailable
         downloadJsonCopy();
-        showNotice(
-          'This browser does not support overwriting local files directly, so a copy was downloaded. Chrome/Edge support in-place Save (Ctrl+S).',
-          'info'
-        );
+        showNotice('Downloaded a saved copy of your character.', 'info');
       }
 
       function applyLoadedJson(rawText, handle, fileName) {
@@ -8275,6 +8276,24 @@
         }
       }
 
+      function buildShareLinkPayloads(char, classSummary, fullUrl) {
+        const name = String(char?.name || '').trim();
+        const cls = String(classSummary || '').trim();
+        const label = name
+          ? (cls ? `${name} — ${cls} (5echar)` : `${name} (5echar)`)
+          : 'D&D 5e Character (5echar)';
+        const safeUrl = String(fullUrl ?? '');
+        const mdLabel = label.replace(/[\[\]]/g, '');
+        return {
+          label,
+          plain: safeUrl,
+          html: `<a href="${escHtml(safeUrl)}">${escHtml(label)}</a>`,
+          markdown: `[${mdLabel}](${safeUrl})`
+        };
+      }
+
+      let activeSharePayloads = null;
+
       function getShareBaseUrl(loc = window.location, fallbackUrl = PUBLIC_SHARE_URL) {
         if (!loc || loc.protocol === 'file:' || loc.origin === 'null') {
           return fallbackUrl;
@@ -8293,6 +8312,9 @@
         const fileHint = $('shareFileHint');
 
         copyBtn.textContent = 'Copy Link';
+        $('btnCopyShareMarkdown').textContent = 'Copy Markdown';
+        $('btnCopyShareRaw').textContent = 'Copy Raw URL';
+        activeSharePayloads = null;
         input.value = 'Generating link…';
         sizeEl.textContent = '';
         warnEl.classList.add('hidden');
@@ -8301,8 +8323,8 @@
         const supportsShareFile = canShareCharacterFile();
         nativeBtn.classList.toggle('hidden', !supportsShareFile);
         fileHint.textContent = supportsShareFile
-          ? 'Tap Share File… to send your full .5echar file via iCloud Drive, Google Drive, Messages, AirDrop, or email.'
-          : 'This browser does not support direct file sharing — use Download .5echar Copy to save or send the full file.';
+          ? 'Send your full .5echar file using your device share menu.'
+          : 'Use Download .5echar Copy to save or send the full file.';
 
         backdrop.classList.remove('hidden');
 
@@ -8313,21 +8335,18 @@
           const isLocalFile = window.location.protocol === 'file:' || window.location.origin === 'null';
           const baseUrl = getShareBaseUrl(window.location, PUBLIC_SHARE_URL);
           const fullUrl = `${baseUrl}${fragment}`;
+          const derivedSummary = computeDerived(character).classSummary;
+          activeSharePayloads = buildShareLinkPayloads(character, derivedSummary, fullUrl);
           input.value = fullUrl;
           sizeEl.textContent = `${fullUrl.length.toLocaleString()} chars${compressed ? '' : ' (uncompressed)'}`;
 
           const warnings = [];
           if (removedImages) {
-            warnings.push('Portrait / organization symbol images were left out so the link stays short. Use Share File or Download to include images.');
+            warnings.push('Portrait / organization symbol images were omitted from the link. Use Share File or Download to include images.');
           }
-          if (fullUrl.length > 16000) {
-            warnings.push('This link is very long and may get cut off in chat apps or SMS. Sending the .5echar file is recommended.');
-          }
-          if (isLocalFile) {
-            $('shareLinkMeta').textContent = 'Links capture a snapshot right now (future edits do not update it). Uses your hosted 5echar link so it opens on any device.';
-          } else {
-            $('shareLinkMeta').textContent = 'Links capture a snapshot of your character right now — future edits don\'t update the link.';
-          }
+          $('shareLinkMeta').textContent = isLocalFile
+            ? 'Snapshot of your character right now. Uses your hosted 5echar link.'
+            : 'Snapshot of your character right now — future edits do not update this link.';
           if (warnings.length) {
             warnEl.textContent = warnings.join(' ');
             warnEl.classList.remove('hidden');
@@ -8605,19 +8624,61 @@
         $('shareModalBackdrop').addEventListener('click', e => {
           if (e.target === $('shareModalBackdrop')) closeShareModal();
         });
-        $('btnCopyShareLink').addEventListener('click', async () => {
+        const copyPlainFallback = (text, btn, doneLabel, resetLabel) => {
           const input = $('shareLinkInput');
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            return navigator.clipboard.writeText(text).then(() => {
+              btn.textContent = doneLabel;
+              setTimeout(() => { btn.textContent = resetLabel; }, 1800);
+            });
+          }
+          input.select();
+          document.execCommand('copy');
+          btn.textContent = doneLabel;
+          setTimeout(() => { btn.textContent = resetLabel; }, 1800);
+          return Promise.resolve();
+        };
+        $('btnCopyShareLink').addEventListener('click', async () => {
           const btn = $('btnCopyShareLink');
-          if (!input.value) return;
+          const input = $('shareLinkInput');
+          if (!activeSharePayloads) return;
           try {
-            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-              await navigator.clipboard.writeText(input.value);
-            } else {
-              input.select();
-              document.execCommand('copy');
+            if (typeof ClipboardItem === 'function' && navigator.clipboard && typeof navigator.clipboard.write === 'function') {
+              await navigator.clipboard.write([
+                new ClipboardItem({
+                  'text/html': new Blob([activeSharePayloads.html], { type: 'text/html' }),
+                  'text/plain': new Blob([activeSharePayloads.plain], { type: 'text/plain' })
+                })
+              ]);
+              btn.textContent = '✓ Copied!';
+              setTimeout(() => { btn.textContent = 'Copy Link'; }, 1800);
+              return;
             }
-            btn.textContent = '✓ Copied!';
-            setTimeout(() => { btn.textContent = 'Copy Link'; }, 1800);
+            await copyPlainFallback(activeSharePayloads.plain, btn, '✓ Copied!', 'Copy Link');
+          } catch {
+            try {
+              await copyPlainFallback(activeSharePayloads.plain, btn, '✓ Copied!', 'Copy Link');
+            } catch {
+              input.select();
+              btn.textContent = 'Select & Ctrl+C';
+            }
+          }
+        });
+        $('btnCopyShareMarkdown').addEventListener('click', async () => {
+          const btn = $('btnCopyShareMarkdown');
+          if (!activeSharePayloads) return;
+          try {
+            await copyPlainFallback(activeSharePayloads.markdown, btn, '✓ Copied!', 'Copy Markdown');
+          } catch {
+            btn.textContent = 'Copy failed';
+          }
+        });
+        $('btnCopyShareRaw').addEventListener('click', async () => {
+          const btn = $('btnCopyShareRaw');
+          const input = $('shareLinkInput');
+          if (!activeSharePayloads) return;
+          try {
+            await copyPlainFallback(activeSharePayloads.plain, btn, '✓ Copied!', 'Copy Raw URL');
           } catch {
             input.select();
             btn.textContent = 'Select & Ctrl+C';
