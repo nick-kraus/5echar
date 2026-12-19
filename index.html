@@ -1477,8 +1477,315 @@
       color: var(--text-muted);
     }
 
+    .page2-appear-box .portrait-preview { max-height: 220px; }
+
     /* =========================================================================
-       7. WIDE LANDSCAPE SINGLE-SCREEN TUNING & MOBILE TOUCH
+       6C. PAGE 3 (SPELLCASTING — CLASSIC 3-COLUMN 0-2 | 3-5 | 6-9)
+       ========================================================================= */
+    .spell-header-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+    }
+    .spell-stat-box {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 5px 8px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 0;
+    }
+    .spell-stat-box select {
+      border: none;
+      background: transparent;
+      font-weight: 800;
+      font-size: 13.5px;
+      text-align: center;
+      cursor: pointer;
+      color: var(--accent);
+      padding: 2px 4px;
+    }
+    .spell-stat-box select:focus { outline: none; background: var(--bg-input); }
+    .spell-stat-val {
+      font-family: var(--font-mono);
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--accent);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      padding: 0 6px;
+      border-radius: var(--radius-sm);
+      line-height: 1.2;
+    }
+    .spell-stat-val:hover { background: var(--bg-panel); }
+    .spell-stat-val.overridden { color: var(--gold); }
+
+    .spellbook-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      align-items: stretch;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .spell-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      height: 100%;
+    }
+    .spell-block {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 120px;
+      flex: 1 1 auto;
+    }
+    .spell-block-head {
+      display: grid;
+      grid-template-columns: 30px 1fr;
+      align-items: center;
+      gap: 7px;
+      background: var(--bg-panel);
+      border-bottom: 1.5px solid var(--border-strong);
+      padding: 4px 7px;
+      flex: 0 0 auto;
+    }
+    .spell-lvl-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 5px;
+      border: 1.8px solid var(--accent);
+      background: var(--bg-card);
+      color: var(--accent);
+      font-family: var(--font-serif);
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .spell-head-title {
+      font-family: var(--font-serif);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-main);
+    }
+    .spell-slots-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .spell-slots-total {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 8.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+    }
+    .spell-slots-total input {
+      width: 32px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 11px;
+      padding: 1px 2px;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    .spell-slots-total input::-webkit-inner-spin-button,
+    .spell-slots-total input::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .spell-slot-pips {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .slot-pip {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      border: 1.4px solid var(--accent);
+      background: var(--bg-input);
+      cursor: pointer;
+      padding: 0;
+      font-size: 9px;
+      line-height: 1;
+      font-weight: 800;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .slot-pip.expended { background: var(--accent); }
+    .spell-block-body {
+      flex: 1 1 auto;
+      padding: 4px 6px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      overflow-y: auto;
+      min-height: 0;
+    }
+    .spell-rows { display: flex; flex-direction: column; gap: 2px; }
+    .spell-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      border-bottom: 1px solid var(--border);
+      padding: 1px 0;
+    }
+    .spell-row input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      padding: 1px 2px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .spell-row input[type="text"]:focus { background: var(--bg-input); box-shadow: none; }
+    .spell-name-btn {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      padding: 2px 3px;
+      text-align: left;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-radius: 3px;
+    }
+    .spell-name-btn:hover { background: var(--accent-soft); color: var(--accent); }
+    .spell-name-btn.empty { color: var(--text-muted); font-style: italic; font-weight: 400; }
+    .spell-chevron {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 10px;
+      padding: 0 3px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .spell-chevron:hover { color: var(--accent); }
+    .spell-detail-drawer {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 6px 7px;
+      margin: 2px 0 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
+    }
+    .spell-detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 6px;
+    }
+    .spell-detail-grid .span-2 { grid-column: 1 / -1; }
+    .spell-detail-field {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .spell-detail-field label {
+      font-size: 8px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+    .spell-detail-field input,
+    .spell-detail-field textarea {
+      font-size: 11px;
+      padding: 2px 4px;
+      background: var(--bg-input);
+    }
+    .spell-desc-view {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 4px 6px;
+      cursor: text;
+      font-size: 11px;
+      line-height: 1.35;
+      min-height: 38px;
+      word-break: break-word;
+    }
+    .spell-desc-view:hover { border-color: var(--accent); }
+    .spell-desc-view p { margin: 0 0 3px; }
+    .spell-desc-view p:last-child { margin-bottom: 0; }
+    .spell-desc-view ul,
+    .spell-desc-view ol { margin: 2px 0; padding-left: 15px; }
+    .spell-desc-view code {
+      font-family: var(--font-mono);
+      font-size: 0.92em;
+      background: var(--bg-panel);
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+    .spell-prep-btn {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border: 1.4px solid var(--border-strong);
+      background: var(--bg-input);
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      font-size: 7px;
+      line-height: 1;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .spell-prep-btn.prepared {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .spell-add-wrap {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 3px;
+      margin-top: auto;
+    }
+    .spell-ruled-fill { display: none; }
        ========================================================================= */
     @media (min-width: 1200px) and (min-aspect-ratio: 6/5) {
       .sheet-container {
@@ -1508,6 +1815,9 @@
       .main-grid.mode-wide {
         flex: 1 1 auto;
       }
+      .spellbook-grid {
+        min-height: calc(100vh - 160px);
+      }
       .ability-card { min-height: 60px; }
     }
 
@@ -1515,9 +1825,14 @@
       .sheet-header { grid-template-columns: 1fr; }
       .page2-grid { grid-template-columns: 1fr; }
       .allies-layout { grid-template-columns: 1fr; }
+      .spellbook-grid { grid-template-columns: 1fr 1fr; }
     }
 
     @media (max-width: 639px) {
+      .spellbook-grid { grid-template-columns: 1fr; }
+      .spell-header-stats { grid-template-columns: 1fr; }
+      .spell-prep-btn { width: 18px; height: 18px; }
+      .slot-pip { width: 18px; height: 18px; }
       .topbar { padding: 6px 10px; }
       .sheet-container { margin-top: 8px; padding: 0 8px; }
       .sheet-frame { padding: 9px; }
@@ -1598,6 +1913,10 @@
         break-after: page !important;
       }
       #page2View {
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      #page3View {
         page-break-after: auto !important;
         break-after: auto !important;
       }
@@ -1906,6 +2225,77 @@
       .page2-appear-box { flex: 0 0 3.7in !important; }
       .page2-allies-box { flex: 0 0 2.95in !important; }
       .page2-treasure-box { flex: 0 0 2.8in !important; }
+
+      /* Page 3 Print Layout (Classic 3-col 0-2 | 3-5 | 6-9) */
+      .spell-header-stats {
+        background: #efefef !important;
+        border: 1.3pt solid #111 !important;
+        padding: 4px 8px !important;
+      }
+      .spell-stat-box {
+        background: #fff !important;
+        border: 1.1pt solid #111 !important;
+        padding: 3px 5px !important;
+      }
+      .spell-stat-box select,
+      .spell-stat-val { color: #111 !important; font-size: 13pt !important; }
+      .spell-stat-box select { appearance: none !important; -webkit-appearance: none !important; font-size: 11pt !important; }
+      .spellbook-grid {
+        flex: 1 1 auto !important;
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 0.1in !important;
+        align-items: stretch !important;
+        min-height: 0 !important;
+      }
+      .spell-col { gap: 0.07in !important; height: 100% !important; min-height: 0 !important; }
+      .spell-block { border: 1.2pt solid #111 !important; border-radius: 4px !important; }
+      .spell-block[data-lvl="0"] { flex: 2.2 1 0 !important; }
+      .spell-block[data-lvl="1"] { flex: 3.7 1 0 !important; }
+      .spell-block[data-lvl="2"] { flex: 3.5 1 0 !important; }
+      .spell-block[data-lvl="3"] { flex: 3.5 1 0 !important; }
+      .spell-block[data-lvl="4"] { flex: 3.2 1 0 !important; }
+      .spell-block[data-lvl="5"] { flex: 2.7 1 0 !important; }
+      .spell-block[data-lvl="6"] { flex: 2.55 1 0 !important; }
+      .spell-block[data-lvl="7"] { flex: 2.4 1 0 !important; }
+      .spell-block[data-lvl="8"] { flex: 2.25 1 0 !important; }
+      .spell-block[data-lvl="9"] { flex: 2.2 1 0 !important; }
+      .spell-block-head {
+        background: #efefef !important;
+        border-bottom: 1pt solid #111 !important;
+        padding: 3px 6px !important;
+      }
+      .spell-lvl-badge {
+        width: 20px !important;
+        height: 20px !important;
+        font-size: 10pt !important;
+        border-color: #111 !important;
+        color: #111 !important;
+      }
+      .spell-head-title { font-size: 7.5pt !important; color: #111 !important; }
+      .spell-slots-total { font-size: 5.5pt !important; color: #333 !important; }
+      .spell-slots-total input { border: none !important; border-bottom: 0.7pt solid #444 !important; border-radius: 0 !important; background: transparent !important; font-size: 7.5pt !important; width: 22px !important; color: #111 !important; }
+      .slot-pip { width: 9px !important; height: 9px !important; border-color: #111 !important; border-radius: 2px !important; font-size: 6px !important; }
+      .slot-pip.expended { background: #111 !important; color: #fff !important; }
+      .spell-block-body { overflow: hidden !important; padding: 3px 6px !important; gap: 0 !important; }
+      .spell-row { border-bottom: 0.6pt solid #888 !important; height: 15px !important; padding: 0 !important; }
+      .spell-row input[type="text"],
+      .spell-name-btn { font-size: 7.4pt !important; color: #111 !important; padding: 0 !important; }
+      .spell-name-btn.empty { color: transparent !important; }
+      .spell-detail-drawer { display: none !important; }
+      .spell-prep-btn { width: 8px !important; height: 8px !important; border: 0.8pt solid #111 !important; }
+      .spell-prep-btn.prepared { background: #111 !important; }
+      .spell-ruled-fill {
+        display: block !important;
+        flex: 1 1 auto !important;
+        background-image: repeating-linear-gradient(
+          to bottom,
+          transparent,
+          transparent 14px,
+          #bbb 14px,
+          #bbb 14.8px
+        ) !important;
+      }
     }
   </style>
 </head>
@@ -1924,6 +2314,7 @@
       <div class="page-tabs hidden" id="pageTabs" role="tablist" aria-label="Sheet Sections">
         <button type="button" class="page-tab-btn active" role="tab" data-page="1" aria-selected="true">Stats &amp; Combat</button>
         <button type="button" class="page-tab-btn" role="tab" data-page="2" aria-selected="false">Bio &amp; Details</button>
+        <button type="button" class="page-tab-btn" role="tab" data-page="3" aria-selected="false">Spellcasting</button>
       </div>
       <span class="file-badge hidden" id="fileBadge" title="Active file linked for in-place Save">Not linked</span>
       <span class="save-status hidden" id="saveStatus">Saved</span>
@@ -2383,6 +2774,46 @@
           </div>
         </div>
       </div><!-- /#page2View -->
+
+      <!-- ==================== PAGE 3: SPELLCASTING ==================== -->
+      <div class="sheet-page hidden" id="page3View">
+        <!-- Page 3 Header Banner -->
+        <section class="sheet-header">
+          <div class="name-plate">
+            <input type="text" id="fieldSpellClass" placeholder="e.g. Wizard" />
+            <label class="micro-label" for="fieldSpellClass">Spellcasting Class</label>
+          </div>
+          <div class="spell-header-stats">
+            <div class="spell-stat-box">
+              <select id="fieldSpellAbility" aria-label="Spellcasting Ability">
+                <option value="int">INT</option>
+                <option value="wis">WIS</option>
+                <option value="cha">CHA</option>
+              </select>
+              <span class="micro-label center">Spellcasting Ability</span>
+            </div>
+            <div class="spell-stat-box">
+              <button type="button" class="spell-stat-val" id="spellSaveDcDisplay" title="Click to set or clear manual override">10</button>
+              <div class="inline-override hidden no-print" id="spellDcOverrideWrap">
+                <input type="number" id="fieldSpellDcOverride" placeholder="Auto" aria-label="Spell Save DC Override" />
+                <button type="button" class="btn btn-xs btn-ghost" id="btnResetSpellDc" title="Reset to auto">↺</button>
+              </div>
+              <span class="micro-label center">Spell Save DC</span>
+            </div>
+            <div class="spell-stat-box">
+              <button type="button" class="spell-stat-val" id="spellAttackDisplay" title="Click to set or clear manual override">+2</button>
+              <div class="inline-override hidden no-print" id="spellAtkOverrideWrap">
+                <input type="number" id="fieldSpellAtkOverride" placeholder="Auto" aria-label="Spell Attack Bonus Override" />
+                <button type="button" class="btn btn-xs btn-ghost" id="btnResetSpellAtk" title="Reset to auto">↺</button>
+              </div>
+              <span class="micro-label center">Spell Attack Bonus</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Classic 3-Column Spellbook (0-2 | 3-5 | 6-9) -->
+        <div class="spellbook-grid" id="spellbookGrid"></div>
+      </div><!-- /#page3View -->
     </div>
   </main>
 
@@ -2397,8 +2828,8 @@
          1. SCHEMA CONSTANTS & 5E REFERENCE DATA
          ----------------------------------------------------------------------- */
       const FORMAT_ID = 'dnd5e-character-sheet';
-      const SCHEMA_VERSION = 3;
-      const APP_VERSION = '1.3.0';
+      const SCHEMA_VERSION = 4;
+      const APP_VERSION = '1.4.0';
 
       const ABILITIES = [
         { key: 'str', name: 'Strength', abbr: 'STR' },
@@ -2457,11 +2888,11 @@
           stash(`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`)
         );
 
-        // 3. Emphasis, bold, strikethrough
-        out = out.replace(/\*\*\*([^*\n]+)\*\*\*/g, '<strong><em>$1</em></strong>');
-        out = out.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-        out = out.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
-        out = out.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+        // 3. Emphasis, bold, strikethrough (handles nested *italic* inside **bold**)
+        out = out.replace(/(?<!\*)\*\*\*((?:(?!\*\*\*).)+)\*\*\*(?!\*)/g, '<strong><em>$1</em></strong>');
+        out = out.replace(/\*\*((?:(?!\*\*).)+?)\*\*(\*?)/g, (_, inner, trail) => `<strong>${inner}${trail}</strong>`);
+        out = out.replace(/__((?:(?!__).)+?)__(_?)/g, (_, inner, trail) => `<strong>${inner}${trail}</strong>`);
+        out = out.replace(/~~((?:(?!~~).)+)~~/g, '<del>$1</del>');
         out = out.replace(/(^|[^\w*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
         out = out.replace(/(^|[^\w_])_([^_\n]+)_(?!_)/g, '$1<em>$2</em>');
 
@@ -2622,6 +3053,7 @@
       // Sequential schema migrations:
       // v1 -> v2: converts className + level to classes[]
       // v2 -> v3: adds details object for Page 2 fields
+      // v3 -> v4: adds spellcasting object for Page 3 fields
       const MIGRATIONS = {
         1: env => {
           const oldChar = isPlainObject(env.character) ? env.character : {};
@@ -2650,8 +3082,34 @@
               details: isPlainObject(oldChar.details) ? oldChar.details : {}
             }
           };
+        },
+        3: env => {
+          const oldChar = isPlainObject(env.character) ? env.character : {};
+          return {
+            ...env,
+            schemaVersion: 4,
+            character: {
+              ...oldChar,
+              spellcasting: isPlainObject(oldChar.spellcasting) ? oldChar.spellcasting : {}
+            }
+          };
         }
       };
+
+      function createDefaultSpellcasting() {
+        const levels = {};
+        for (let lvl = 1; lvl <= 9; lvl++) {
+          levels[String(lvl)] = { slotsTotal: 0, slotsExpended: 0, spells: [] };
+        }
+        return {
+          className: '',
+          ability: 'int',
+          saveDcOverride: null,
+          attackBonusOverride: null,
+          cantrips: [],
+          levels
+        };
+      }
 
       function createDefaultCharacter() {
         const abilities = {};
@@ -2716,7 +3174,8 @@
             organizationSymbol: '',
             additionalFeatures: '',
             treasure: ''
-          }
+          },
+          spellcasting: createDefaultSpellcasting()
         };
       }
 
@@ -2731,6 +3190,43 @@
         const srcCurr = isPlainObject(src.currency) ? src.currency : {};
         const srcPers = isPlainObject(src.personality) ? src.personality : {};
         const srcDetails = isPlainObject(src.details) ? src.details : {};
+        const srcSpell = isPlainObject(src.spellcasting) ? src.spellcasting : {};
+        const srcLevels = isPlainObject(srcSpell.levels) ? srcSpell.levels : {};
+
+        const validSpellAb = ['int', 'wis', 'cha'].includes(srcSpell.ability) ? srcSpell.ability : 'int';
+        const normalizeSpellDetails = entry => ({
+          school: String(entry.school ?? ''),
+          castingTime: String(entry.castingTime ?? ''),
+          range: String(entry.range ?? ''),
+          components: String(entry.components ?? ''),
+          duration: String(entry.duration ?? ''),
+          description: String(entry.description ?? '')
+        });
+        const cantrips = Array.isArray(srcSpell.cantrips)
+          ? srcSpell.cantrips.map(sp => {
+              const entry = isPlainObject(sp) ? sp : { name: String(sp ?? '') };
+              return { ...deepClone(entry), name: String(entry.name ?? ''), ...normalizeSpellDetails(entry) };
+            })
+          : [];
+        const levels = {};
+        for (let lvl = 1; lvl <= 9; lvl++) {
+          const key = String(lvl);
+          const rawLvl = isPlainObject(srcLevels[key]) ? srcLevels[key] : {};
+          const total = Math.min(9, Math.max(0, Math.round(toNum(rawLvl.slotsTotal, 0))));
+          const expended = Math.min(total, Math.max(0, Math.round(toNum(rawLvl.slotsExpended, 0))));
+          const spells = Array.isArray(rawLvl.spells)
+            ? rawLvl.spells.map(sp => {
+                const entry = isPlainObject(sp) ? sp : { name: String(sp ?? '') };
+                return {
+                  ...deepClone(entry),
+                  name: String(entry.name ?? ''),
+                  prepared: Boolean(entry.prepared),
+                  ...normalizeSpellDetails(entry)
+                };
+              })
+            : [];
+          levels[key] = { slotsTotal: total, slotsExpended: expended, spells };
+        }
 
         const abilities = {};
         const savingThrows = {};
@@ -2829,6 +3325,14 @@
             organizationSymbol: String(srcDetails.organizationSymbol ?? ''),
             additionalFeatures: String(srcDetails.additionalFeatures ?? ''),
             treasure: String(srcDetails.treasure ?? '')
+          },
+          spellcasting: {
+            className: String(srcSpell.className ?? ''),
+            ability: validSpellAb,
+            saveDcOverride: toNullableNum(srcSpell.saveDcOverride),
+            attackBonusOverride: toNullableNum(srcSpell.attackBonusOverride),
+            cantrips,
+            levels
           }
         };
       }
@@ -2894,6 +3398,24 @@
         const baseCurr = isPlainObject(baseChar.currency) ? baseChar.currency : {};
         const basePers = isPlainObject(baseChar.personality) ? baseChar.personality : {};
         const baseDetails = isPlainObject(baseChar.details) ? baseChar.details : {};
+        const baseSpell = isPlainObject(baseChar.spellcasting) ? baseChar.spellcasting : {};
+        const baseSpellLevels = isPlainObject(baseSpell.levels) ? baseSpell.levels : {};
+        const mergedSpellLevels = { ...deepClone(baseSpellLevels) };
+        for (let lvl = 1; lvl <= 9; lvl++) {
+          const key = String(lvl);
+          const baseLvl = isPlainObject(baseSpellLevels[key]) ? baseSpellLevels[key] : {};
+          const curLvl = char.spellcasting.levels[key] || { slotsTotal: 0, slotsExpended: 0, spells: [] };
+          mergedSpellLevels[key] = {
+            ...baseLvl,
+            slotsTotal: curLvl.slotsTotal,
+            slotsExpended: curLvl.slotsExpended,
+            spells: curLvl.spells.map(sp => ({
+              ...deepClone(sp),
+              name: sp.name,
+              prepared: Boolean(sp.prepared)
+            }))
+          };
+        }
 
         const mergedVersion = Math.max(
           SCHEMA_VERSION,
@@ -2952,7 +3474,19 @@
             equipment: char.equipment,
             personality: { ...basePers, ...char.personality },
             featuresAndTraits: char.featuresAndTraits,
-            details: { ...baseDetails, ...char.details }
+            details: { ...baseDetails, ...char.details },
+            spellcasting: {
+              ...baseSpell,
+              className: char.spellcasting.className,
+              ability: char.spellcasting.ability,
+              saveDcOverride: char.spellcasting.saveDcOverride,
+              attackBonusOverride: char.spellcasting.attackBonusOverride,
+              cantrips: char.spellcasting.cantrips.map(sp => ({
+                ...deepClone(sp),
+                name: sp.name
+              })),
+              levels: mergedSpellLevels
+            }
           },
           extensions: isPlainObject(baseEnv.extensions) ? baseEnv.extensions : {}
         };
@@ -3000,7 +3534,32 @@
             ? char.combat.initiativeOverride
             : abilityMods.dex;
 
-        return { abilityMods, totalLevel, classSummary, autoPb, pb, savingThrows, skills, passivePerception, initiative };
+        const sp = char.spellcasting || createDefaultSpellcasting();
+        const spellAbility = ['int', 'wis', 'cha'].includes(sp.ability) ? sp.ability : 'int';
+        const spellAbilityMod = abilityMods[spellAbility];
+        const autoSpellSaveDc = 8 + pb + spellAbilityMod;
+        const spellSaveDc = sp.saveDcOverride !== null ? sp.saveDcOverride : autoSpellSaveDc;
+        const autoSpellAttackBonus = pb + spellAbilityMod;
+        const spellAttackBonus =
+          sp.attackBonusOverride !== null ? sp.attackBonusOverride : autoSpellAttackBonus;
+
+        return {
+          abilityMods,
+          totalLevel,
+          classSummary,
+          autoPb,
+          pb,
+          savingThrows,
+          skills,
+          passivePerception,
+          initiative,
+          spellAbility,
+          spellAbilityMod,
+          autoSpellSaveDc,
+          spellSaveDc,
+          autoSpellAttackBonus,
+          spellAttackBonus
+        };
       }
 
       /* -----------------------------------------------------------------------
@@ -3018,9 +3577,10 @@
       let activePage = 1;
 
       function setActivePage(pageNum) {
-        activePage = pageNum === 2 ? 2 : 1;
+        activePage = [1, 2, 3].includes(pageNum) ? pageNum : 1;
         $('page1View').classList.toggle('hidden', activePage !== 1);
         $('page2View').classList.toggle('hidden', activePage !== 2);
+        $('page3View').classList.toggle('hidden', activePage !== 3);
         document.querySelectorAll('.page-tab-btn').forEach(btn => {
           const isMatch = Number(btn.dataset.page) === activePage;
           btn.classList.toggle('active', isMatch);
@@ -3594,6 +4154,254 @@
         });
       }
 
+      /* Page 3: Classic 3-column Spellbook (0-2 | 3-5 | 6-9) */
+      function buildSpellbookShell() {
+        const colGroups = [[0, 1, 2], [3, 4, 5], [6, 7, 8, 9]];
+        $('spellbookGrid').innerHTML = colGroups.map(lvls => `
+          <div class="spell-col">
+            ${lvls.map(lvl => `
+              <div class="spell-block" data-lvl="${lvl}">
+                <div class="spell-block-head">
+                  <div class="spell-lvl-badge">${lvl}</div>
+                  ${lvl === 0
+                    ? `<div class="spell-head-title">Cantrips</div>`
+                    : `<div class="spell-slots-bar">
+                         <label class="spell-slots-total">
+                           <span>Slots</span>
+                           <input type="number" min="0" max="9" value="0" id="slotsTotal_${lvl}" data-slots-total="${lvl}" aria-label="Level ${lvl} total spell slots" />
+                         </label>
+                         <div class="spell-slot-pips" id="slotPips_${lvl}" aria-label="Level ${lvl} expended spell slots"></div>
+                       </div>`
+                  }
+                </div>
+                <div class="spell-block-body">
+                  <div class="spell-rows" id="spellRows_${lvl}"></div>
+                  <div class="spell-ruled-fill"></div>
+                  <div class="spell-add-wrap no-print">
+                    <span class="micro-label" style="margin:0;opacity:0.7;">${lvl === 0 ? 'At Will' : '○ Prep'}</span>
+                    <button type="button" class="btn btn-xs" data-add-spell="${lvl}">+ Add</button>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `).join('');
+      }
+
+      function renderSpellSlotPips(lvl) {
+        if (lvl === 0) return;
+        const entry = character.spellcasting.levels[String(lvl)];
+        const container = $(`slotPips_${lvl}`);
+        if (!container || !entry) return;
+        container.innerHTML = '';
+        for (let i = 1; i <= entry.slotsTotal; i++) {
+          const pip = document.createElement('button');
+          pip.type = 'button';
+          pip.className = `slot-pip${i <= entry.slotsExpended ? ' expended' : ''}`;
+          pip.textContent = i <= entry.slotsExpended ? '×' : '';
+          pip.title = `Slot ${i} (${i <= entry.slotsExpended ? 'expended' : 'available'})`;
+          pip.setAttribute('aria-label', `Level ${lvl} slot ${i}`);
+          pip.addEventListener('click', () => {
+            entry.slotsExpended = entry.slotsExpended === i ? i - 1 : i;
+            renderSpellSlotPips(lvl);
+            setDirty(true);
+          });
+          container.appendChild(pip);
+        }
+      }
+
+      const expandedSpells = new Set();
+
+      function renderSpellLevel(lvl, focusNewIdx = null) {
+        const list = lvl === 0
+          ? character.spellcasting.cantrips
+          : character.spellcasting.levels[String(lvl)].spells;
+        const container = $(`spellRows_${lvl}`);
+        if (!container) return;
+        container.innerHTML = '';
+
+        if (lvl > 0) {
+          $(`slotsTotal_${lvl}`).value = character.spellcasting.levels[String(lvl)].slotsTotal;
+          renderSpellSlotPips(lvl);
+        }
+
+        list.forEach((sp, idx) => {
+          const rowKey = `${lvl}:${idx}`;
+          const isExpanded = expandedSpells.has(rowKey);
+
+          const row = document.createElement('div');
+          row.className = 'spell-row';
+
+          if (lvl > 0) {
+            const prep = document.createElement('button');
+            prep.type = 'button';
+            prep.className = `spell-prep-btn${sp.prepared ? ' prepared' : ''}`;
+            prep.textContent = sp.prepared ? '●' : '';
+            prep.title = sp.prepared ? 'Prepared (click to unprepare)' : 'Not prepared (click to prepare)';
+            prep.setAttribute('aria-label', `Toggle prepared for ${sp.name || `level ${lvl} spell ${idx + 1}`}`);
+            prep.addEventListener('click', () => {
+              sp.prepared = !sp.prepared;
+              prep.classList.toggle('prepared', sp.prepared);
+              prep.textContent = sp.prepared ? '●' : '';
+              setDirty(true);
+            });
+            row.appendChild(prep);
+          }
+
+          const toggleExpand = () => {
+            if (expandedSpells.has(rowKey)) expandedSpells.delete(rowKey);
+            else expandedSpells.add(rowKey);
+            renderSpellLevel(lvl);
+          };
+
+          const nameBtn = document.createElement('button');
+          nameBtn.type = 'button';
+          nameBtn.className = `spell-name-btn${sp.name ? '' : ' empty'}`;
+          nameBtn.textContent = sp.name || (lvl === 0 ? 'Unnamed cantrip' : 'Unnamed spell');
+          nameBtn.title = 'Click to view or edit spell description';
+          nameBtn.addEventListener('click', toggleExpand);
+          row.appendChild(nameBtn);
+
+          const chev = document.createElement('button');
+          chev.type = 'button';
+          chev.className = 'spell-chevron no-print';
+          chev.textContent = isExpanded ? '▾' : '▸';
+          chev.title = isExpanded ? 'Hide spell details' : 'Show spell details';
+          chev.addEventListener('click', toggleExpand);
+          row.appendChild(chev);
+
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'attack-del no-print';
+          del.textContent = '×';
+          del.title = 'Remove spell';
+          del.addEventListener('click', () => {
+            expandedSpells.delete(rowKey);
+            // Clear expanded indices for this level to avoid shifting mismatches
+            for (const k of [...expandedSpells]) {
+              if (k.startsWith(`${lvl}:`)) expandedSpells.delete(k);
+            }
+            list.splice(idx, 1);
+            renderSpellLevel(lvl);
+            setDirty(true);
+          });
+          row.appendChild(del);
+
+          container.appendChild(row);
+
+          if (isExpanded) {
+            const drawer = document.createElement('div');
+            drawer.className = 'spell-detail-drawer no-print';
+
+            const grid = document.createElement('div');
+            grid.className = 'spell-detail-grid';
+
+            const makeField = (labelText, key, placeholder, span2 = false) => {
+              const wrap = document.createElement('div');
+              wrap.className = `spell-detail-field${span2 ? ' span-2' : ''}`;
+              const lbl = document.createElement('label');
+              lbl.textContent = labelText;
+              const inp = document.createElement('input');
+              inp.type = 'text';
+              inp.value = sp[key] || '';
+              inp.placeholder = placeholder;
+              inp.addEventListener('input', () => {
+                sp[key] = inp.value;
+                if (key === 'name') {
+                  nameBtn.textContent = sp.name || (lvl === 0 ? 'Unnamed cantrip' : 'Unnamed spell');
+                  nameBtn.classList.toggle('empty', !sp.name);
+                }
+                setDirty(true);
+              });
+              wrap.append(lbl, inp);
+              return { wrap, inp };
+            };
+
+            const nameField = makeField('Spell Name', 'name', 'e.g. Shield', true);
+            const schoolField = makeField('School', 'school', 'Abjuration');
+            const timeField = makeField('Casting Time', 'castingTime', '1 reaction');
+            const rangeField = makeField('Range', 'range', 'Self');
+            const compField = makeField('Components', 'components', 'V, S');
+            const durField = makeField('Duration', 'duration', '1 round', true);
+            grid.append(nameField.wrap, schoolField.wrap, timeField.wrap, rangeField.wrap, compField.wrap, durField.wrap);
+
+            const descWrap = document.createElement('div');
+            descWrap.className = 'spell-detail-field';
+            const descLbl = document.createElement('label');
+            descLbl.textContent = 'Description (Markdown)';
+
+            const descView = document.createElement('div');
+            descView.className = 'spell-desc-view';
+            descView.tabIndex = 0;
+            const descTa = document.createElement('textarea');
+            descTa.rows = 4;
+            descTa.value = sp.description || '';
+            descTa.placeholder = 'Full spell description (supports **bold**, *italic*, - lists)...';
+            descTa.classList.add('hidden');
+
+            const renderDescView = () => {
+              if (!descTa.value.trim()) {
+                descView.innerHTML = '<span class="md-placeholder">Click to add a description...</span>';
+              } else {
+                descView.innerHTML = renderMarkdown(descTa.value);
+              }
+            };
+            renderDescView();
+
+            const openDescEdit = () => {
+              descView.classList.add('hidden');
+              descTa.classList.remove('hidden');
+              descTa.focus();
+            };
+            const closeDescEdit = () => {
+              descTa.classList.add('hidden');
+              descView.classList.remove('hidden');
+              renderDescView();
+            };
+
+            descView.addEventListener('click', e => {
+              if (e.target && e.target.closest && e.target.closest('a')) return;
+              openDescEdit();
+            });
+            descView.addEventListener('focus', openDescEdit);
+            descTa.addEventListener('input', () => {
+              sp.description = descTa.value;
+              setDirty(true);
+            });
+            descTa.addEventListener('blur', closeDescEdit);
+            descTa.addEventListener('keydown', e => {
+              if (e.key === 'Escape') {
+                e.stopPropagation();
+                descTa.blur();
+              }
+            });
+
+            descWrap.append(descLbl, descView, descTa);
+
+            const foot = document.createElement('div');
+            foot.style.display = 'flex';
+            foot.style.justifyContent = 'flex-end';
+            const doneBtn = document.createElement('button');
+            doneBtn.type = 'button';
+            doneBtn.className = 'btn btn-xs btn-primary';
+            doneBtn.textContent = 'Close';
+            doneBtn.addEventListener('click', toggleExpand);
+            foot.appendChild(doneBtn);
+
+            drawer.append(grid, descWrap, foot);
+            container.appendChild(drawer);
+
+            if (focusNewIdx === idx) {
+              requestAnimationFrame(() => nameField.inp.focus());
+            }
+          }
+        });
+      }
+
+      function renderAllSpellLevels() {
+        for (let lvl = 0; lvl <= 9; lvl++) renderSpellLevel(lvl);
+      }
+
       function updateDerivedDOM() {
         if (!character) return;
         const d = computeDerived(character);
@@ -3643,6 +4451,14 @@
           const n = Number(btn.dataset.deathFail);
           btn.classList.toggle('active', character.combat.deathSaves.failures >= n);
         });
+
+        const spDcEl = $('spellSaveDcDisplay');
+        spDcEl.textContent = d.spellSaveDc;
+        spDcEl.classList.toggle('overridden', character.spellcasting.saveDcOverride !== null);
+
+        const spAtkEl = $('spellAttackDisplay');
+        spAtkEl.textContent = fmtMod(d.spellAttackBonus);
+        spAtkEl.classList.toggle('overridden', character.spellcasting.attackBonusOverride !== null);
       }
 
       function populateSheetInputs() {
@@ -3700,10 +4516,19 @@
 
         $('pbOverrideWrap').classList.add('hidden');
         $('initOverrideWrap').classList.add('hidden');
+        $('spellDcOverrideWrap').classList.add('hidden');
+        $('spellAtkOverrideWrap').classList.add('hidden');
         $('classPopover').classList.add('hidden');
+
+        // Page 3 fields
+        $('fieldSpellClass').value = character.spellcasting.className;
+        $('fieldSpellAbility').value = character.spellcasting.ability;
+        $('fieldSpellDcOverride').value = character.spellcasting.saveDcOverride ?? '';
+        $('fieldSpellAtkOverride').value = character.spellcasting.attackBonusOverride ?? '';
 
         renderClassRows();
         renderAttacks();
+        renderAllSpellLevels();
         updateDerivedDOM();
         syncPrintMirrors();
       }
@@ -4037,6 +4862,79 @@
         bindInput('fieldOrgName', (c, v) => { c.details.organizationName = v; });
         bindInput('fieldAdditionalFeatures', (c, v) => { c.details.additionalFeatures = v; });
         bindInput('fieldTreasure', (c, v) => { c.details.treasure = v; });
+        bindInput('fieldSpellClass', (c, v) => { c.spellcasting.className = v; });
+
+        $('fieldSpellAbility').addEventListener('change', e => {
+          if (!character) return;
+          character.spellcasting.ability = ['int', 'wis', 'cha'].includes(e.target.value) ? e.target.value : 'int';
+          updateDerivedDOM();
+          setDirty(true);
+        });
+
+        // Spell Save DC & Spell Attack Bonus overrides
+        $('spellSaveDcDisplay').addEventListener('click', () => {
+          $('spellDcOverrideWrap').classList.toggle('hidden');
+          if (!$('spellDcOverrideWrap').classList.contains('hidden')) $('fieldSpellDcOverride').focus();
+        });
+        $('fieldSpellDcOverride').addEventListener('input', e => {
+          if (!character) return;
+          character.spellcasting.saveDcOverride = toNullableNum(e.target.value);
+          updateDerivedDOM();
+          setDirty(true);
+        });
+        $('btnResetSpellDc').addEventListener('click', () => {
+          if (!character) return;
+          character.spellcasting.saveDcOverride = null;
+          $('fieldSpellDcOverride').value = '';
+          $('spellDcOverrideWrap').classList.add('hidden');
+          updateDerivedDOM();
+          setDirty(true);
+        });
+
+        $('spellAttackDisplay').addEventListener('click', () => {
+          $('spellAtkOverrideWrap').classList.toggle('hidden');
+          if (!$('spellAtkOverrideWrap').classList.contains('hidden')) $('fieldSpellAtkOverride').focus();
+        });
+        $('fieldSpellAtkOverride').addEventListener('input', e => {
+          if (!character) return;
+          character.spellcasting.attackBonusOverride = toNullableNum(e.target.value);
+          updateDerivedDOM();
+          setDirty(true);
+        });
+        $('btnResetSpellAtk').addEventListener('click', () => {
+          if (!character) return;
+          character.spellcasting.attackBonusOverride = null;
+          $('fieldSpellAtkOverride').value = '';
+          $('spellAtkOverrideWrap').classList.add('hidden');
+          updateDerivedDOM();
+          setDirty(true);
+        });
+
+        // Delegated spellbook events (Add spell, Slots Total)
+        $('spellbookGrid').addEventListener('click', e => {
+          const addBtn = e.target.closest('[data-add-spell]');
+          if (!addBtn || !character) return;
+          const lvl = Number(addBtn.dataset.addSpell);
+          const list = lvl === 0
+            ? character.spellcasting.cantrips
+            : character.spellcasting.levels[String(lvl)].spells;
+          const blankDetails = { school: '', castingTime: '', range: '', components: '', duration: '', description: '' };
+          list.push(lvl === 0 ? { name: '', ...blankDetails } : { name: '', prepared: false, ...blankDetails });
+          const newIdx = list.length - 1;
+          expandedSpells.add(`${lvl}:${newIdx}`);
+          renderSpellLevel(lvl, newIdx);
+          setDirty(true);
+        });
+        $('spellbookGrid').addEventListener('input', e => {
+          const totalLvl = e.target.dataset.slotsTotal;
+          if (!totalLvl || !character) return;
+          const total = Math.min(9, Math.max(0, Math.round(toNum(e.target.value, 0))));
+          const entry = character.spellcasting.levels[totalLvl];
+          entry.slotsTotal = total;
+          if (entry.slotsExpended > total) entry.slotsExpended = total;
+          renderSpellSlotPips(Number(totalLvl));
+          setDirty(true);
+        });
 
         // Page 1 / Page 2 tab switcher
         $('pageTabs').addEventListener('click', e => {
@@ -4274,6 +5172,7 @@
       // Initialize
       buildCreateAbilitiesGrid();
       buildStaticSheetLists();
+      buildSpellbookShell();
       initMarkdownFields();
       applyLayoutMode();
       bindEvents();

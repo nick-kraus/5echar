@@ -24,7 +24,7 @@ const htmlWithoutScript = html.replace(/<script>[\s\S]*?<\/script>/, '');
 const instrumented =
   'return ' +
   script.trim().replace(
-    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      initMarkdownFields();\n      applyLayoutMode();\n      bindEvents();\n      showStartScreen(false);',
+    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildSpellbookShell();\n      initMarkdownFields();\n      applyLayoutMode();\n      bindEvents();\n      showStartScreen(false);',
     `return {
       FORMAT_ID,
       SCHEMA_VERSION,
@@ -135,9 +135,24 @@ await test('Ability modifiers, multiclass total level, PB scaling, saves, skills
   // Explicit 0 overrides must be honored (not treated as falsy/null)
   c.proficiencyBonusOverride = 0;
   c.combat.initiativeOverride = 0;
+  c.spellcasting.saveDcOverride = 0;
+  c.spellcasting.attackBonusOverride = 0;
   d = api.computeDerived(c);
   assert.equal(d.pb, 0);
   assert.equal(d.initiative, 0);
+  assert.equal(d.spellSaveDc, 0);
+  assert.equal(d.spellAttackBonus, 0);
+
+  // Auto spellcasting stats (level 5 -> PB +3, INT 16 -> +3 => DC 14, Atk +6)
+  c.classes = [{ name: 'Wizard', level: 5 }];
+  c.proficiencyBonusOverride = null;
+  c.spellcasting.saveDcOverride = null;
+  c.spellcasting.attackBonusOverride = null;
+  c.abilities.int = 16;
+  c.spellcasting.ability = 'int';
+  d = api.computeDerived(c);
+  assert.equal(d.spellSaveDc, 14);
+  assert.equal(d.spellAttackBonus, 6);
 });
 
 // 4. Versioned JSON round-trip & backward/forward compatibility
@@ -163,7 +178,7 @@ await test('Canonical JSON round-trip omits derived fields and records ISO-8601 
   assert.equal(reloaded.character.skills.perception, 2);
 });
 
-await test('Backward migration: v1 chains cleanly through v2 to v3', () => {
+await test('Backward migration: v1 chains cleanly through v2 and v3 to v4', () => {
   const v1 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 1,
@@ -182,16 +197,17 @@ await test('Backward migration: v1 chains cleanly through v2 to v3', () => {
   assert.equal(v1.character.abilities.dex, 10);
   assert.equal(v1.character.attacks.length, 3);
   assert.equal(v1.character.details.age, '');
+  assert.equal(v1.character.spellcasting.ability, 'int');
 
   const resaved = api.serializeEnvelope(v1.character, v1.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 3);
+  assert.equal(resaved.schemaVersion, 4);
   assert.deepEqual(resaved.character.classes, [{ name: 'Cleric', level: 7 }]);
   assert.ok(!('className' in resaved.character));
   assert.ok(!('level' in resaved.character));
   assert.equal(resaved.character.customLegacyField, 'keep-me');
 });
 
-await test('Backward migration: v2 upgrades cleanly to v3 adding empty details', () => {
+await test('Backward migration: v2 upgrades cleanly through v3 to v4', () => {
   const v2 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 2,
@@ -203,16 +219,37 @@ await test('Backward migration: v2 upgrades cleanly to v3 adding empty details',
   assert.equal(v2.migratedFrom, 2);
   assert.deepEqual(v2.character.classes, [{ name: 'Wizard', level: 4 }]);
   assert.equal(v2.character.details.organizationName, '');
+  assert.deepEqual(v2.character.spellcasting.cantrips, []);
 
   const resaved = api.serializeEnvelope(v2.character, v2.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 3);
+  assert.equal(resaved.schemaVersion, 4);
   assert.ok('details' in resaved.character);
+  assert.ok('spellcasting' in resaved.character);
 });
 
-await test('Partial v3 JSON backfills missing defaults safely', () => {
-  const partial = api.parseAndLoadJsonText(JSON.stringify({
+await test('Backward migration: v3 upgrades cleanly to v4 adding spellcasting', () => {
+  const v3 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 3,
+    character: {
+      name: 'V3 Hero',
+      classes: [{ name: 'Bard', level: 3 }],
+      details: { age: '29' }
+    }
+  }));
+  assert.equal(v3.migratedFrom, 3);
+  assert.equal(v3.character.details.age, '29');
+  assert.equal(v3.character.spellcasting.levels['1'].slotsTotal, 0);
+
+  const resaved = api.serializeEnvelope(v3.character, v3.preservedEnvelope);
+  assert.equal(resaved.schemaVersion, 4);
+  assert.ok('spellcasting' in resaved.character);
+});
+
+await test('Partial v4 JSON backfills missing defaults safely', () => {
+  const partial = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 4,
     character: { name: 'Partial Hero', abilities: { str: 18 } }
   }));
   assert.equal(partial.character.name, 'Partial Hero');
@@ -221,6 +258,7 @@ await test('Partial v3 JSON backfills missing defaults safely', () => {
   assert.equal(partial.character.abilities.dex, 10);
   assert.equal(partial.character.attacks.length, 3);
   assert.equal(partial.character.details.treasure, '');
+  assert.equal(partial.character.spellcasting.levels['9'].slotsTotal, 0);
 });
 
 await test('Forward compatibility: newer schemaVersion and unknown fields survive round-trip', () => {
@@ -242,7 +280,16 @@ await test('Forward compatibility: newer schemaVersion and unknown fields surviv
       attacks: [{ name: 'Sunblade', atkBonus: '+8', damageType: '1d8+5 radiant', mastery: 'Topple' }],
       currency: { gp: 42, gems: 3 },
       personality: { traits: 'Bold', secret: 'Shh' },
-      details: { age: '32', homeland: 'Waterdeep' }
+      details: { age: '32', homeland: 'Waterdeep' },
+      spellcasting: {
+        className: 'Wizard',
+        ability: 'int',
+        pactSlots: 2,
+        cantrips: [{ name: 'Light', source: 'PHB' }],
+        levels: {
+          '1': { slotsTotal: 4, slotsExpended: 1, note: 'upcast', spells: [{ name: 'Shield', prepared: true, concentration: false }] }
+        }
+      }
     },
     extensions: { homebrew: { spellPoints: 12 } }
   };
@@ -260,6 +307,10 @@ await test('Forward compatibility: newer schemaVersion and unknown fields surviv
   assert.equal(resaved.character.classes[0].hitDie, 10);
   assert.equal(resaved.character.details.age, '32');
   assert.equal(resaved.character.details.homeland, 'Waterdeep');
+  assert.equal(resaved.character.spellcasting.pactSlots, 2);
+  assert.equal(resaved.character.spellcasting.cantrips[0].source, 'PHB');
+  assert.equal(resaved.character.spellcasting.levels['1'].note, 'upcast');
+  assert.equal(resaved.character.spellcasting.levels['1'].spells[0].concentration, false);
   assert.deepEqual(resaved.futureRootKey, { nested: [1, 2, 3] });
   assert.equal(resaved.character.futureCharacterField, 'keep-me');
   assert.equal(resaved.character.abilities.futureStat, 7);
@@ -335,6 +386,22 @@ await test('Sample character (samples/lyra-vance.json) loads cleanly and covers 
   assert.equal(d.skills.investigation, 9, 'Expertise covered (INT +3 + 2×PB +3)');
   assert.equal(d.passivePerception, 14, 'Passive Perception (WIS +1 + PB +3 + 10)');
   assert.equal(d.initiative, 6, 'Initiative override covered (Tactical Wit)');
+  assert.equal(d.spellSaveDc, 14, 'Spell Save DC (8 + PB +3 + INT +3)');
+  assert.equal(d.spellAttackBonus, 6, 'Spell Attack Bonus (PB +3 + INT +3)');
+  assert.equal(c.spellcasting.cantrips.length, 4);
+  assert.equal(c.spellcasting.levels['1'].slotsTotal, 3);
+  assert.equal(c.spellcasting.levels['1'].slotsExpended, 1);
+
+  // Confirm sample spells include full SRD descriptions and omit non-SRD spells
+  const allSampleSpells = [
+    ...c.spellcasting.cantrips,
+    ...Object.values(c.spellcasting.levels).flatMap(lvl => lvl.spells)
+  ];
+  const spellNames = allSampleSpells.map(s => s.name);
+  assert.ok(!spellNames.some(n => /booming blade|absorb elements/i.test(n)), 'No non-SRD spells in sample');
+  for (const sp of allSampleSpells) {
+    assert.ok(sp.school && sp.castingTime && sp.range && sp.description, `Complete details for ${sp.name}`);
+  }
 
   const resaved = api.serializeEnvelope(c, loaded.preservedEnvelope);
   assert.equal(resaved.schemaVersion, api.SCHEMA_VERSION);
@@ -358,6 +425,7 @@ await test('Markdown renderer supports headings, emphasis, lists, quotes, code, 
   const out = api.renderMarkdown(md);
   assert.ok(out.includes('<h3>Feats</h3>'));
   assert.ok(out.includes('<strong>Alert</strong>'));
+  assert.ok(api.renderMarkdown('**no damage from *magic missile***').includes('<strong>no damage from <em>magic missile</em></strong>'));
   assert.ok(out.includes('<em>initiative</em>'));
   assert.ok(out.includes('<del>old</del>'));
   assert.ok(out.includes('<strong><em>crit</em></strong>'));

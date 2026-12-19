@@ -1,8 +1,8 @@
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 3,
-  "appVersion": "1.3.0",
-  "savedAt": "2026-12-18T21:13:31.000Z",
+  "schemaVersion": 4,
+  "appVersion": "1.4.0",
+  "savedAt": "2026-12-18T21:32:31.000Z",
   "character": {
     "name": "Lyra Vance",
     "playerName": "Sample Player",
@@ -126,6 +126,116 @@
       "organizationSymbol": "",
       "additionalFeatures": "**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)",
       "treasure": "- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)"
+    },
+    "spellcasting": {
+      "className": "Wizard",
+      "ability": "int",
+      "saveDcOverride": null,
+      "attackBonusOverride": null,
+      "cantrips": [
+        {
+          "name": "Fire Bolt",
+          "school": "Evocation",
+          "castingTime": "1 action",
+          "range": "120 feet",
+          "components": "V, S",
+          "duration": "Instantaneous",
+          "description": "Make a ranged spell attack at a creature or object within range. On a hit, the target takes **1d10 fire damage** (flammable unattended objects ignite).\n\n- **5th level:** `2d10` · **11th:** `3d10` · **17th:** `4d10`"
+        },
+        {
+          "name": "Ray of Frost",
+          "school": "Evocation",
+          "castingTime": "1 action",
+          "range": "60 feet",
+          "components": "V, S",
+          "duration": "Instantaneous",
+          "description": "A frigid beam strikes toward a creature in range. Make a ranged spell attack; on a hit, it takes **1d8 cold damage** and its speed drops by **10 feet** until the start of your next turn.\n\n- **5th level:** `2d8` · **11th:** `3d8` · **17th:** `4d8`"
+        },
+        {
+          "name": "Mage Hand",
+          "school": "Conjuration",
+          "castingTime": "1 action",
+          "range": "30 feet",
+          "components": "V, S",
+          "duration": "1 minute",
+          "description": "Create a floating spectral hand that lasts until dismissed or moved more than 30 feet from you. As an action, move it up to 30 feet to manipulate objects, open unlocked containers, or pour out a vial (max **10 pounds**). It cannot attack, activate magic items, or carry more than 10 lb."
+        },
+        {
+          "name": "Prestidigitation",
+          "school": "Transmutation",
+          "castingTime": "1 action",
+          "range": "10 feet",
+          "components": "V, S",
+          "duration": "Up to 1 hour",
+          "description": "Perform minor magical tricks (up to three non-instantaneous effects active at once):\n- Harmless sensory effect (sparks, breeze, odor, faint sound)\n- Light or snuff a candle, torch, or small campfire\n- Clean or soil an object up to 1 cubic foot\n- Chill, warm, or flavor nonliving material for 1 hour\n- Make a small mark or symbol appear for 1 hour"
+        }
+      ],
+      "levels": {
+        "1": {
+          "slotsTotal": 3,
+          "slotsExpended": 1,
+          "spells": [
+            {
+              "name": "Shield",
+              "prepared": true,
+              "school": "Abjuration",
+              "castingTime": "1 reaction",
+              "range": "Self",
+              "components": "V, S",
+              "duration": "1 round",
+              "description": "Cast when hit by an attack or targeted by *magic missile*. Until the start of your next turn, gain a **+5 bonus to AC** (including against the triggering attack) and take **no damage from *magic missile***."
+            },
+            {
+              "name": "Magic Missile",
+              "prepared": true,
+              "school": "Evocation",
+              "castingTime": "1 action",
+              "range": "120 feet",
+              "components": "V, S",
+              "duration": "Instantaneous",
+              "description": "Create **3 glowing darts** of magical force. Each strikes a creature of your choice that you can see automatically for **`1d4 + 1` force damage**.\n\n*At Higher Levels:* +1 dart per slot level above 1st."
+            },
+            {
+              "name": "Feather Fall",
+              "prepared": true,
+              "school": "Transmutation",
+              "castingTime": "1 reaction",
+              "range": "60 feet",
+              "components": "V, M (a small feather or piece of down)",
+              "duration": "1 minute",
+              "description": "Choose up to **5 falling creatures** within range. Their rate of descent slows to **60 feet per round** until the spell ends. If a creature lands before the spell ends, it takes no falling damage and lands on its feet."
+            },
+            {
+              "name": "Find Familiar (R)",
+              "prepared": false,
+              "school": "Conjuration",
+              "castingTime": "1 hour",
+              "range": "10 feet",
+              "components": "V, S, M (10 gp charcoal, incense, herbs)",
+              "duration": "Instantaneous",
+              "description": "Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you."
+            },
+            {
+              "name": "Detect Magic (R)",
+              "prepared": false,
+              "school": "Divination",
+              "castingTime": "1 action",
+              "range": "Self",
+              "components": "V, S",
+              "duration": "Concentration, up to 10 minutes",
+              "description": "Sense the presence of magic within **30 feet**. As an action, see a faint aura around any visible creature or object bearing magic and learn its school of magic, if any.\n\n*Blocked by:* 1 ft of stone, 1 in of common metal, thin lead, or 3 ft of wood/dirt."
+            }
+          ]
+        },
+        "2": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "3": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "4": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "5": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "6": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "7": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "8": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "9": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] }
+      }
     }
   },
   "extensions": {}
