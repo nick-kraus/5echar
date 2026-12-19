@@ -24,7 +24,7 @@ const htmlWithoutScript = html.replace(/<script>[\s\S]*?<\/script>/, '');
 const instrumented =
   'return ' +
   script.trim().replace(
-    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      $(\'siteFooter\').textContent = `5echar v${APP_VERSION}`;\n      applyLayoutMode();\n      async function startupInit() {\n        const handledDropbox = await maybeHandleDropboxCallback();\n        if (handledDropbox) return;\n        await hydrateDropboxAuth();\n        const hash = typeof window !== \'undefined\' ? window.location.hash : \'\';\n        if (hash && (hash.startsWith(\'#s=\') || hash.startsWith(\'#u=\'))) {\n          await maybeLoadFromHash();\n          return;\n        }\n        await maybeRestoreSession();\n      }\n\n      bindEvents();\n      showStartScreen(false);\n      startupInit();',
+    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      $(\'siteFooter\').textContent = `5echar v${APP_VERSION}`;\n      applyLayoutMode();\n      async function startupInit() {\n        const handledDropbox = await maybeHandleDropboxCallback();\n        if (handledDropbox) return;\n        await hydrateDropboxAuth();\n        await hydrateGDriveAuth();\n        const hash = typeof window !== \'undefined\' ? window.location.hash : \'\';\n        if (hash && (hash.startsWith(\'#s=\') || hash.startsWith(\'#u=\'))) {\n          await maybeLoadFromHash();\n          return;\n        }\n        await maybeRestoreSession();\n      }\n\n      bindEvents();\n      showStartScreen(false);\n      startupInit();',
     `return {
       FORMAT_ID,
       SCHEMA_VERSION,
@@ -37,6 +37,12 @@ const instrumented =
       getDropboxRedirectUri,
       buildDropboxAuthorizeUrl,
       parseDropboxAuthStorage,
+      GDRIVE_CLIENT_ID,
+      GDRIVE_SCOPE,
+      normalizeGDriveFileName,
+      buildGDriveMultipartBody,
+      parseGDriveAuthStorage,
+      isGDriveTokenValid,
       isValidOfflineHtml,
       resolveOfflineAppHtml,
       LAYOUT_MAP,
@@ -1449,7 +1455,8 @@ await test('Refresh session snapshot round-trips state, active tab, dirty flag, 
     fileName: 'refresh-hero.5echar',
     hasHandle: true,
     fileLastModified: 1700000000000,
-    dropboxPath: '/refresh-hero.5echar'
+    dropboxPath: '/refresh-hero.5echar',
+    gdriveFileId: 'gd_file_1'
   });
   assert.equal(snap.tabId, 'tab_test_1');
   assert.equal(snap.activePage, 4);
@@ -1457,6 +1464,7 @@ await test('Refresh session snapshot round-trips state, active tab, dirty flag, 
   assert.equal(snap.hasHandle, true);
   assert.equal(snap.fileLastModified, 1700000000000);
   assert.equal(snap.dropboxPath, '/refresh-hero.5echar');
+  assert.equal(snap.gdriveFileId, 'gd_file_1');
 
   const parsed = api.parseSessionSnapshot(JSON.stringify(snap));
   assert.deepEqual(parsed, snap);
@@ -1717,6 +1725,52 @@ await test('Dropbox PKCE helpers encode ASCII args, build valid URLs, normalize 
   assert.match(htmlWithoutScript, /<div class="dropbox-modal-backdrop hidden no-print" id="dropboxModalBackdrop"/);
   assert.ok(script.includes('DROPBOX_AUTH_DB_NAME') && script.includes('async function hydrateDropboxAuth()'));
   assert.ok(fs.existsSync(path.resolve(__dirname, '..', 'scripts', 'dev-server.mjs')));
+});
+
+await test('Google Drive helpers build multipart bodies, normalize filenames, validate tokens, and expose UI cleanly', () => {
+  assert.equal(api.GDRIVE_CLIENT_ID, '486014507845-h8bs43pn1qhp2klmopp2qsmku4a14ue0.apps.googleusercontent.com');
+  assert.equal(api.GDRIVE_SCOPE, 'https://www.googleapis.com/auth/drive.file');
+
+  assert.equal(api.normalizeGDriveFileName('Lyra Vance'), 'Lyra Vance.5echar');
+  assert.equal(api.normalizeGDriveFileName('folder/Lyra.5echar'), 'folder-Lyra.5echar');
+  assert.equal(api.normalizeGDriveFileName('legacy.json'), 'legacy.json');
+  assert.equal(api.normalizeGDriveFileName('', 'Sample Hero'), 'sample-hero.5echar');
+
+  const mp = api.buildGDriveMultipartBody(
+    { name: 'lyra.5echar', mimeType: 'application/json', parents: ['folder_1'] },
+    '{"ok":true}',
+    'test_boundary'
+  );
+  assert.equal(mp.contentType, 'multipart/related; boundary=test_boundary');
+  assert.ok(mp.body.includes('--test_boundary\r\n'));
+  assert.ok(mp.body.includes('"parents":["folder_1"]'));
+  assert.ok(mp.body.includes('{"ok":true}'));
+  assert.ok(mp.body.endsWith('--test_boundary--'));
+
+  const stored = api.parseGDriveAuthStorage(JSON.stringify({
+    accessToken: 'gd_tok',
+    expiresAt: 1000000,
+    accountName: 'Jane',
+    accountEmail: 'jane@gmail.com',
+    folderId: 'f_123'
+  }));
+  assert.deepEqual(stored, {
+    accessToken: 'gd_tok',
+    expiresAt: 1000000,
+    accountName: 'Jane',
+    accountEmail: 'jane@gmail.com',
+    folderId: 'f_123'
+  });
+  assert.equal(api.isGDriveTokenValid(stored, 900000), true);
+  assert.equal(api.isGDriveTokenValid(stored, 950000), false, '60s expiry buffer enforced');
+  assert.equal(api.isGDriveTokenValid(stored, 1100000), false);
+  assert.equal(api.parseGDriveAuthStorage('bad json'), null);
+  assert.equal(api.parseGDriveAuthStorage('{}'), null);
+
+  assert.ok(htmlWithoutScript.includes('id="btnOpenGDrive"'));
+  assert.ok(htmlWithoutScript.includes('id="btnStartGDrive"'));
+  assert.match(htmlWithoutScript, /<div class="dropbox-modal-backdrop hidden no-print" id="gdriveModalBackdrop"/);
+  assert.ok(script.includes('GDRIVE_AUTH_DB_NAME') && script.includes('async function hydrateGDriveAuth()'));
 });
 
 await test('Static lint guards: balanced CSS comments/braces, defined CSS vars, unique IDs and function names', () => {
