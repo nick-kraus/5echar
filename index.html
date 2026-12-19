@@ -2319,6 +2319,25 @@
       }
       .dice-drawer { display: none !important; }
       .roll-toast-stack { display: none !important; }
+      .status-modal-backdrop { display: none !important; }
+      .status-strip.is-empty { display: none !important; }
+      .status-strip {
+        border: 0.7pt solid #444 !important;
+        background: #f5f5f5 !important;
+        color: #111 !important;
+        padding: 2px 5px !important;
+        margin-top: 3px !important;
+        font-size: 6.5pt !important;
+      }
+      .status-pill {
+        border: 0.6pt solid #333 !important;
+        background: #fff !important;
+        color: #111 !important;
+        font-size: 6.3pt !important;
+        padding: 0 3px !important;
+      }
+      .status-strip-btn { display: none !important; }
+      .status-warn-pill { display: none !important; }
     }
 
     /* =========================================================================
@@ -2889,6 +2908,263 @@
       color: var(--text-muted);
       font-family: var(--font-mono);
     }
+
+    /* =========================================================================
+       CONDITIONS, EXHAUSTION & CONCENTRATION TRACKER
+       ========================================================================= */
+    .conc-header-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(58, 92, 128, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      max-width: 210px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .conc-header-pill.hidden { display: none; }
+    .conc-header-pill:hover { background: rgba(45, 76, 108, 1); }
+
+    .status-warn-pill {
+      position: absolute;
+      top: 3px;
+      right: 4px;
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 1;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: var(--accent);
+      color: #fff;
+      pointer-events: auto;
+      cursor: help;
+    }
+    .status-warn-pill.hidden { display: none; }
+    .combat-mini-box,
+    .hp-max-line { position: relative; }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 4px 7px;
+      cursor: pointer;
+      min-height: 26px;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .status-strip:hover {
+      border-color: var(--accent);
+      background: var(--bg-panel);
+    }
+    .status-strip-label {
+      font-size: 8.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+    .status-clear-text {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    .status-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 3px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.2;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-panel);
+      color: var(--text-main);
+    }
+    .status-pill.exhaustion {
+      background: #8b261d;
+      border-color: #6e1c15;
+      color: #fff;
+    }
+    .status-pill.concentration {
+      background: #3a5c80;
+      border-color: #2b4560;
+      color: #fff;
+    }
+    .status-pill.condition {
+      background: #efe0c5;
+      border-color: #b48a4e;
+      color: #4f2f0d;
+    }
+    .status-strip-btn {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--accent);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .status-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 16, 10, 0.52);
+      z-index: 70;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .status-modal-backdrop.hidden { display: none; }
+    .status-modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      background: var(--bg-card);
+      border: 2px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .status-modal-head {
+      background: var(--bg-topbar);
+      color: var(--text-topbar);
+      border-bottom: 2px solid var(--accent);
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .status-modal-head h2 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .status-modal-head .btn {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: var(--text-topbar);
+    }
+    .status-modal-body {
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .status-section-title {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 0 0 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .conc-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .conc-row input {
+      flex: 1 1 auto;
+      min-width: 0;
+      background: var(--bg-input);
+      font-size: 12.5px;
+      padding: 5px 8px;
+    }
+    .exhaustion-bar {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+    .ex-btn {
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--bg-panel);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 800;
+      padding: 6px 2px;
+      cursor: pointer;
+    }
+    .ex-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .ex-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .ex-btn.zero.active {
+      background: #4e5b47;
+      border-color: #3f4b39;
+    }
+    .conditions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+      gap: 5px;
+    }
+    .cond-chip {
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--bg-panel);
+      color: var(--text-main);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 7px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.1s ease, border-color 0.1s ease;
+    }
+    .cond-chip:hover { border-color: var(--accent); background: var(--bg-input); }
+    .cond-chip.active {
+      background: #8b261d;
+      border-color: #6e1c15;
+      color: #fff;
+      font-weight: 700;
+    }
+    .status-effects-box {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg-input);
+      padding: 8px 10px;
+      font-size: 11.5px;
+      line-height: 1.38;
+    }
+    .status-effects-box ul {
+      margin: 4px 0 0;
+      padding-left: 16px;
+    }
+    .status-effects-box li { margin-bottom: 2px; }
+    .status-effects-empty {
+      color: var(--text-muted);
+      font-style: italic;
+    }
   </style>
 </head>
 <body>
@@ -2935,6 +3211,7 @@
       </div>
       <span class="file-badge hidden" id="fileBadge" title="Active file linked for in-place Save">Not linked</span>
       <span class="save-status hidden" id="saveStatus">Saved</span>
+      <button type="button" class="conc-header-pill hidden" id="concHeaderBadge" title="Active concentration — click to manage status"></button>
     </div>
     <div class="topbar-right">
       <button type="button" class="btn btn-sm btn-icon hidden" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
@@ -3184,6 +3461,7 @@
                 <span class="micro-label center label-with-roll">Initiative <button type="button" class="mini-roll-btn no-print" id="btnRollInit" title="Roll Initiative (1d20 + Initiative)" aria-label="Roll Initiative"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg></button></span>
               </div>
               <div class="combat-mini-box">
+                <span class="status-warn-pill hidden no-print" id="speedStatusBadge">½</span>
                 <input type="text" id="fieldSpeed" class="big-input" style="font-size:15.5px;" value="30 ft" aria-label="Speed" />
                 <span class="micro-label center">Speed</span>
               </div>
@@ -3192,6 +3470,7 @@
             <div class="box">
               <div class="hp-max-line">
                 <label for="fieldHpMax">Hit Point Maximum</label>
+                <span class="status-warn-pill hidden no-print" id="hpMaxStatusBadge" style="position:static;margin-left:4px;">½</span>
                 <input type="number" id="fieldHpMax" min="0" value="0" />
               </div>
               <input type="number" id="fieldHpCurrent" class="hp-main-input" value="0" aria-label="Current Hit Points" />
@@ -3225,6 +3504,15 @@
                 </div>
                 <span class="micro-label center">Death Saves</span>
               </div>
+            </div>
+
+            <!-- Compact Status Strip (Conditions / Exhaustion / Concentration; hidden in print when empty) -->
+            <div class="status-strip is-empty" id="statusStrip" role="button" tabindex="0" aria-label="Manage conditions, exhaustion, and concentration">
+              <span class="status-strip-label">Status</span>
+              <div class="status-pills" id="statusPills">
+                <span class="status-clear-text">Clear</span>
+              </div>
+              <span class="status-strip-btn no-print">Edit</span>
             </div>
           </div>
         </div>
@@ -3499,7 +3787,41 @@
   <!-- Semi-transparent Roll Result Popup (screen only; click to open Dice Drawer) -->
   <div class="roll-toast-stack no-print" id="rollToastStack" aria-live="polite"></div>
 
-  <script type="application/json" id="embeddedSampleData">{"format":"dnd5e-character-sheet","schemaVersion":5,"appVersion":"1.5.0","savedAt":"2026-12-18T21:32:31.000Z","character":{"name":"Lyra Vance","playerName":"Sample Player","classes":[{"name":"Fighter","level":3},{"name":"Wizard","level":2}],"background":"Sage","race":"High Elf","alignment":"NG","xp":6500,"inspiration":true,"proficiencyBonusOverride":null,"abilities":{"str":12,"dex":16,"con":14,"int":16,"wis":12,"cha":8},"savingThrows":{"str":true,"dex":false,"con":true,"int":false,"wis":false,"cha":false},"savingThrowOverrides":{},"skills":{"acrobatics":1,"animal_handling":0,"arcana":1,"athletics":0,"deception":0,"history":1,"insight":0,"intimidation":0,"investigation":2,"medicine":0,"nature":0,"perception":1,"performance":0,"persuasion":0,"religion":0,"sleight_of_hand":0,"stealth":1,"survival":0},"skillOverrides":{},"otherProficiencies":"**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan","combat":{"ac":19,"initiativeOverride":6,"speed":"30 ft","hpMax":40,"hpCurrent":34,"hpTemp":5,"hitDiceTotal":"3d10 + 2d6","hitDiceCurrent":"2d10 + 2d6","deathSaves":{"successes":2,"failures":1}},"attacks":[{"name":"Rapier +1","atkBonus":"+7","damageType":"1d8+4 piercing"},{"name":"Longbow","atkBonus":"+6","damageType":"1d8+3 piercing"},{"name":"Fire Bolt","atkBonus":"+6","damageType":"2d10 fire"},{"name":"Magic Missile","atkBonus":"Auto","damageType":"3 × (1d4+1) force"}],"attacksNotes":"**Fighting Style — Dueling:** +2 damage when wielding a melee weapon in one hand.\n**Spell Save DC:** 14 (INT) · **Spell Attack:** +6\n*Reaction:* `Shield` (+5 AC until start of next turn).","currency":{"cp":15,"sp":40,"ep":5,"gp":125,"pp":2},"equipment":"- **Breastplate** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- **Rapier +1** (*finesse*)\n- **Longbow** & 20 Arrows\n- **Ring of Protection** (*attuned*)\n- Spellbook & Component Pouch\n- Explorer's Pack\n- 2× Potion of Healing","personality":{"traits":"I analyze every battlefield like a chessboard before drawing my blade.","ideals":"Knowledge and discipline together can protect the innocent.","bonds":"My academy mentor vanished seeking an ancient Netherese vault.","flaws":"I sometimes overthink simple problems and hesitate to act."},"featuresAndTraits":"### High Elf Traits\n- **Darkvision** (60 ft)\n- **Fey Ancestry** — advantage vs. charmed; immune to magical sleep\n- **Trance** (4 hours of meditation)\n\n### Fighter (Battle Master 3)\n- **Second Wind** — Bonus Action, `1d10+3` HP (*1/Short Rest*)\n- **Action Surge** (*1/Short Rest*)\n- **Maneuvers** (`4d8`): Riposte, Precision Attack, Trip Attack\n\n### Wizard (War Magic 2)\n- **Arcane Recovery** — recover 1 lvl of slots (*1/Long Rest*)\n- **Tactical Wit** — +INT mod to Initiative *(override +6 active)*\n- **Arcane Deflection** — Reaction: `+2 AC` or `+4 Save`","details":{"age":"118","height":"5'7\"","weight":"132 lb","eyes":"Amber","skin":"Fair","hair":"Silver-blonde","appearance":"Wears a neatly tailored **slate-blue surcoat** over her breastplate, with her spellbook chained at her hip and an ornate *silver-inlaid rapier* at her side.","portrait":"","backstory":"### Evereska & the Academy\nTrained initially in the ceremonial bladeschools of **Evereska**, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\n### The Missing Mentor\nWhen her mentor **Archmage Seren** vanished while charting an ancient *Netherese vault*, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.\n\n> \"Prepare the board before the first blade is drawn.\"","allies":"- **Order of the Gilded Quill** — academy scholars\n- **Captain Maeve Harlan** — Phandalin town watch\n- **Barnaby** — anxious owlbear-loving cartographer","organizationName":"The Harpers","organizationSymbol":"","additionalFeatures":"**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)","treasure":"- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)"},"spellcasting":{"className":"Wizard","ability":"int","saveDcOverride":null,"attackBonusOverride":null,"cantrips":[{"name":"Fire Bolt","school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Make a ranged spell attack at a creature or object within range. On a hit, the target takes **1d10 fire damage** (flammable unattended objects ignite).\n\n- **5th level:** `2d10` · **11th:** `3d10` · **17th:** `4d10`"},{"name":"Ray of Frost","school":"Evocation","castingTime":"1 action","range":"60 feet","components":"V, S","duration":"Instantaneous","description":"A frigid beam strikes toward a creature in range. Make a ranged spell attack; on a hit, it takes **1d8 cold damage** and its speed drops by **10 feet** until the start of your next turn.\n\n- **5th level:** `2d8` · **11th:** `3d8` · **17th:** `4d8`"},{"name":"Mage Hand","school":"Conjuration","castingTime":"1 action","range":"30 feet","components":"V, S","duration":"1 minute","description":"Create a floating spectral hand that lasts until dismissed or moved more than 30 feet from you. As an action, move it up to 30 feet to manipulate objects, open unlocked containers, or pour out a vial (max **10 pounds**). It cannot attack, activate magic items, or carry more than 10 lb."},{"name":"Prestidigitation","school":"Transmutation","castingTime":"1 action","range":"10 feet","components":"V, S","duration":"Up to 1 hour","description":"Perform minor magical tricks (up to three non-instantaneous effects active at once):\n- Harmless sensory effect (sparks, breeze, odor, faint sound)\n- Light or snuff a candle, torch, or small campfire\n- Clean or soil an object up to 1 cubic foot\n- Chill, warm, or flavor nonliving material for 1 hour\n- Make a small mark or symbol appear for 1 hour"}],"levels":{"1":{"slotsTotal":3,"slotsExpended":1,"spells":[{"name":"Shield","prepared":true,"school":"Abjuration","castingTime":"1 reaction","range":"Self","components":"V, S","duration":"1 round","description":"Cast when hit by an attack or targeted by *magic missile*. Until the start of your next turn, gain a **+5 bonus to AC** (including against the triggering attack) and take **no damage from *magic missile***."},{"name":"Magic Missile","prepared":true,"school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Create **3 glowing darts** of magical force. Each strikes a creature of your choice that you can see automatically for **`1d4 + 1` force damage**.\n\n*At Higher Levels:* +1 dart per slot level above 1st."},{"name":"Feather Fall","prepared":true,"school":"Transmutation","castingTime":"1 reaction","range":"60 feet","components":"V, M (a small feather or piece of down)","duration":"1 minute","description":"Choose up to **5 falling creatures** within range. Their rate of descent slows to **60 feet per round** until the spell ends. If a creature lands before the spell ends, it takes no falling damage and lands on its feet."},{"name":"Find Familiar (R)","prepared":false,"school":"Conjuration","castingTime":"1 hour","range":"10 feet","components":"V, S, M (10 gp charcoal, incense, herbs)","duration":"Instantaneous","description":"Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you."},{"name":"Detect Magic (R)","prepared":false,"school":"Divination","castingTime":"1 action","range":"Self","components":"V, S","duration":"Concentration, up to 10 minutes","description":"Sense the presence of magic within **30 feet**. As an action, see a faint aura around any visible creature or object bearing magic and learn its school of magic, if any.\n\n*Blocked by:* 1 ft of stone, 1 in of common metal, thin lead, or 3 ft of wood/dirt."}]},"2":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"3":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"4":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"5":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"6":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"7":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"8":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"9":{"slotsTotal":0,"slotsExpended":0,"spells":[]}}}},"extensions":{}}</script>
+  <!-- Conditions, Exhaustion & Concentration Modal (screen only) -->
+  <div class="status-modal-backdrop hidden no-print" id="statusModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="statusModalTitle">
+    <div class="status-modal">
+      <div class="status-modal-head">
+        <h2 id="statusModalTitle">Status, Exhaustion &amp; Concentration</h2>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button type="button" class="btn btn-xs" id="btnClearAllStatus" title="Clear exhaustion, conditions, and concentration">Clear All</button>
+          <button type="button" class="btn btn-xs" id="btnCloseStatusModal" aria-label="Close status modal">×</button>
+        </div>
+      </div>
+      <div class="status-modal-body">
+        <div>
+          <div class="status-section-title"><span>Concentration</span></div>
+          <div class="conc-row">
+            <input type="text" id="fieldConcentration" placeholder="e.g. Detect Magic, Shield of Faith…" aria-label="Concentration spell or effect" />
+            <button type="button" class="btn btn-sm" id="btnClearConcentration">Clear</button>
+          </div>
+        </div>
+        <div>
+          <div class="status-section-title">
+            <span>Exhaustion (5e 2014 — cumulative)</span>
+            <span id="exhaustionLevelLabel" style="color:var(--accent);font-weight:800;">Level 0</span>
+          </div>
+          <div class="exhaustion-bar" id="exhaustionBar"></div>
+        </div>
+        <div>
+          <div class="status-section-title"><span>Conditions (SRD 5.1)</span></div>
+          <div class="conditions-grid" id="conditionsGrid"></div>
+        </div>
+        <div class="status-effects-box" id="statusEffectsBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" id="embeddedSampleData">{"format":"dnd5e-character-sheet","schemaVersion":6,"appVersion":"1.6.0","savedAt":"2026-12-18T21:32:31.000Z","character":{"name":"Lyra Vance","playerName":"Sample Player","classes":[{"name":"Fighter","level":3},{"name":"Wizard","level":2}],"background":"Sage","race":"High Elf","alignment":"NG","xp":6500,"inspiration":true,"proficiencyBonusOverride":null,"abilities":{"str":12,"dex":16,"con":14,"int":16,"wis":12,"cha":8},"savingThrows":{"str":true,"dex":false,"con":true,"int":false,"wis":false,"cha":false},"savingThrowOverrides":{},"skills":{"acrobatics":1,"animal_handling":0,"arcana":1,"athletics":0,"deception":0,"history":1,"insight":0,"intimidation":0,"investigation":2,"medicine":0,"nature":0,"perception":1,"performance":0,"persuasion":0,"religion":0,"sleight_of_hand":0,"stealth":1,"survival":0},"skillOverrides":{},"otherProficiencies":"**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan","combat":{"ac":19,"initiativeOverride":6,"speed":"30 ft","hpMax":40,"hpCurrent":34,"hpTemp":5,"hitDiceTotal":"3d10 + 2d6","hitDiceCurrent":"2d10 + 2d6","deathSaves":{"successes":2,"failures":1}},"attacks":[{"name":"Rapier +1","atkBonus":"+7","damageType":"1d8+4 piercing"},{"name":"Longbow","atkBonus":"+6","damageType":"1d8+3 piercing"},{"name":"Fire Bolt","atkBonus":"+6","damageType":"2d10 fire"},{"name":"Magic Missile","atkBonus":"Auto","damageType":"3 × (1d4+1) force"}],"attacksNotes":"**Fighting Style — Dueling:** +2 damage when wielding a melee weapon in one hand.\n**Spell Save DC:** 14 (INT) · **Spell Attack:** +6\n*Reaction:* `Shield` (+5 AC until start of next turn).","currency":{"cp":15,"sp":40,"ep":5,"gp":125,"pp":2},"equipment":"- **Breastplate** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- **Rapier +1** (*finesse*)\n- **Longbow** & 20 Arrows\n- **Ring of Protection** (*attuned*)\n- Spellbook & Component Pouch\n- Explorer's Pack\n- 2× Potion of Healing","personality":{"traits":"I analyze every battlefield like a chessboard before drawing my blade.","ideals":"Knowledge and discipline together can protect the innocent.","bonds":"My academy mentor vanished seeking an ancient Netherese vault.","flaws":"I sometimes overthink simple problems and hesitate to act."},"featuresAndTraits":"### High Elf Traits\n- **Darkvision** (60 ft)\n- **Fey Ancestry** — advantage vs. charmed; immune to magical sleep\n- **Trance** (4 hours of meditation)\n\n### Fighter (Battle Master 3)\n- **Second Wind** — Bonus Action, `1d10+3` HP (*1/Short Rest*)\n- **Action Surge** (*1/Short Rest*)\n- **Maneuvers** (`4d8`): Riposte, Precision Attack, Trip Attack\n\n### Wizard (War Magic 2)\n- **Arcane Recovery** — recover 1 lvl of slots (*1/Long Rest*)\n- **Tactical Wit** — +INT mod to Initiative *(override +6 active)*\n- **Arcane Deflection** — Reaction: `+2 AC` or `+4 Save`","details":{"age":"118","height":"5'7\"","weight":"132 lb","eyes":"Amber","skin":"Fair","hair":"Silver-blonde","appearance":"Wears a neatly tailored **slate-blue surcoat** over her breastplate, with her spellbook chained at her hip and an ornate *silver-inlaid rapier* at her side.","portrait":"","backstory":"### Evereska & the Academy\nTrained initially in the ceremonial bladeschools of **Evereska**, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\n### The Missing Mentor\nWhen her mentor **Archmage Seren** vanished while charting an ancient *Netherese vault*, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.\n\n> \"Prepare the board before the first blade is drawn.\"","allies":"- **Order of the Gilded Quill** — academy scholars\n- **Captain Maeve Harlan** — Phandalin town watch\n- **Barnaby** — anxious owlbear-loving cartographer","organizationName":"The Harpers","organizationSymbol":"","additionalFeatures":"**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)","treasure":"- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)"},"spellcasting":{"className":"Wizard","ability":"int","saveDcOverride":null,"attackBonusOverride":null,"cantrips":[{"name":"Fire Bolt","school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Make a ranged spell attack at a creature or object within range. On a hit, the target takes **1d10 fire damage** (flammable unattended objects ignite).\n\n- **5th level:** `2d10` · **11th:** `3d10` · **17th:** `4d10`"},{"name":"Ray of Frost","school":"Evocation","castingTime":"1 action","range":"60 feet","components":"V, S","duration":"Instantaneous","description":"A frigid beam strikes toward a creature in range. Make a ranged spell attack; on a hit, it takes **1d8 cold damage** and its speed drops by **10 feet** until the start of your next turn.\n\n- **5th level:** `2d8` · **11th:** `3d8` · **17th:** `4d8`"},{"name":"Mage Hand","school":"Conjuration","castingTime":"1 action","range":"30 feet","components":"V, S","duration":"1 minute","description":"Create a floating spectral hand that lasts until dismissed or moved more than 30 feet from you. As an action, move it up to 30 feet to manipulate objects, open unlocked containers, or pour out a vial (max **10 pounds**). It cannot attack, activate magic items, or carry more than 10 lb."},{"name":"Prestidigitation","school":"Transmutation","castingTime":"1 action","range":"10 feet","components":"V, S","duration":"Up to 1 hour","description":"Perform minor magical tricks (up to three non-instantaneous effects active at once):\n- Harmless sensory effect (sparks, breeze, odor, faint sound)\n- Light or snuff a candle, torch, or small campfire\n- Clean or soil an object up to 1 cubic foot\n- Chill, warm, or flavor nonliving material for 1 hour\n- Make a small mark or symbol appear for 1 hour"}],"levels":{"1":{"slotsTotal":3,"slotsExpended":1,"spells":[{"name":"Shield","prepared":true,"school":"Abjuration","castingTime":"1 reaction","range":"Self","components":"V, S","duration":"1 round","description":"Cast when hit by an attack or targeted by *magic missile*. Until the start of your next turn, gain a **+5 bonus to AC** (including against the triggering attack) and take **no damage from *magic missile***."},{"name":"Magic Missile","prepared":true,"school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Create **3 glowing darts** of magical force. Each strikes a creature of your choice that you can see automatically for **`1d4 + 1` force damage**.\n\n*At Higher Levels:* +1 dart per slot level above 1st."},{"name":"Feather Fall","prepared":true,"school":"Transmutation","castingTime":"1 reaction","range":"60 feet","components":"V, M (a small feather or piece of down)","duration":"1 minute","description":"Choose up to **5 falling creatures** within range. Their rate of descent slows to **60 feet per round** until the spell ends. If a creature lands before the spell ends, it takes no falling damage and lands on its feet."},{"name":"Find Familiar (R)","prepared":false,"school":"Conjuration","castingTime":"1 hour","range":"10 feet","components":"V, S, M (10 gp charcoal, incense, herbs)","duration":"Instantaneous","description":"Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you."},{"name":"Detect Magic (R)","prepared":false,"school":"Divination","castingTime":"1 action","range":"Self","components":"V, S","duration":"Concentration, up to 10 minutes","description":"Sense the presence of magic within **30 feet**. As an action, see a faint aura around any visible creature or object bearing magic and learn its school of magic, if any.\n\n*Blocked by:* 1 ft of stone, 1 in of common metal, thin lead, or 3 ft of wood/dirt."}]},"2":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"3":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"4":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"5":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"6":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"7":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"8":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"9":{"slotsTotal":0,"slotsExpended":0,"spells":[]}}},"status":{"exhaustion":0,"conditions":[],"concentration":""}},"extensions":{}}</script>
 
   <!-- =========================================================================
        APPLICATION SCRIPT (NO localStorage — VERSIONED JSON + FILE SYSTEM API)
@@ -3512,8 +3834,8 @@
          1. SCHEMA CONSTANTS & 5E REFERENCE DATA
          ----------------------------------------------------------------------- */
       const FORMAT_ID = 'dnd5e-character-sheet';
-      const SCHEMA_VERSION = 5;
-      const APP_VERSION = '1.5.0';
+      const SCHEMA_VERSION = 6;
+      const APP_VERSION = '1.6.0';
 
       const ABILITIES = [
         { key: 'str', name: 'Strength', abbr: 'STR' },
@@ -3789,8 +4111,87 @@
               skillOverrides: isPlainObject(oldChar.skillOverrides) ? oldChar.skillOverrides : {}
             }
           };
+        },
+        5: env => {
+          const oldChar = isPlainObject(env.character) ? env.character : {};
+          return {
+            ...env,
+            schemaVersion: 6,
+            character: {
+              ...oldChar,
+              status: isPlainObject(oldChar.status) ? oldChar.status : {}
+            }
+          };
         }
       };
+
+      const EXHAUSTION_EFFECTS = [
+        'Disadvantage on ability checks',
+        'Speed halved',
+        'Disadvantage on attack rolls and saving throws',
+        'Hit point maximum halved',
+        'Speed reduced to 0',
+        'Death'
+      ];
+
+      const CONDITIONS = [
+        { id: 'blinded', name: 'Blinded', zeroSpeed: false, summary: "Can't see; auto-fails sight checks. Attacks vs. you have advantage; your attacks have disadvantage." },
+        { id: 'charmed', name: 'Charmed', zeroSpeed: false, summary: "Can't attack or target the charmer with harmful effects. Charmer has advantage on social checks against you." },
+        { id: 'deafened', name: 'Deafened', zeroSpeed: false, summary: "Can't hear; automatically fails ability checks that require hearing." },
+        { id: 'frightened', name: 'Frightened', zeroSpeed: false, summary: 'Disadvantage on ability checks and attacks while source is in sight; cannot willingly move closer to it.' },
+        { id: 'grappled', name: 'Grappled', zeroSpeed: true, summary: 'Speed becomes 0 (cannot benefit from speed bonuses). Ends if grappler is incapacitated or forced apart.' },
+        { id: 'incapacitated', name: 'Incapacitated', zeroSpeed: false, summary: "Can't take actions or reactions." },
+        { id: 'invisible', name: 'Invisible', zeroSpeed: false, summary: 'Heavily obscured and impossible to see without special sense. Your attacks have advantage; attacks vs. you have disadvantage.' },
+        { id: 'paralyzed', name: 'Paralyzed', zeroSpeed: true, summary: "Incapacitated; can't move or speak; auto-fails STR/DEX saves. Attacks have advantage; hits within 5 ft are critical." },
+        { id: 'petrified', name: 'Petrified', zeroSpeed: true, summary: "Turned to stone; incapacitated; can't move/speak; weight ×10; auto-fails STR/DEX saves; resistance to all damage; immune to poison/disease." },
+        { id: 'poisoned', name: 'Poisoned', zeroSpeed: false, summary: 'Disadvantage on attack rolls and ability checks.' },
+        { id: 'prone', name: 'Prone', zeroSpeed: false, summary: 'Crawl or spend half speed to stand. Disadvantage on attacks. Melee attacks within 5 ft have advantage; farther attacks have disadvantage.' },
+        { id: 'restrained', name: 'Restrained', zeroSpeed: true, summary: 'Speed becomes 0; disadvantage on attack rolls and DEX saves; attacks against you have advantage.' },
+        { id: 'stunned', name: 'Stunned', zeroSpeed: true, summary: "Incapacitated; can't move; falters speech; auto-fails STR/DEX saves; attacks against you have advantage." },
+        { id: 'unconscious', name: 'Unconscious', zeroSpeed: true, summary: "Incapacitated; can't move/speak; drops held items; falls prone; auto-fails STR/DEX saves; attacks have advantage; hits within 5 ft are critical." }
+      ];
+
+      function createDefaultStatus() {
+        return {
+          exhaustion: 0,
+          conditions: [],
+          concentration: ''
+        };
+      }
+
+      function computeStatusEffects(status) {
+        const st = isPlainObject(status) ? status : createDefaultStatus();
+        const exhaustion = Math.min(6, Math.max(0, Math.round(toNum(st.exhaustion, 0))));
+        const condList = Array.isArray(st.conditions) ? st.conditions.filter(Boolean) : [];
+        const concentration = String(st.concentration ?? '').trim();
+
+        const conditionItems = condList.map(id => {
+          const def = CONDITIONS.find(c => c.id === id);
+          return def
+            ? { id: def.id, name: def.name, summary: def.summary, zeroSpeed: def.zeroSpeed }
+            : { id: String(id), name: String(id), summary: 'Custom / unrecognized condition.', zeroSpeed: false };
+        });
+
+        let speedHint = null;
+        if (exhaustion >= 5 || conditionItems.some(c => c.zeroSpeed)) {
+          speedHint = 'zero';
+        } else if (exhaustion >= 2) {
+          speedHint = 'half';
+        }
+        const hpMaxHint = exhaustion >= 4 ? 'half' : null;
+        const exhaustionLines = EXHAUSTION_EFFECTS.slice(0, exhaustion);
+        const isActive = exhaustion > 0 || conditionItems.length > 0 || concentration.length > 0;
+
+        return {
+          exhaustion,
+          concentration,
+          conditionItems,
+          exhaustionLines,
+          speedHint,
+          hpMaxHint,
+          isActive
+        };
+      }
 
       function createDefaultSpellcasting() {
         const levels = {};
@@ -3873,7 +4274,8 @@
             additionalFeatures: '',
             treasure: ''
           },
-          spellcasting: createDefaultSpellcasting()
+          spellcasting: createDefaultSpellcasting(),
+          status: createDefaultStatus()
         };
       }
 
@@ -3890,6 +4292,20 @@
         const srcDetails = isPlainObject(src.details) ? src.details : {};
         const srcSpell = isPlainObject(src.spellcasting) ? src.spellcasting : {};
         const srcLevels = isPlainObject(srcSpell.levels) ? srcSpell.levels : {};
+        const srcStatus = isPlainObject(src.status) ? src.status : {};
+        const rawConditions = Array.isArray(srcStatus.conditions) ? srcStatus.conditions : [];
+        const seenConds = new Set();
+        const conditions = [];
+        rawConditions.forEach(c => {
+          const val = String(c ?? '').trim();
+          if (!val) return;
+          const lower = val.toLowerCase();
+          const normalized = CONDITIONS.some(def => def.id === lower) ? lower : val;
+          if (!seenConds.has(normalized)) {
+            seenConds.add(normalized);
+            conditions.push(normalized);
+          }
+        });
 
         const validSpellAb = ['int', 'wis', 'cha'].includes(srcSpell.ability) ? srcSpell.ability : 'int';
         const normalizeSpellDetails = entry => ({
@@ -4055,6 +4471,12 @@
             attackBonusOverride: toNullableNum(srcSpell.attackBonusOverride),
             cantrips,
             levels
+          },
+          status: {
+            ...deepClone(srcStatus),
+            exhaustion: Math.min(6, Math.max(0, Math.round(toNum(srcStatus.exhaustion, 0)))),
+            conditions,
+            concentration: String(srcStatus.concentration ?? '')
           }
         };
       }
@@ -4228,6 +4650,12 @@
                 name: sp.name
               })),
               levels: mergedSpellLevels
+            },
+            status: {
+              ...(isPlainObject(baseChar.status) ? deepClone(baseChar.status) : {}),
+              exhaustion: char.status.exhaustion,
+              conditions: [...char.status.conditions],
+              concentration: char.status.concentration
             }
           },
           extensions: isPlainObject(baseEnv.extensions) ? baseEnv.extensions : {}
@@ -5489,6 +5917,134 @@
       }
 
       /* Page 3: Classic 3-column Spellbook (0-2 | 3-5 | 6-9) */
+      function buildStatusModal() {
+        const exBar = $('exhaustionBar');
+        if (exBar) {
+          exBar.innerHTML = [0, 1, 2, 3, 4, 5, 6].map(lvl => {
+            const title = lvl === 0
+              ? 'No exhaustion'
+              : `Level ${lvl}: ${EXHAUSTION_EFFECTS[lvl - 1]} (cumulative)`;
+            return `<button type="button" class="ex-btn${lvl === 0 ? ' zero' : ''}" data-ex-level="${lvl}" title="${escHtml(title)}">${lvl}</button>`;
+          }).join('');
+        }
+        const grid = $('conditionsGrid');
+        if (grid) {
+          grid.innerHTML = CONDITIONS.map(c =>
+            `<button type="button" class="cond-chip" data-cond-id="${c.id}" title="${escHtml(c.summary)}">${escHtml(c.name)}</button>`
+          ).join('');
+        }
+      }
+
+      function renderStatusUI() {
+        if (!character) return;
+        const st = character.status || createDefaultStatus();
+        const fx = computeStatusEffects(st);
+
+        // Topbar Concentration badge (visible across all tabs)
+        const concTop = $('concHeaderBadge');
+        if (concTop) {
+          if (fx.concentration) {
+            concTop.textContent = `Conc: ${fx.concentration}`;
+            concTop.classList.remove('hidden');
+          } else {
+            concTop.classList.add('hidden');
+          }
+        }
+
+        // Non-destructive speed / HP max reminder pills
+        const spdBadge = $('speedStatusBadge');
+        if (spdBadge) {
+          if (fx.speedHint === 'zero') {
+            spdBadge.textContent = '0';
+            spdBadge.title = 'Effective speed is 0 due to active exhaustion or condition (base value preserved).';
+            spdBadge.classList.remove('hidden');
+          } else if (fx.speedHint === 'half') {
+            spdBadge.textContent = '½';
+            spdBadge.title = 'Effective speed is halved due to Exhaustion level 2+ (base value preserved).';
+            spdBadge.classList.remove('hidden');
+          } else {
+            spdBadge.classList.add('hidden');
+          }
+        }
+        const hpBadge = $('hpMaxStatusBadge');
+        if (hpBadge) {
+          if (fx.hpMaxHint === 'half') {
+            hpBadge.textContent = '½';
+            hpBadge.title = 'Effective HP maximum is halved due to Exhaustion level 4+ (base value preserved).';
+            hpBadge.classList.remove('hidden');
+          } else {
+            hpBadge.classList.add('hidden');
+          }
+        }
+
+        // Compact Status Strip in Combat Vitals (omitted in print when empty!)
+        const strip = $('statusStrip');
+        const pills = $('statusPills');
+        if (strip && pills) {
+          strip.classList.toggle('is-empty', !fx.isActive);
+          if (!fx.isActive) {
+            pills.innerHTML = '<span class="status-clear-text">Clear</span>';
+          } else {
+            const parts = [];
+            if (fx.exhaustion > 0) {
+              parts.push(`<span class="status-pill exhaustion">Exh ${fx.exhaustion}</span>`);
+            }
+            if (fx.concentration) {
+              parts.push(`<span class="status-pill concentration">Conc: ${escHtml(fx.concentration)}</span>`);
+            }
+            fx.conditionItems.forEach(c => {
+              parts.push(`<span class="status-pill condition">${escHtml(c.name)}</span>`);
+            });
+            pills.innerHTML = parts.join('');
+          }
+        }
+
+        // Sync Modal Controls
+        const concInput = $('fieldConcentration');
+        if (concInput && document.activeElement !== concInput) {
+          concInput.value = st.concentration || '';
+        }
+        const exLabel = $('exhaustionLevelLabel');
+        if (exLabel) exLabel.textContent = `Level ${fx.exhaustion}`;
+        document.querySelectorAll('[data-ex-level]').forEach(btn => {
+          const active = Number(btn.dataset.exLevel) === fx.exhaustion;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        const activeIds = new Set(st.conditions || []);
+        document.querySelectorAll('[data-cond-id]').forEach(btn => {
+          const active = activeIds.has(btn.dataset.condId);
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+
+        const fxBox = $('statusEffectsBox');
+        if (fxBox) {
+          if (!fx.isActive) {
+            fxBox.innerHTML = '<div class="status-effects-empty">No active exhaustion, conditions, or concentration.</div>';
+          } else {
+            const lines = [];
+            if (fx.concentration) {
+              lines.push(`<li><strong>Concentrating on:</strong> ${escHtml(fx.concentration)} <em>(CON save on damage: DC 10 or half damage, whichever is higher)</em></li>`);
+            }
+            fx.exhaustionLines.forEach((txt, i) => {
+              lines.push(`<li><strong>Exhaustion ${i + 1}:</strong> ${escHtml(txt)}</li>`);
+            });
+            fx.conditionItems.forEach(c => {
+              lines.push(`<li><strong>${escHtml(c.name)}:</strong> ${escHtml(c.summary)}</li>`);
+            });
+            fxBox.innerHTML = `<strong>Active Effects</strong><ul>${lines.join('')}</ul>`;
+          }
+        }
+      }
+
+      function setStatusModalOpen(open) {
+        const backdrop = $('statusModalBackdrop');
+        if (!backdrop) return;
+        backdrop.classList.toggle('hidden', !open);
+        if (open) renderStatusUI();
+      }
+
       function buildSpellbookShell() {
         const colGroups = [[0, 1, 2], [3, 4, 5], [6, 7, 8, 9]];
         $('spellbookGrid').innerHTML = colGroups.map(lvls => `
@@ -5883,6 +6439,7 @@
         renderClassRows();
         renderAttacks();
         renderAllSpellLevels();
+        renderStatusUI();
         updateDerivedDOM();
         syncPrintMirrors();
       }
@@ -5923,6 +6480,8 @@
         $('btnFileMenu').setAttribute('aria-expanded', 'false');
         $('saveStatus').classList.add('hidden');
         $('fileBadge').classList.add('hidden');
+        $('concHeaderBadge').classList.add('hidden');
+        setStatusModalOpen(false);
         updateUndoRedoButtons();
         $('startChoiceView').classList.toggle('hidden', openCreateForm);
         $('createCharacterForm').classList.toggle('hidden', !openCreateForm);
@@ -6377,6 +6936,58 @@
           setDirty(true);
         });
 
+        const openStatus = () => { if (character) setStatusModalOpen(true); };
+        $('statusStrip').addEventListener('click', openStatus);
+        $('statusStrip').addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openStatus();
+          }
+        });
+        $('concHeaderBadge').addEventListener('click', openStatus);
+        $('btnCloseStatusModal').addEventListener('click', () => setStatusModalOpen(false));
+        $('statusModalBackdrop').addEventListener('click', e => {
+          if (e.target === $('statusModalBackdrop')) setStatusModalOpen(false);
+        });
+        $('fieldConcentration').addEventListener('input', e => {
+          if (!character) return;
+          character.status.concentration = e.target.value;
+          renderStatusUI();
+          setDirty(true);
+        });
+        $('btnClearConcentration').addEventListener('click', () => {
+          if (!character) return;
+          character.status.concentration = '';
+          $('fieldConcentration').value = '';
+          renderStatusUI();
+          setDirty(true, undefined, { immediate: true });
+        });
+        $('btnClearAllStatus').addEventListener('click', () => {
+          if (!character) return;
+          character.status = createDefaultStatus();
+          $('fieldConcentration').value = '';
+          renderStatusUI();
+          setDirty(true, undefined, { immediate: true });
+        });
+        $('exhaustionBar').addEventListener('click', e => {
+          const btn = e.target.closest('[data-ex-level]');
+          if (!btn || !character) return;
+          character.status.exhaustion = Number(btn.dataset.exLevel);
+          renderStatusUI();
+          setDirty(true, undefined, { immediate: true });
+        });
+        $('conditionsGrid').addEventListener('click', e => {
+          const btn = e.target.closest('[data-cond-id]');
+          if (!btn || !character) return;
+          const id = btn.dataset.condId;
+          const list = character.status.conditions;
+          const idx = list.indexOf(id);
+          if (idx >= 0) list.splice(idx, 1);
+          else list.push(id);
+          renderStatusUI();
+          setDirty(true, undefined, { immediate: true });
+        });
+
         // Page 1 / Page 2 tab switcher
         $('pageTabs').addEventListener('click', e => {
           const btn = e.target.closest('.page-tab-btn');
@@ -6729,6 +7340,7 @@
             $('classPopover').classList.add('hidden');
             closeAllProfOverrides();
             setFileMenuOpen(false);
+            setStatusModalOpen(false);
             setDiceDrawerOpen(false);
             clearRollToast();
           }
@@ -6757,6 +7369,7 @@
       // Initialize
       buildCreateAbilitiesGrid();
       buildStaticSheetLists();
+      buildStatusModal();
       buildSpellbookShell();
       initMarkdownFields();
       applyLayoutMode();

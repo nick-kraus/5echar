@@ -17,6 +17,7 @@ Push `index.html` to a GitHub repository and enable **Settings → Pages** servi
 - **Create New Character**: Enter basic Page 1 info (Name, Class, Level, Race, Background, Player Name, Alignment, HP Max, Speed, and starting Ability Scores) to launch the sheet.
 - **Load JSON**: Open an existing `.json` character file — or click **Load Sample Character (Lyra Vance)** on the start screen to load the embedded offline copy immediately (saved as an unlinked copy so you never accidentally overwrite [`samples/lyra-vance.json`](samples/lyra-vance.json)).
 - **Dice Roller (`Dice` / `D`)**: Opens a slide-out in-memory roller drawer (hidden in print) with **Disadv / Normal / Adv** toggle, quick `d4`–`d100` buttons, custom formulas (e.g. `2d6+3`, `4d6kh3`, `1d8+1d4-2`), Nat 20 / Nat 1 badges, and a 50-entry session log. Clicking any **Ability modifier** or **d20 icon** (on Saving Throws, Skills, Initiative, Attacks, and Spell Attack Bonus) shows a semi-transparent popup without opening the drawer — while still recording every roll into the Dice Roller history (click the popup to open the full log).
+- **Status, Exhaustion & Concentration**: Click the compact **Status** strip under Death Saves to track **Concentration** (also surfaced as a pill in the top bar across all tabs), **Exhaustion (0–6)** with cumulative 5e (2014) penalties, and all **14 SRD 5.1 conditions** with tooltips and an active-effects summary. Non-destructive `½` / `0` badges appear on Speed and HP Max when affected; the strip automatically omits itself from Print / PDF when clear.
 - **Undo / Redo (`↶` / `↷`)**: Keeps up to **50** in-memory editing steps (`Ctrl+Z` / `Cmd+Z` to undo, `Ctrl+Y` or `Ctrl+Shift+Z` to redo when not focused inside a text input so native browser text undo continues working normally). Rapid typing groups automatically into one step; discrete toggles and add/remove actions create immediate steps. Undoing back to your last saved state restores the `Saved` indicator.
 - **Gear Menu (File)**: Condenses **New Character**, **Load JSON…**, **Save** (`Ctrl+S`), **Download Copy**, and **Print / PDF** (`Ctrl+P`) into a single top-right gear dropdown menu once a character is open (leaving **Undo / Redo** and **Dice** directly accessible on the bar).
 - **Save (`Ctrl+S` / `Cmd+S`)**: Uses the **File System Access API** (the same mechanism draw.io / diagrams.net uses):
@@ -62,15 +63,15 @@ Raw Markdown is stored as plain strings inside the JSON save (XSS-escaped before
 - **Passive Wisdom (Perception)**: `10 + Perception total` (automatically reflects Perception overrides)
 - **Initiative**: Defaults to `DEX` modifier (click the value to set/reset a manual override)
 
-## Versioned JSON Format (`schemaVersion: 5`)
+## Versioned JSON Format (`schemaVersion: 6`)
 
 Only canonical input data is stored (derived modifiers, total level, Spell Save DC, and Spell Attack Bonus are always recalculated on load and edit):
 
 ```json
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 5,
-  "appVersion": "1.5.0",
+  "schemaVersion": 6,
+  "appVersion": "1.6.0",
   "savedAt": "2026-12-18T21:32:31.000Z",
   "character": {
     "classes": [
@@ -85,7 +86,7 @@ Only canonical input data is stored (derived modifiers, total level, Spell Save 
 }
 ```
 
-- **Backward compatibility**: `schemaVersion: 1` saves automatically chain through `MIGRATIONS[1]` → `MIGRATIONS[2]` → `MIGRATIONS[3]` → `MIGRATIONS[4]` → `v5` (`classes[]` + `details` + `spellcasting` + `savingThrowOverrides` / `skillOverrides`), and `v2`–`v4` saves upgrade cleanly. Missing fields backfill via `normalizeCharacter()`.
+- **Backward compatibility**: `schemaVersion: 1` saves automatically chain through `MIGRATIONS[1]` → `MIGRATIONS[2]` → `MIGRATIONS[3]` → `MIGRATIONS[4]` → `MIGRATIONS[5]` → `v6` (`classes[]` + `details` + `spellcasting` + `savingThrowOverrides` / `skillOverrides` + `status`), and `v2`–`v5` saves upgrade cleanly. Missing fields backfill via `normalizeCharacter()`.
 - **Forward compatibility**: Unrecognized keys at the root, inside `character` / nested objects, inside attack rows, and inside `extensions` are preserved across save/load round-trips. Files with a newer `schemaVersion` display a non-blocking warning and keep their original higher `schemaVersion` when re-saved.
 
 ## Automated Tests

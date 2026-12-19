@@ -24,11 +24,13 @@ const htmlWithoutScript = html.replace(/<script>[\s\S]*?<\/script>/, '');
 const instrumented =
   'return ' +
   script.trim().replace(
-    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildSpellbookShell();\n      initMarkdownFields();\n      applyLayoutMode();\n      bindEvents();\n      showStartScreen(false);',
+    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildSpellbookShell();\n      initMarkdownFields();\n      applyLayoutMode();\n      bindEvents();\n      showStartScreen(false);',
     `return {
       FORMAT_ID,
       SCHEMA_VERSION,
       LAYOUT_MAP,
+      CONDITIONS,
+      computeStatusEffects,
       createDefaultCharacter,
       normalizeCharacter,
       parseAndLoadJsonText,
@@ -183,7 +185,7 @@ await test('Canonical JSON round-trip omits derived fields and records ISO-8601 
   assert.equal(reloaded.character.skills.perception, 2);
 });
 
-await test('Backward migration: v1 chains cleanly through v2, v3, v4 to v5', () => {
+await test('Backward migration: v1 chains cleanly through v2, v3, v4, v5 to v6', () => {
   const v1 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 1,
@@ -205,16 +207,17 @@ await test('Backward migration: v1 chains cleanly through v2, v3, v4 to v5', () 
   assert.equal(v1.character.spellcasting.ability, 'int');
   assert.deepEqual(v1.character.savingThrowOverrides, {});
   assert.deepEqual(v1.character.skillOverrides, {});
+  assert.deepEqual(v1.character.status, { exhaustion: 0, conditions: [], concentration: '' });
 
   const resaved = api.serializeEnvelope(v1.character, v1.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 5);
+  assert.equal(resaved.schemaVersion, 6);
   assert.deepEqual(resaved.character.classes, [{ name: 'Cleric', level: 7 }]);
   assert.ok(!('className' in resaved.character));
   assert.ok(!('level' in resaved.character));
   assert.equal(resaved.character.customLegacyField, 'keep-me');
 });
 
-await test('Backward migration: v2 upgrades cleanly through v3, v4 to v5', () => {
+await test('Backward migration: v2 upgrades cleanly through v3, v4, v5 to v6', () => {
   const v2 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 2,
@@ -229,14 +232,15 @@ await test('Backward migration: v2 upgrades cleanly through v3, v4 to v5', () =>
   assert.deepEqual(v2.character.spellcasting.cantrips, []);
 
   const resaved = api.serializeEnvelope(v2.character, v2.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 5);
+  assert.equal(resaved.schemaVersion, 6);
   assert.ok('details' in resaved.character);
   assert.ok('spellcasting' in resaved.character);
   assert.ok('savingThrowOverrides' in resaved.character);
   assert.ok('skillOverrides' in resaved.character);
+  assert.ok('status' in resaved.character);
 });
 
-await test('Backward migration: v3 upgrades cleanly through v4 to v5', () => {
+await test('Backward migration: v3 upgrades cleanly through v4, v5 to v6', () => {
   const v3 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 3,
@@ -251,11 +255,12 @@ await test('Backward migration: v3 upgrades cleanly through v4 to v5', () => {
   assert.equal(v3.character.spellcasting.levels['1'].slotsTotal, 0);
 
   const resaved = api.serializeEnvelope(v3.character, v3.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 5);
+  assert.equal(resaved.schemaVersion, 6);
   assert.ok('spellcasting' in resaved.character);
+  assert.ok('status' in resaved.character);
 });
 
-await test('Backward migration: v4 upgrades cleanly to v5 adding save and skill overrides', () => {
+await test('Backward migration: v4 upgrades cleanly through v5 to v6', () => {
   const v4 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 4,
@@ -271,15 +276,36 @@ await test('Backward migration: v4 upgrades cleanly to v5 adding save and skill 
   assert.deepEqual(v4.character.skillOverrides, {});
 
   const resaved = api.serializeEnvelope(v4.character, v4.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 5);
+  assert.equal(resaved.schemaVersion, 6);
   assert.deepEqual(resaved.character.savingThrowOverrides, {});
   assert.deepEqual(resaved.character.skillOverrides, {});
+  assert.deepEqual(resaved.character.status, { exhaustion: 0, conditions: [], concentration: '' });
 });
 
-await test('Partial v5 JSON backfills missing defaults safely', () => {
-  const partial = api.parseAndLoadJsonText(JSON.stringify({
+await test('Backward migration: v5 upgrades cleanly to v6 adding status tracker', () => {
+  const v5 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 5,
+    character: {
+      name: 'V5 Hero',
+      savingThrowOverrides: { dex: 7 },
+      skillOverrides: { stealth: 11 }
+    }
+  }));
+  assert.equal(v5.migratedFrom, 5);
+  assert.equal(v5.character.savingThrowOverrides.dex, 7);
+  assert.equal(v5.character.skillOverrides.stealth, 11);
+  assert.deepEqual(v5.character.status, { exhaustion: 0, conditions: [], concentration: '' });
+
+  const resaved = api.serializeEnvelope(v5.character, v5.preservedEnvelope);
+  assert.equal(resaved.schemaVersion, 6);
+  assert.deepEqual(resaved.character.status, { exhaustion: 0, conditions: [], concentration: '' });
+});
+
+await test('Partial v6 JSON backfills missing defaults safely', () => {
+  const partial = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 6,
     character: { name: 'Partial Hero', abilities: { str: 18 } }
   }));
   assert.equal(partial.character.name, 'Partial Hero');
@@ -291,6 +317,50 @@ await test('Partial v5 JSON backfills missing defaults safely', () => {
   assert.equal(partial.character.spellcasting.levels['9'].slotsTotal, 0);
   assert.deepEqual(partial.character.savingThrowOverrides, {});
   assert.deepEqual(partial.character.skillOverrides, {});
+  assert.deepEqual(partial.character.status, { exhaustion: 0, conditions: [], concentration: '' });
+});
+
+await test('Status effects compute cumulative exhaustion, condition hints, and preserve unknown fields', () => {
+  assert.equal(api.CONDITIONS.length, 14);
+  const idle = api.computeStatusEffects({ exhaustion: 0, conditions: [], concentration: '' });
+  assert.equal(idle.isActive, false);
+  assert.equal(idle.speedHint, null);
+  assert.equal(idle.hpMaxHint, null);
+
+  const exh2 = api.computeStatusEffects({ exhaustion: 2, conditions: ['poisoned'], concentration: 'Detect Magic' });
+  assert.equal(exh2.isActive, true);
+  assert.equal(exh2.exhaustionLines.length, 2);
+  assert.equal(exh2.speedHint, 'half');
+  assert.equal(exh2.hpMaxHint, null);
+  assert.equal(exh2.conditionItems.length, 1);
+  assert.equal(exh2.concentration, 'Detect Magic');
+
+  const exh4 = api.computeStatusEffects({ exhaustion: 4, conditions: ['grappled'], concentration: '' });
+  assert.equal(exh4.hpMaxHint, 'half');
+  assert.equal(exh4.speedHint, 'zero', 'Grappled reduces speed to 0');
+
+  const exh5 = api.computeStatusEffects({ exhaustion: 5, conditions: [], concentration: '' });
+  assert.equal(exh5.speedHint, 'zero', 'Exhaustion 5 reduces speed to 0');
+
+  // Round-trip preserves custom condition & unknown status keys
+  const loaded = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 6,
+    character: {
+      name: 'Status Test',
+      status: {
+        exhaustion: 9,
+        conditions: ['Prone', 'prone', 'custom_hex'],
+        concentration: 'Hex',
+        futureNote: 'keep-status-meta'
+      }
+    }
+  }));
+  assert.equal(loaded.character.status.exhaustion, 6, 'Clamps exhaustion to 6');
+  assert.deepEqual(loaded.character.status.conditions, ['prone', 'custom_hex'], 'Normalizes case and dedupes');
+  const resaved = api.serializeEnvelope(loaded.character, loaded.preservedEnvelope);
+  assert.equal(resaved.character.status.futureNote, 'keep-status-meta');
+  assert.deepEqual(resaved.character.status.conditions, ['prone', 'custom_hex']);
 });
 
 await test('Saving throw and skill overrides (including 0) update totals, passive perception, and preserve unknown keys', () => {
