@@ -22,12 +22,12 @@ node tests/verify.mjs
 
 - **Tabs**: `Stats & Combat` (Page 1), `Bio & Details` (Page 2), `Spellcasting` (Page 3), `Companions` (Page 4), and `Notes` (Page 5).
 - **Saving**: `Ctrl+S` / `Cmd+S` overwrites the opened `.5echar` file in place when the File System Access API is available, and downloads a `.5echar` copy otherwise. Legacy `.json` exports still open.
-- **Shortcuts**: `Ctrl+S` save, `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z`) undo/redo up to 50 steps outside text inputs, `D` toggle dice drawer, `ArrowLeft`/`ArrowRight` switch focused tabs, `Escape` close popovers and modals.
+- **Shortcuts**: `Ctrl+S` save, `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z`) undo/redo up to 50 steps outside text inputs, `D` toggle dice drawer, `M` toggle global modifiers, `ArrowLeft`/`ArrowRight` switch focused tabs, `Escape` close popovers and modals.
 - **Markdown**: Multi-line fields and Notes use single-line live preview (only the active line shows raw syntax). Supports headings, emphasis, lists, clickable `- [ ]` / `- [x]` checklists, `[[Note Title]]` internal links, and Menu -> **Export Notes (.zip)** to download all notes as a zipped folder of `.md` files.
 - **Sharing**: Menu -> **Share...** packs the character into a `#s=` deflate-compressed URL fragment (using the hosted GitHub Pages URL when run from `file://`) or opens the native file share sheet when supported.
 - **Printing**: `Ctrl+P` outputs Pages 1–3 on US Letter portrait sheets and appends Companions and Notes only when non-empty.
 - **In-app guide**: Menu -> **How to Use & Guide** documents automatic calculations, dice formulas, rests, and Markdown syntax.
-- **File format (`schemaVersion: 10`)**: Canonical inputs only; derived stats recalculate on load. Older `v1`–`v9` saves migrate forward automatically, and unrecognized keys or newer schema versions survive round-trips intact.
+- **File format (`schemaVersion: 11`)**: Canonical inputs only; derived stats and active Global Modifiers recalculate on load. Older `v1`–`v10` saves migrate forward automatically, and unrecognized keys or newer schema versions survive round-trips intact.
 - **Sample sync**: `index.html` embeds a minified copy of `samples/lyra-vance.5echar` inside `<script id="embeddedSampleData">` for offline start-screen loading. `tests/verify.mjs` fails if the two drift.
 
 ## Known Issues / Caveats
@@ -36,4 +36,4 @@ node tests/verify.mjs
 - **Refresh state is tab-scoped**: Refresh survival uses `sessionStorage` plus an `IndexedDB` file-handle pointer (no persistent browser database). Closing the tab drops unsaved session state, and Chromium prompts to reconnect the file handle after a browser restart.
 - **Share links drop images**: Embedded portrait and organization symbol images are stripped from `#s=` URLs to keep links manageable; use **Download Copy** or native **Share File** to keep images.
 - **Print edge cases**: Designed for US Letter portrait. Very long 3-class headers or 3-die Hit Dice strings (such as `2d10 + 5d6 + 2d8`) clip slightly inside their Page 1 boxes.
-- **Scope gaps**: Targets D&D 5e (2014) only. Cloud storage sync (Google Drive/Dropbox), structured inventory/encumbrance tracking, global modifier stacking, and guided level-up are not implemented yet.
+- **Scope gaps**: Targets D&D 5e (2014) only. Cloud storage sync (Google Drive/Dropbox), structured inventory/encumbrance tracking, and guided level-up are not implemented yet.

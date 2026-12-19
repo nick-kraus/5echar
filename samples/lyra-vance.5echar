@@ -1,7 +1,7 @@
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 10,
-  "appVersion": "1.10.0",
+  "schemaVersion": 11,
+  "appVersion": "1.11.0",
   "savedAt": "2026-12-19T10:30:00.000Z",
   "character": {
     "name": "Lyra Vance",
@@ -42,9 +42,7 @@
       "wis": false,
       "cha": false
     },
-    "savingThrowOverrides": {
-      "dex": 4
-    },
+    "savingThrowOverrides": {},
     "skills": {
       "acrobatics": 1,
       "animal_handling": 0,
@@ -70,7 +68,7 @@
     },
     "otherProficiencies": "**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan",
     "combat": {
-      "ac": 19,
+      "ac": 18,
       "initiativeOverride": 5,
       "speed": "30 ft",
       "hpMax": 62,
@@ -146,7 +144,7 @@
       "className": "Wizard / Warlock",
       "ability": "int",
       "saveDcOverride": null,
-      "attackBonusOverride": 9,
+      "attackBonusOverride": null,
       "preparedMaxOverride": null,
       "pactMagic": {
         "slotLevel": 1,
@@ -536,6 +534,40 @@
         "tag": "Location",
         "date": "2026-12-19",
         "body": "Small frontier mining town surrounded by low pine ridges.\n\n- **Key Contact:** [[Captain Maeve Harlan]]\n- **Stables:** Bramble boarded for `5 sp / day`\n- [x] Deliver supply wagon\n- [ ] Resupply potions of healing"
+      }
+    ],
+    "modifiers": [
+      {
+        "id": "mod_1",
+        "label": "Ring of Protection",
+        "enabled": true,
+        "target": "ac",
+        "mode": "add",
+        "value": 1
+      },
+      {
+        "id": "mod_2",
+        "label": "Ring of Protection",
+        "enabled": true,
+        "target": "allSaves",
+        "mode": "add",
+        "value": 1
+      },
+      {
+        "id": "mod_3",
+        "label": "Wand of the War Mage +1",
+        "enabled": true,
+        "target": "spellAtk",
+        "mode": "add",
+        "value": 1
+      },
+      {
+        "id": "mod_4",
+        "label": "Shield (Spell)",
+        "enabled": false,
+        "target": "ac",
+        "mode": "add",
+        "value": 5
       }
     ]
   },
