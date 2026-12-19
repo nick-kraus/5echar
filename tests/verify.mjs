@@ -29,6 +29,9 @@ const instrumented =
       FORMAT_ID,
       SCHEMA_VERSION,
       PUBLIC_SHARE_URL,
+      OFFLINE_APP_FILENAME,
+      isValidOfflineHtml,
+      resolveOfflineAppHtml,
       LAYOUT_MAP,
       CONDITIONS,
       RESOURCE_PRESETS,
@@ -40,9 +43,11 @@ const instrumented =
       scoreNoteMatch,
       matchesNoteFilter,
       findNoteByWikilink,
-      parseNoteFromMarkdown,
       serializeNoteToMarkdown,
       makeNoteSlug,
+      crc32Bytes,
+      buildZipBytes,
+      buildNotesZip,
       toggleMarkdownTaskLine,
       computeStatusEffects,
       normalizeResourceEntry,
@@ -526,26 +531,41 @@ await test('Feature I: Notes normalize, filter by tag/query, generate unique IDs
   assert.equal(api.findNoteByWikilink(loaded.character.notes, 'gobln ambush')?.id, 'note_2');
   assert.equal(api.findNoteByWikilink(loaded.character.notes, 'nonexistent dragon'), null);
 
-  // Markdown import/export round-trip & fallbacks
+  // Markdown export & pure PKZIP folder builder
   const exported = api.serializeNoteToMarkdown(n1, { frontmatter: true });
   assert.ok(exported.startsWith('---\ntitle: "Session 1"'));
-  const reimported = api.parseNoteFromMarkdown(exported, 'fallback.md', '2026-01-01');
-  assert.equal(reimported.title, 'Session 1');
-  assert.equal(reimported.tag, 'Session');
-  assert.equal(reimported.date, '2026-12-19');
-  assert.equal(reimported.body, 'Met **Maeve** in Phandalin.');
-
-  const h1Note = api.parseNoteFromMarkdown('# Tavern Rumors\n\n- [ ] Check the cellar', 'rumors.md', '2026-12-19');
-  assert.equal(h1Note.title, 'Tavern Rumors');
-  assert.equal(h1Note.date, '2026-12-19');
-  assert.equal(h1Note.body, '- [ ] Check the cellar');
-
-  const fileNote = api.parseNoteFromMarkdown('Just plain notes.', 'old-tower_map.md', '2026-12-19');
-  assert.equal(fileNote.title, 'old tower map');
+  assert.ok(exported.includes('tag: "Session"'));
+  assert.ok(exported.includes('date: "2026-12-19"'));
+  assert.ok(exported.endsWith('Met **Maeve** in Phandalin.\n'));
 
   const copyMd = api.serializeNoteToMarkdown(n1, { frontmatter: false });
   assert.ok(copyMd.startsWith('# Session 1\n*Session · 2026-12-19*'));
   assert.equal(api.makeNoteSlug('Session 1 — Road to Phandalin!'), 'session-1-road-to-phandalin.md');
+
+  // IEEE 802.3 CRC-32 standard test vector
+  assert.equal(api.crc32Bytes(new TextEncoder().encode('123456789')), 0xCBF43926);
+
+  const dupNote = { id: 'note_3', title: 'Session 1', tag: 'Session', date: '2026-12-20', body: 'Second log.' };
+  const zip = api.buildNotesZip('Lyra Vance', [n1, n2, dupNote], new Date('2026-12-19T12:00:00Z'));
+  assert.equal(zip.fileName, 'lyra-vance-notes.zip');
+  assert.deepEqual(zip.fileNames, [
+    'lyra-vance-notes/session-1.md',
+    'lyra-vance-notes/goblin-ambush.md',
+    'lyra-vance-notes/session-1-2.md'
+  ]);
+  assert.equal(zip.bytes[0], 0x50);
+  assert.equal(zip.bytes[1], 0x4b);
+  assert.equal(zip.bytes[2], 0x03);
+  assert.equal(zip.bytes[3], 0x04);
+  const eocdOffset = zip.bytes.length - 22;
+  assert.equal(zip.bytes[eocdOffset], 0x50);
+  assert.equal(zip.bytes[eocdOffset + 1], 0x4b);
+  assert.equal(zip.bytes[eocdOffset + 2], 0x05);
+  assert.equal(zip.bytes[eocdOffset + 3], 0x06);
+  const zipText = new TextDecoder().decode(zip.bytes);
+  assert.ok(zipText.includes('lyra-vance-notes/session-1-2.md'));
+  assert.ok(zipText.includes('title: "Session 1"'));
+  assert.ok(zipText.includes('Second log.'));
 
   // Interactive checklists & wikilinks in Markdown renderer (XSS-safe)
   const taskMd = '- [ ] Find map\n- [x] Meet **Maeve**\nSee [[Session 1|First Log]] & [[<script>]]';
@@ -1393,6 +1413,100 @@ await test('Refresh session snapshot round-trips state, active tab, dirty flag, 
   assert.equal(api.parseSessionSnapshot(''), null);
   assert.equal(api.parseSessionSnapshot('not json'), null);
   assert.equal(api.parseSessionSnapshot('{}'), null);
+});
+
+await test('Offline HTML download validates markup, prefers network without hash, and skips fetch on file:', async () => {
+  assert.equal(api.OFFLINE_APP_FILENAME, '5echar.html');
+  assert.equal(api.isValidOfflineHtml(html), true);
+  assert.equal(api.isValidOfflineHtml(''), false);
+  assert.equal(api.isValidOfflineHtml('<!DOCTYPE html><html></html>'), false);
+  assert.equal(api.isValidOfflineHtml('Not HTML at all ' + 'x'.repeat(1200)), false);
+  assert.equal(api.isValidOfflineHtml('<!DOCTYPE html><html><body>' + 'error '.repeat(300) + '</body></html>'), false);
+  assert.equal(api.isValidOfflineHtml('<!DOCTYPE html><html><body>' + api.FORMAT_ID + ' ' + 'x'.repeat(1200) + '</body>'), false);
+
+  const networkHtml = '<!DOCTYPE html><html><body>' + api.FORMAT_ID + ' network ' + 'x'.repeat(1200) + '</body></html>';
+  const snapshotHtml = '<!DOCTYPE html><html><body>' + api.FORMAT_ID + ' snapshot ' + 'y'.repeat(1200) + '</body></html>';
+  const calls = [];
+  const netResult = await api.resolveOfflineAppHtml({
+    locationObj: { protocol: 'https:', href: 'https://nick-kraus.github.io/5echar/#s=abc123' },
+    fetchFn: async (url, opts) => {
+      calls.push({ url, opts });
+      return { ok: true, text: async () => networkHtml };
+    },
+    fallbackHtml: snapshotHtml
+  });
+  assert.deepEqual(calls, [{ url: 'https://nick-kraus.github.io/5echar/', opts: { cache: 'no-cache' } }]);
+  assert.deepEqual(netResult, { html: networkHtml, source: 'network' });
+
+  const rejectFallback = await api.resolveOfflineAppHtml({
+    locationObj: { protocol: 'https:', href: 'https://nick-kraus.github.io/5echar/' },
+    fetchFn: async () => { throw new Error('offline'); },
+    fallbackHtml: snapshotHtml
+  });
+  assert.deepEqual(rejectFallback, { html: snapshotHtml, source: 'snapshot' });
+
+  const notOkFallback = await api.resolveOfflineAppHtml({
+    locationObj: { protocol: 'https:', href: 'https://nick-kraus.github.io/5echar/' },
+    fetchFn: async () => ({ ok: false, text: async () => networkHtml }),
+    fallbackHtml: snapshotHtml
+  });
+  assert.deepEqual(notOkFallback, { html: snapshotHtml, source: 'snapshot' });
+
+  const badBodyFallback = await api.resolveOfflineAppHtml({
+    locationObj: { protocol: 'https:', href: 'https://nick-kraus.github.io/5echar/' },
+    fetchFn: async () => ({ ok: true, text: async () => '<html><body>404</body></html>' }),
+    fallbackHtml: snapshotHtml
+  });
+  assert.deepEqual(badBodyFallback, { html: snapshotHtml, source: 'snapshot' });
+
+  let fileFetchCalled = false;
+  const fileResult = await api.resolveOfflineAppHtml({
+    locationObj: { protocol: 'file:', href: 'file:///C:/sheet/index.html#s=ignored' },
+    fetchFn: async () => { fileFetchCalled = true; return { ok: true, text: async () => networkHtml }; },
+    fallbackHtml: snapshotHtml
+  });
+  assert.equal(fileFetchCalled, false);
+  assert.deepEqual(fileResult, { html: snapshotHtml, source: 'snapshot' });
+
+  assert.ok(htmlWithoutScript.includes('id="btnDownloadAppHtml"'));
+  assert.ok(htmlWithoutScript.includes('<div class="menu-wrap" id="fileMenuWrap">'));
+});
+
+await test('In-app Guide page is accessible from menu, non-printing, and free of banned prose or em-dashes', () => {
+  assert.ok(htmlWithoutScript.includes('id="btnOpenGuide"'));
+  assert.match(htmlWithoutScript, /<main class="guide-screen hidden no-print" id="guideView"/);
+  const guideMatch = htmlWithoutScript.match(/<main class="guide-screen hidden no-print" id="guideView"[\s\S]*?<\/main>/);
+  assert.ok(guideMatch, '#guideView <main> block must exist');
+  const guideHtml = guideMatch[0];
+  for (const id of ['guideSecFiles', 'guideSecAuto', 'guideSecDice', 'guideSecMarkdown', 'guideSecShortcuts']) {
+    assert.ok(guideHtml.includes(`id="${id}"`), `Missing guide section #${id}`);
+  }
+  assert.ok(!/href="#guideSec/i.test(guideHtml), 'Guide jump controls must not mutate location.hash');
+
+  const guideText = guideHtml
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ');
+
+  const bannedPhrases = [
+    'delve', 'leverage', 'utilize', 'facilitate', 'foster', 'underscore', 'showcase',
+    'embark', 'navigate', 'harness', 'elevate', 'streamline', 'revolutionize',
+    'crucial', 'vital', 'pivotal', 'seamless', 'robust', 'comprehensive', 'intricate',
+    'meticulous', 'nuanced', 'testament', 'game-changing', 'cutting-edge',
+    'tapestry', 'landscape', 'realm', 'paradigm', 'synergy', 'beacon', 'symphony',
+    'furthermore', 'moreover', 'additionally', 'consequently', 'that being said',
+    'at the end of the day'
+  ];
+  for (const phrase of bannedPhrases) {
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`\\b${escaped}\\b`, 'i');
+    assert.ok(!re.test(guideText), `Banned word/phrase found in #guideView: "${phrase}"`);
+  }
+  assert.ok(!/\bjson\b/i.test(guideText), 'Guide prose must not mention JSON');
+  assert.ok(!guideText.includes('.json'), 'Guide prose must not mention .json');
+  assert.ok(!guideText.includes('—'), 'Guide prose must avoid em-dash crutches');
 });
 
 await test('Static lint guards: balanced CSS comments/braces, defined CSS vars, unique IDs and function names', () => {

@@ -3326,7 +3326,7 @@
       position: absolute;
       top: calc(100% + 6px);
       right: 0;
-      min-width: 204px;
+      min-width: 232px;
       background: var(--bg-card);
       color: var(--text-main);
       border: 1.5px solid var(--border-strong);
@@ -3368,13 +3368,18 @@
       font-weight: 600;
       color: var(--text-main);
       cursor: pointer;
+      white-space: nowrap;
     }
-    .menu-item:hover,
-    .menu-item:focus-visible {
+    .menu-item:hover:not(:disabled),
+    .menu-item:focus-visible:not(:disabled) {
       background: var(--bg-panel);
       border-color: var(--border);
       color: var(--accent);
       outline: none;
+    }
+    .menu-item:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
     .menu-item.primary {
       color: var(--accent);
@@ -4183,14 +4188,6 @@
       align-items: center;
       gap: 6px;
     }
-    .notes-io-group {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding-right: 6px;
-      margin-right: 2px;
-      border-right: 1px solid var(--border-strong);
-    }
     .notes-search-count {
       font-size: 10px;
       font-weight: 700;
@@ -4771,6 +4768,242 @@
       justify-content: space-between;
     }
 
+    /* =========================================================================
+       HOW TO USE & GUIDE VIEW (SCREEN ONLY)
+       ========================================================================= */
+    .guide-screen {
+      max-width: 920px;
+      margin: 18px auto 28px;
+      padding: 0 14px;
+    }
+    .guide-screen.hidden { display: none; }
+    .guide-card {
+      background: var(--bg-card);
+      border: 2px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      padding: 24px 28px 28px;
+      color: var(--text-main);
+    }
+    .guide-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1.5px solid var(--border-strong);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+    .guide-head h1 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 24px;
+      color: var(--accent);
+      letter-spacing: 0.01em;
+    }
+    .guide-subtitle {
+      margin: 4px 0 0;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+    .guide-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    .guide-nav-btn {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-panel);
+      color: var(--text-main);
+      cursor: pointer;
+    }
+    .guide-nav-btn:hover,
+    .guide-nav-btn:focus-visible {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      outline: none;
+    }
+    .guide-section {
+      margin-top: 24px;
+      scroll-margin-top: 64px;
+    }
+    .guide-section:first-of-type {
+      margin-top: 8px;
+    }
+    .guide-section h2 {
+      margin: 0 0 8px;
+      font-family: var(--font-serif);
+      font-size: 18px;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+    .guide-section p {
+      margin: 0 0 10px;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .guide-list {
+      margin: 6px 0 10px;
+      padding-left: 19px;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .guide-list li {
+      margin-bottom: 6px;
+    }
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .guide-subcard {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .guide-subcard h3 {
+      margin: 0 0 7px;
+      font-family: var(--font-serif);
+      font-size: 14.5px;
+      color: var(--text-main);
+      border-bottom: 1px dashed var(--border);
+      padding-bottom: 4px;
+    }
+    .guide-subcard .guide-list {
+      font-size: 12.8px;
+      margin: 4px 0 0;
+      padding-left: 17px;
+    }
+    .guide-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    .guide-table th,
+    .guide-table td {
+      text-align: left;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.45;
+    }
+    .guide-table th {
+      background: var(--bg-panel);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 800;
+    }
+    .guide-table tbody tr:nth-child(even) {
+      background: var(--bg-card);
+    }
+    .guide-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .guide-screen code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1px 4px;
+    }
+    .guide-screen kbd {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-bottom-width: 2px;
+      border-radius: var(--radius-sm);
+      padding: 1px 5px;
+      white-space: nowrap;
+    }
+    .guide-demo-h1,
+    .guide-demo-h2,
+    .guide-demo-h3,
+    .guide-demo-h4 {
+      font-family: var(--font-serif);
+      font-weight: 700;
+      color: var(--accent);
+      display: inline-block;
+    }
+    .guide-demo-h1 { font-size: 16px; }
+    .guide-demo-h2 { font-size: 14.5px; }
+    .guide-demo-h3 { font-size: 13.5px; }
+    .guide-demo-h4 { font-size: 12.5px; }
+    .guide-demo-quote {
+      display: inline-block;
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    .guide-demo-hr {
+      border: none;
+      border-top: 1.5px solid var(--border-strong);
+      margin: 6px 0;
+      width: 100%;
+    }
+    .guide-demo-link {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+    .guide-demo-wikilink {
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: underline;
+      text-decoration-style: dotted;
+    }
+    .guide-demo-task {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-right: 10px;
+    }
+    .guide-demo-task.is-done {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+    .guide-foot {
+      display: flex;
+      justify-content: flex-end;
+      border-top: 1px solid var(--border);
+      margin-top: 24px;
+      padding-top: 14px;
+    }
+    @media (max-width: 760px) {
+      .guide-card {
+        padding: 16px 14px 20px;
+      }
+      .guide-grid {
+        grid-template-columns: 1fr;
+      }
+      .guide-table th,
+      .guide-table td {
+        padding: 6px 7px;
+        font-size: 12px;
+      }
+    }
+
     .site-footer {
       text-align: center;
       font-size: 10.5px;
@@ -4844,7 +5077,7 @@
       <button type="button" class="btn btn-sm hidden" id="btnDiceDrawer" title="Toggle Dice Roller (D)" aria-expanded="false"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg><span>Dice</span></button>
       <button type="button" class="btn btn-sm hidden" id="btnRestModal" title="Take a Short or Long Rest" aria-label="Take a Rest"><svg class="ico-bed" aria-hidden="true"><use href="#ico-bed"/></svg></button>
       <button type="button" class="btn btn-sm" id="btnStartTopLoad">Open File</button>
-      <div class="menu-wrap hidden" id="fileMenuWrap">
+      <div class="menu-wrap" id="fileMenuWrap">
         <button type="button" class="btn btn-sm" id="btnFileMenu" title="File &amp; Sheet Menu" aria-label="Open menu" aria-haspopup="menu" aria-expanded="false">
           <svg class="ico-gear" aria-hidden="true"><use href="#ico-gear"/></svg>
         </button>
@@ -4856,7 +5089,11 @@
           <button type="button" class="menu-item" id="btnDownloadJson" role="menuitem" title="Download a separate .5echar copy"><span>Download Copy</span></button>
           <button type="button" class="menu-item" id="btnOpenShare" role="menuitem" title="Create a shareable link or send the character file"><span>Share…</span></button>
           <div class="menu-divider" role="separator"></div>
+          <button type="button" class="menu-item" id="btnExportNotesZip" role="menuitem" title="Download all notes as a zipped folder of Markdown files"><span>Export Notes (.zip)</span></button>
           <button type="button" class="menu-item" id="btnPrint" role="menuitem"><span>Print / PDF</span><span class="menu-item-hint">Ctrl+P</span></button>
+          <div class="menu-divider" role="separator"></div>
+          <button type="button" class="menu-item" id="btnDownloadAppHtml" role="menuitem" title="Download a standalone offline copy of this character sheet (5echar.html)"><span>Download Offline App</span><span class="menu-item-hint">5echar.html</span></button>
+          <button type="button" class="menu-item" id="btnOpenGuide" role="menuitem" title="How to use 5echar, automatic rules, and Markdown reference"><span>How to Use &amp; Guide</span></button>
         </div>
       </div>
     </div>
@@ -5458,16 +5695,11 @@
         <div class="notes-toolbar no-print">
           <h2 class="notes-toolbar-title">Campaign &amp; Session Notes</h2>
           <div class="notes-toolbar-actions">
-            <div class="notes-io-group" role="group" aria-label="Markdown import and export">
-              <input type="file" id="noteMdFileInput" accept=".md,.markdown,text/markdown,text/plain" multiple class="hidden" aria-label="Import Markdown note files" />
-              <button type="button" class="btn btn-sm" id="btnImportNotesMd" title="Import one or more .md note files">Import .md</button>
-              <button type="button" class="btn btn-sm" id="btnExportNoteMd" title="Download the selected note as a .md file" disabled>Export .md</button>
-            </div>
             <button type="button" class="btn btn-sm btn-primary" id="btnAddNote">+ New Note</button>
           </div>
         </div>
         <div class="notes-empty no-print" id="notesEmpty">
-          No campaign or session notes yet. Click <strong>+ New Note</strong> or <strong>Import .md</strong> above to start writing in Markdown.
+          No campaign or session notes yet. Click <strong>+ New Note</strong> above to start writing in Markdown.
         </div>
         <div class="notes-workspace hidden no-print" id="notesWorkspace">
           <aside class="notes-sidebar" aria-label="Notes list">
@@ -5525,6 +5757,225 @@
         </div>
         <div class="notes-print-list" id="notesPrintList"></div>
       </div><!-- /#page5View -->
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       HOW TO USE & GUIDE VIEW (SCREEN ONLY)
+       ========================================================================= -->
+  <main class="guide-screen hidden no-print" id="guideView" aria-labelledby="guidePageTitle">
+    <div class="guide-card">
+      <div class="guide-head">
+        <div>
+          <h1 id="guidePageTitle">How to Use 5echar</h1>
+          <p class="guide-subtitle">A single-file D&amp;D 5e (2014) character sheet. Everything stays on your device.</p>
+        </div>
+        <button type="button" class="btn btn-sm" id="btnCloseGuideTop">← Back to Start</button>
+      </div>
+
+      <nav class="guide-nav" aria-label="Guide Sections">
+        <button type="button" class="guide-nav-btn" data-guide-jump="guideSecFiles">Files &amp; Saving</button>
+        <button type="button" class="guide-nav-btn" data-guide-jump="guideSecAuto">Automatic Math &amp; Rules</button>
+        <button type="button" class="guide-nav-btn" data-guide-jump="guideSecDice">Dice &amp; Attacks</button>
+        <button type="button" class="guide-nav-btn" data-guide-jump="guideSecMarkdown">Markdown Engine</button>
+        <button type="button" class="guide-nav-btn" data-guide-jump="guideSecShortcuts">Keyboard Shortcuts</button>
+      </nav>
+
+      <section class="guide-section" id="guideSecFiles">
+        <h2>Files, Saving, and Offline Use</h2>
+        <p>Your character lives in a <code>.5echar</code> file on your disk. There is no account and no server storing your sheet.</p>
+        <ul class="guide-list">
+          <li><strong>In-place Save (<code>Ctrl+S</code>):</strong> Open a <code>.5echar</code> file in Chrome or Edge, and Save overwrites that same file directly. Firefox, Safari, and most phones don't allow direct file overwrites yet, so Save downloads a fresh copy instead.</li>
+          <li><strong>Download Copy:</strong> Saves a separate <code>.5echar</code> file without changing which file you have linked.</li>
+          <li><strong>Refresh safety:</strong> Reloading the tab keeps your character, active page, and unsaved edits. Closing the tab drops unsaved work. After a browser restart, Chrome asks once to reconnect your linked file before writing to it.</li>
+          <li><strong>Share Links (Menu → Share…):</strong> Packs a snapshot of your character into a clickable link. Future edits won't update old links. Links omit uploaded portraits and faction emblems to stay short, so use <strong>Download Copy</strong> or native <strong>Share File</strong> when you want images included.</li>
+          <li><strong>Offline Copy (Menu → Download Offline App):</strong> Saves a standalone <code>5echar.html</code> file to your computer. Double-click it anytime to run the full sheet with no internet connection.</li>
+          <li><strong>Printing (<code>Ctrl+P</code>):</strong> Formats Stats &amp; Combat, Bio &amp; Details, and Spellcasting onto US Letter portrait pages. Companions and Notes only print when they have entries.</li>
+          <li><strong>Notes Backup (Menu → Export Notes (.zip)):</strong> Downloads a zipped folder with one <code>.md</code> file per note, including title, tag, and date headers at the top.</li>
+        </ul>
+      </section>
+
+      <section class="guide-section" id="guideSecAuto">
+        <h2>What the Sheet Handles Automatically</h2>
+        <div class="guide-grid">
+          <div class="guide-subcard">
+            <h3>Core Stats &amp; Overrides</h3>
+            <ul class="guide-list">
+              <li>Ability modifiers update live using <code>floor((score - 10) / 2)</code>.</li>
+              <li>Click the Class &amp; Level box to manage multiclass levels. Total level sets Proficiency Bonus: <code>+2</code> at 1–4, <code>+3</code> at 5–8, <code>+4</code> at 9–12, <code>+5</code> at 13–16, and <code>+6</code> at 17–20.</li>
+              <li>Saving throws and skills recalculate from ability modifiers, proficiency, and expertise. Click any skill dot to cycle None, Proficient, and Expertise. Passive Perception tracks <code>10 + Perception</code>. Initiative tracks your DEX modifier.</li>
+              <li>Need a magic-item bonus or house rule? Click the number on Proficiency Bonus, Initiative, any Saving Throw, any Skill, Spell Save DC, Spell Attack Bonus, or Prepared count to type a manual override. Click <code>↺</code> to return it to auto.</li>
+              <li>Type your XP to see your level and points needed for the next tier. Currency (<code>CP</code>, <code>SP</code>, <code>EP</code>, <code>GP</code>, <code>PP</code>) totals itself in gold pieces automatically.</li>
+            </ul>
+          </div>
+
+          <div class="guide-subcard">
+            <h3>HP, Death Saves, and Status Effects</h3>
+            <ul class="guide-list">
+              <li>Click <code>±</code> on Current HP to apply damage or healing. Damage drains Temporary HP first, then lowers Current HP.</li>
+              <li>Taking damage while concentrating computes the Concentration save DC (<code>max(10, floor(damage / 2))</code>) and offers a one-click CON save roll.</li>
+              <li>Healing stops at your effective max HP and clears Death Saves if you were at <code>0 HP</code>. Temp HP won't stack. If you enter a lower number than your current Temp HP, the sheet keeps the higher value and lets you replace it if needed.</li>
+              <li>Death Save rolls follow 5e rules. A natural <code>1</code> adds 2 failures. A <code>10</code> or higher adds 1 success. A natural <code>20</code> clears the pips and restores <code>1 HP</code>.</li>
+              <li>Conditions and Exhaustion (Status → Edit) drive live reminders and penalties. Exhaustion <code>1+</code> flags disadvantage on ability checks. Level <code>2+</code> halves displayed speed. Level <code>3+</code> flags disadvantage on attacks and saves. Level <code>4+</code> halves effective max HP. Level <code>5+</code> drops speed to <code>0 ft</code>. Conditions like Prone, Restrained, Blinded, Poisoned, Frightened, and Invisible tag affected rolls with advantage, disadvantage, or auto-fail hints.</li>
+            </ul>
+          </div>
+
+          <div class="guide-subcard">
+            <h3>Rests &amp; Resources</h3>
+            <ul class="guide-list">
+              <li>Click the bed icon in the top bar for <strong>Short Rest</strong> or <strong>Long Rest</strong>. Every rest counts as one Undo step (<code>Ctrl+Z</code>).</li>
+              <li><strong>Short Rest</strong> lets you spend and roll Hit Dice (adding your CON modifier, minimum <code>0</code> HP per die), refills Warlock Pact Magic slots, and resets resources tagged <code>SR</code>.</li>
+              <li><strong>Long Rest</strong> restores Current HP to your effective max, recovers half your total Hit Dice (minimum <code>1</code>, favoring your largest die sizes first when multiclassing), refills standard and Pact spell slots, clears Death Saves, resets <code>SR</code> and <code>LR</code> resources, and optionally clears Temp HP, Concentration, and 1 level of Exhaustion.</li>
+              <li>Custom class resources (<code>+ Manage</code> in the Resources box) support checkbox pips or numeric counters and reset on <code>SR</code>, <code>LR</code>, <code>Dawn</code>, or <code>Manual</code>.</li>
+            </ul>
+          </div>
+
+          <div class="guide-subcard">
+            <h3>Spellcasting &amp; Search</h3>
+            <ul class="guide-list">
+              <li>Pick a Spellcasting Ability and the sheet calculates Spell Save DC (<code>8 + PB + mod</code>) and Spell Attack Bonus (<code>PB + mod</code>).</li>
+              <li>Click any spell to expand its description, badges (<code>R</code> Ritual, <code>C</code> Concentration, <code>$</code> Costly material), and a one-click <strong>Cast</strong> bar. Casting spends a standard or Pact slot, warns if you're already concentrating on another spell, and updates Concentration. Ritual spells also offer <strong>Cast as Ritual</strong> with no slot spent.</li>
+              <li>Both the Spellcasting and Notes search bars use fuzzy matching. Short typos still hit. Typing <code>phu</code> finds <code>Phandalin</code>, and pressing <code>Enter</code> in Spell search opens the first matching spell.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="guide-section" id="guideSecDice">
+        <h2>Dice Roller &amp; Attacks</h2>
+        <p>Click any d20 button on abilities, saves, skills, initiative, attacks, or death saves to roll immediately. A floating toast shows the roll, and the full history stays in the <strong>Dice</strong> drawer (<code>D</code> key).</p>
+        <p>Rolling an attack lets you roll Damage or <strong>Crit</strong> directly from the toast. Crit doubles the damage dice while leaving flat bonuses alone (<code>1d8+4</code> rolls <code>2d8+4</code>).</p>
+        <p>Toggle <strong>Normal</strong>, <strong>Adv</strong>, or <strong>Dis</strong> in the Dice drawer (applies to single <code>1d20</code> rolls), or enter custom formulas:</p>
+        <ul class="guide-list">
+          <li>Standard rolls and math: <code>1d20+5</code>, <code>2d6+3</code>, <code>1d8+1d4-1</code></li>
+          <li>Keep highest or lowest: <code>4d6kh3</code> (or <code>4d6k3</code>), <code>2d20kl1</code></li>
+          <li>Repeated damage in the Attacks table: <code>3 × (1d4+1) force</code> rolls all three darts at once</li>
+          <li>Limits: <code>1</code> to <code>100</code> dice per term, <code>d2</code> to <code>d1000</code></li>
+        </ul>
+      </section>
+
+      <section class="guide-section" id="guideSecMarkdown">
+        <h2>Markdown Engine</h2>
+        <p><strong>Where it works:</strong> Notes, Features &amp; Traits, Equipment, Attacks notes, Other Proficiencies, Personality boxes, Appearance, Backstory, Allies, Treasure, Companion traits, and Spell descriptions.</p>
+        <ul class="guide-list">
+          <li><strong>Live single-line preview:</strong> Click any formatted box to edit. Only the line holding your cursor shows raw Markdown. Every other line stays formatted.</li>
+          <li><strong>Smart Enter:</strong> Pressing <code>Enter</code> continues bullet lists, checklists (starting a new unchecked box), numbered lists (incrementing the number), and blockquotes. Press <code>Enter</code> on an empty item to exit the list. Press <code>Escape</code> to leave edit mode.</li>
+          <li><strong>Direct clicks:</strong> Click checklist boxes (<code>- [ ]</code> / <code>- [x]</code>) without entering edit mode. Click a <code>[[Note Title]]</code> link to jump straight to that note on the Notes tab (using fuzzy title matching).</li>
+        </ul>
+        <table class="guide-table">
+          <thead>
+            <tr>
+              <th>Type this</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code># Heading 1</code> through <code>#### Heading 4</code></td>
+              <td><span class="guide-demo-h1">H1</span> <span class="guide-demo-h2">H2</span> <span class="guide-demo-h3">H3</span> <span class="guide-demo-h4">H4</span> (four heading sizes)</td>
+            </tr>
+            <tr>
+              <td><code>**bold**</code> or <code>__bold__</code></td>
+              <td><strong>bold</strong></td>
+            </tr>
+            <tr>
+              <td><code>*italic*</code> or <code>_italic_</code></td>
+              <td><em>italic</em></td>
+            </tr>
+            <tr>
+              <td><code>***bold italic***</code></td>
+              <td><strong><em>bold italic</em></strong></td>
+            </tr>
+            <tr>
+              <td><code>~~strikethrough~~</code></td>
+              <td><del>strikethrough</del></td>
+            </tr>
+            <tr>
+              <td><code>`inline code`</code></td>
+              <td><code>inline code</code> (stops formatting inside backticks)</td>
+            </tr>
+            <tr>
+              <td><code>- item</code>, <code>* item</code>, or <code>• item</code></td>
+              <td>Bulleted list item</td>
+            </tr>
+            <tr>
+              <td><code>1. item</code> or <code>1) item</code></td>
+              <td>Numbered list item</td>
+            </tr>
+            <tr>
+              <td><code>- [ ] To do</code> / <code>- [x] Done</code></td>
+              <td><span class="guide-demo-task">☐ To do</span> <span class="guide-demo-task is-done">☑ Done</span> (clickable checklist)</td>
+            </tr>
+            <tr>
+              <td><code>&gt; Quoted text</code></td>
+              <td><span class="guide-demo-quote">Quoted text</span></td>
+            </tr>
+            <tr>
+              <td><code>---</code>, <code>***</code>, or <code>___</code></td>
+              <td>Horizontal rule <hr class="guide-demo-hr" /></td>
+            </tr>
+            <tr>
+              <td><code>[Label](https://...)</code></td>
+              <td><span class="guide-demo-link">Label</span> (opens in a new tab, <code>http://</code> and <code>https://</code> only)</td>
+            </tr>
+            <tr>
+              <td><code>[[Phandalin]]</code> or <code>[[Phandalin|the town]]</code></td>
+              <td><span class="guide-demo-wikilink">the town</span> (jumps to a matching note, optional display alias after <code>|</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="margin-top:10px;"><strong>Not supported:</strong> Fenced code blocks (<code>```</code>), Markdown tables, embedded Markdown images, and headings deeper than <code>####</code>. Raw HTML tags render as escaped plain text.</p>
+      </section>
+
+      <section class="guide-section" id="guideSecShortcuts">
+        <h2>Keyboard Shortcuts</h2>
+        <table class="guide-table">
+          <thead>
+            <tr>
+              <th>Shortcut</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><kbd>Ctrl+S</kbd> / <kbd>Cmd+S</kbd></td>
+              <td>Save the current character file (overwrites in place when linked, or downloads a copy)</td>
+            </tr>
+            <tr>
+              <td><kbd>Ctrl+Z</kbd></td>
+              <td>Undo the last edit (up to 50 steps, outside text inputs)</td>
+            </tr>
+            <tr>
+              <td><kbd>Ctrl+Y</kbd> or <kbd>Ctrl+Shift+Z</kbd></td>
+              <td>Redo an undone edit</td>
+            </tr>
+            <tr>
+              <td><kbd>D</kbd></td>
+              <td>Toggle the Dice drawer (outside text inputs)</td>
+            </tr>
+            <tr>
+              <td><kbd>Ctrl+P</kbd> / <kbd>Cmd+P</kbd></td>
+              <td>Print or export to PDF</td>
+            </tr>
+            <tr>
+              <td><kbd>ArrowLeft</kbd> / <kbd>ArrowRight</kbd> / <kbd>Home</kbd> / <kbd>End</kbd></td>
+              <td>Switch sheet tabs while focus is on the tab bar</td>
+            </tr>
+            <tr>
+              <td><kbd>Enter</kbd> (Spell search)</td>
+              <td>Expand the first matching spell</td>
+            </tr>
+            <tr>
+              <td><kbd>Escape</kbd></td>
+              <td>Close menus, popovers, modals, live Markdown editors, or this Guide page</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <div class="guide-foot">
+        <button type="button" class="btn btn-sm" id="btnCloseGuideBottom">← Back to Start</button>
+      </div>
     </div>
   </main>
 
@@ -5713,6 +6164,11 @@
     (() => {
       'use strict';
 
+      const INITIAL_DOCUMENT_HTML =
+        typeof document !== 'undefined' && document.documentElement && typeof document.documentElement.outerHTML === 'string'
+          ? '<!DOCTYPE html>\n' + document.documentElement.outerHTML
+          : '';
+
       /* -----------------------------------------------------------------------
          1. SCHEMA CONSTANTS & 5E REFERENCE DATA
          ----------------------------------------------------------------------- */
@@ -5720,6 +6176,7 @@
       const SCHEMA_VERSION = 10;
       const APP_VERSION = '1.10.0';
       const PUBLIC_SHARE_URL = 'https://nick-kraus.github.io/5echar/';
+      const OFFLINE_APP_FILENAME = '5echar.html';
 
       const ABILITIES = [
         { key: 'str', name: 'Strength', abbr: 'STR' },
@@ -6604,61 +7061,120 @@
         return bestNote;
       }
 
-      function parseNoteFromMarkdown(rawText, fileName = '', fallbackDate = '') {
-        const normalized = String(rawText ?? '').replace(/\r\n?/g, '\n');
-        let body = normalized;
-        let title = '';
-        let tag = '';
-        let date = '';
-
-        const unquote = v => {
-          const t = String(v ?? '').trim();
-          if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
-            return t.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, '\\').trim();
-          }
-          return t;
-        };
-
-        const fmMatch = body.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
-        if (fmMatch) {
-          body = body.slice(fmMatch[0].length);
-          for (const line of fmMatch[1].split('\n')) {
-            const kv = line.match(/^([a-zA-Z0-9_-]+)\s*:\s*(.*)$/);
-            if (!kv) continue;
-            const k = kv[1].toLowerCase();
-            const val = unquote(kv[2]);
-            if (k === 'title' && !title) title = val;
-            else if (k === 'tag' && !tag) tag = val;
-            else if (k === 'tags' && !tag) {
-              const cleaned = val.replace(/^\[|\]$/g, '').split(',')[0];
-              tag = unquote(cleaned);
-            } else if (k === 'date' && !date) date = val;
+      function crc32Bytes(bytes) {
+        let crc = 0xffffffff;
+        for (let i = 0; i < bytes.length; i++) {
+          crc ^= bytes[i];
+          for (let b = 0; b < 8; b++) {
+            crc = (crc & 1) ? ((crc >>> 1) ^ 0xedb88320) : (crc >>> 1);
           }
         }
+        return (crc ^ 0xffffffff) >>> 0;
+      }
 
-        body = body.replace(/^\n+/, '');
+      function buildZipBytes(entries, now = new Date()) {
+        const encoder = new TextEncoder();
+        const year = Math.max(1980, now.getFullYear());
+        const dosTime = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((now.getSeconds() >> 1) & 0x1f);
+        const dosDate = (((year - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0x0f) << 5) | (now.getDate() & 0x1f);
 
-        if (!title) {
-          const h1 = body.match(/^#\s+([^\n]+)(?:\n|$)/);
-          if (h1) {
-            title = h1[1].trim();
-            body = body.slice(h1[0].length).replace(/^\n+/, '');
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+
+        for (const entry of entries) {
+          const nameBytes = encoder.encode(String(entry.path || ''));
+          const dataBytes = entry.content instanceof Uint8Array
+            ? entry.content
+            : encoder.encode(String(entry.content ?? ''));
+          const crc = crc32Bytes(dataBytes);
+
+          const local = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(local.buffer);
+          lv.setUint32(0, 0x04034b50, true);
+          lv.setUint16(4, 20, true);
+          lv.setUint16(6, 0x0800, true);
+          lv.setUint16(8, 0, true);
+          lv.setUint16(10, dosTime, true);
+          lv.setUint16(12, dosDate, true);
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, dataBytes.length, true);
+          lv.setUint32(22, dataBytes.length, true);
+          lv.setUint16(26, nameBytes.length, true);
+          lv.setUint16(28, 0, true);
+          local.set(nameBytes, 30);
+
+          const central = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(central.buffer);
+          cv.setUint32(0, 0x02014b50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint16(8, 0x0800, true);
+          cv.setUint16(10, 0, true);
+          cv.setUint16(12, dosTime, true);
+          cv.setUint16(14, dosDate, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, dataBytes.length, true);
+          cv.setUint32(24, dataBytes.length, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint16(30, 0, true);
+          cv.setUint16(32, 0, true);
+          cv.setUint16(34, 0, true);
+          cv.setUint16(36, 0, true);
+          cv.setUint32(38, 0, true);
+          cv.setUint32(42, offset, true);
+          central.set(nameBytes, 46);
+
+          localParts.push(local, dataBytes);
+          centralParts.push(central);
+          offset += local.length + dataBytes.length;
+        }
+
+        const centralOffset = offset;
+        const centralSize = centralParts.reduce((sum, p) => sum + p.length, 0);
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, centralSize, true);
+        ev.setUint32(16, centralOffset, true);
+        ev.setUint16(20, 0, true);
+
+        const totalSize = centralOffset + centralSize + eocd.length;
+        const out = new Uint8Array(totalSize);
+        let cursor = 0;
+        for (const p of localParts) { out.set(p, cursor); cursor += p.length; }
+        for (const p of centralParts) { out.set(p, cursor); cursor += p.length; }
+        out.set(eocd, cursor);
+        return out;
+      }
+
+      function buildNotesZip(characterName, notes, now = new Date()) {
+        const list = Array.isArray(notes) ? notes : [];
+        const folder = `${slugify(characterName || 'character')}-notes`;
+        const used = new Set();
+        const fileNames = [];
+        const entries = list.map(n => {
+          const base = makeNoteSlug(n?.title).replace(/\.md$/i, '');
+          let name = `${base}.md`;
+          let counter = 2;
+          while (used.has(name)) {
+            name = `${base}-${counter}.md`;
+            counter++;
           }
-        }
-
-        if (!title && fileName) {
-          title = String(fileName)
-            .replace(/\.(?:md|markdown|txt)$/i, '')
-            .replace(/[-_]+/g, ' ')
-            .trim();
-        }
-
-        if (!date && fallbackDate) date = String(fallbackDate).trim();
+          used.add(name);
+          const path = `${folder}/${name}`;
+          fileNames.push(path);
+          return { path, content: serializeNoteToMarkdown(n, { frontmatter: true }) };
+        });
         return {
-          title,
-          tag,
-          date,
-          body: body.replace(/\s+$/, '')
+          fileName: `${folder}.zip`,
+          folder,
+          fileNames,
+          bytes: buildZipBytes(entries, now)
         };
       }
 
@@ -7472,6 +7988,8 @@
       let isDirty = false;
       let activeLayoutMode = null;
       let activePage = 1;
+      let guideOpen = false;
+      let guidePrevTitle = 'D&D 5e Character Sheet';
 
       /* -----------------------------------------------------------------------
          4b. UNDO / REDO HISTORY ENGINE (IN-MEMORY, DEBOUNCED TYPING)
@@ -8341,7 +8859,41 @@
         }
       }
 
+      function openGuideView() {
+        if (guideOpen) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+        closeLiveEditors.forEach(fn => fn());
+        closeAllInlineOverrides();
+        guideOpen = true;
+        guidePrevTitle = document.title;
+        $('startScreen').classList.add('hidden');
+        $('sheetContainer').classList.add('hidden');
+        $('guideView').classList.remove('hidden');
+        const backLabel = character ? '← Back to Character' : '← Back to Start';
+        $('btnCloseGuideTop').textContent = backLabel;
+        $('btnCloseGuideBottom').textContent = backLabel;
+        document.title = 'Guide — D&D 5e Character Sheet';
+        window.scrollTo({ top: 0 });
+        $('btnCloseGuideTop').focus();
+      }
+
+      function closeGuideView({ restoreFocus = true } = {}) {
+        if (!guideOpen) return;
+        guideOpen = false;
+        $('guideView').classList.add('hidden');
+        if (character) {
+          $('sheetContainer').classList.remove('hidden');
+        } else {
+          $('startScreen').classList.remove('hidden');
+        }
+        document.title = guidePrevTitle || 'D&D 5e Character Sheet';
+        if (restoreFocus) $('btnFileMenu').focus();
+      }
+
       function setActivePage(pageNum) {
+        if (guideOpen) closeGuideView({ restoreFocus: false });
         activePage = [1, 2, 3, 4, 5].includes(pageNum) ? pageNum : 1;
         $('page1View').classList.toggle('hidden', activePage !== 1);
         $('page2View').classList.toggle('hidden', activePage !== 2);
@@ -9211,8 +9763,6 @@
         if (!fields || !placeholder) return;
 
         const idx = notes.findIndex(n => n.id === selectedNoteId);
-        const exportBtn = $('btnExportNoteMd');
-        if (exportBtn) exportBtn.disabled = idx < 0;
         if (idx < 0) {
           fields.classList.add('hidden');
           placeholder.classList.remove('hidden');
@@ -9261,6 +9811,8 @@
         if (!page5 || !empty || !workspace || !listEl || !tagBar) return;
 
         const notes = Array.isArray(character.notes) ? character.notes : [];
+        const zipBtn = $('btnExportNotesZip');
+        if (zipBtn) zipBtn.disabled = notes.length === 0;
         page5.classList.toggle('is-empty', notes.length === 0);
         empty.classList.toggle('hidden', notes.length > 0);
         workspace.classList.toggle('hidden', notes.length === 0);
@@ -10978,6 +11530,8 @@
       }
 
       function showSheetView(preservePage = false) {
+        guideOpen = false;
+        $('guideView').classList.add('hidden');
         applyLayoutMode();
         $('startScreen').classList.add('hidden');
         $('sheetContainer').classList.remove('hidden');
@@ -11001,6 +11555,8 @@
       }
 
       function showStartScreen(openCreateForm = false) {
+        guideOpen = false;
+        $('guideView').classList.add('hidden');
         $('sheetContainer').classList.add('hidden');
         $('startScreen').classList.remove('hidden');
         $('pageTabs').classList.add('hidden');
@@ -11010,7 +11566,6 @@
         $('btnRestModal').classList.add('hidden');
         setDiceDrawerOpen(false);
         $('btnStartTopLoad').classList.remove('hidden');
-        $('fileMenuWrap').classList.add('hidden');
         $('fileMenu').classList.add('hidden');
         $('btnFileMenu').setAttribute('aria-expanded', 'false');
         $('saveStatus').classList.add('hidden');
@@ -11061,6 +11616,60 @@
           const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           setDirty(false, `✓ Downloaded ${t}`);
         }
+      }
+
+      function isValidOfflineHtml(htmlText) {
+        return typeof htmlText === 'string'
+          && htmlText.length >= 1000
+          && htmlText.slice(0, 200).trimStart().toLowerCase().startsWith('<!doctype html>')
+          && htmlText.includes(FORMAT_ID)
+          && htmlText.includes('</html>');
+      }
+
+      async function resolveOfflineAppHtml({
+        locationObj = typeof window !== 'undefined' ? window.location : null,
+        fetchFn = typeof window !== 'undefined' && typeof window.fetch === 'function'
+          ? window.fetch.bind(window)
+          : (typeof fetch === 'function' ? fetch : null),
+        fallbackHtml = INITIAL_DOCUMENT_HTML
+      } = {}) {
+        if (
+          locationObj
+          && (locationObj.protocol === 'http:' || locationObj.protocol === 'https:')
+          && typeof locationObj.href === 'string'
+          && typeof fetchFn === 'function'
+        ) {
+          const cleanUrl = locationObj.href.split('#')[0];
+          try {
+            const res = await fetchFn(cleanUrl, { cache: 'no-cache' });
+            if (res && res.ok) {
+              const text = await res.text();
+              if (isValidOfflineHtml(text)) return { html: text, source: 'network' };
+            }
+          } catch (_) {
+            // Fall back to the initial boot snapshot when offline or blocked.
+          }
+        }
+        if (isValidOfflineHtml(fallbackHtml)) return { html: fallbackHtml, source: 'snapshot' };
+        return null;
+      }
+
+      async function downloadOfflineAppHtml() {
+        const result = await resolveOfflineAppHtml();
+        if (!result) {
+          showNotice('Unable to package an offline copy from this page.', 'error');
+          return;
+        }
+        const blob = new Blob([result.html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = OFFLINE_APP_FILENAME;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showNotice(`Downloaded offline copy as "${OFFLINE_APP_FILENAME}". Open it directly in any browser without internet.`, 'info');
       }
 
       async function ensureReadWritePermission(handle) {
@@ -11645,6 +12254,15 @@
           }
         });
         const setFileMenuOpen = open => {
+          if (open) {
+            const hasChar = Boolean(character);
+            const hasNotes = Boolean(hasChar && Array.isArray(character.notes) && character.notes.length > 0);
+            $('btnSaveJson').disabled = !hasChar;
+            $('btnDownloadJson').disabled = !hasChar;
+            $('btnOpenShare').disabled = !hasChar;
+            $('btnExportNotesZip').disabled = !hasNotes;
+            $('btnPrint').disabled = !hasChar;
+          }
           $('fileMenu').classList.toggle('hidden', !open);
           $('btnFileMenu').setAttribute('aria-expanded', open ? 'true' : 'false');
         };
@@ -11658,6 +12276,40 @@
         $('btnSaveJson').addEventListener('click', () => { setFileMenuOpen(false); saveInPlace(); });
         $('btnDownloadJson').addEventListener('click', () => { setFileMenuOpen(false); downloadJsonCopy(); });
         $('btnOpenShare').addEventListener('click', () => { setFileMenuOpen(false); openShareModal(); });
+        $('btnExportNotesZip').addEventListener('click', () => {
+          setFileMenuOpen(false);
+          if (!character || !Array.isArray(character.notes) || character.notes.length === 0) {
+            showNotice('No notes to export yet.', 'info');
+            return;
+          }
+          const { fileName, fileNames, bytes } = buildNotesZip(character.name, character.notes);
+          const blob = new Blob([bytes], { type: 'application/zip' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showNotice(`Exported ${fileNames.length} note${fileNames.length === 1 ? '' : 's'} to "${fileName}".`, 'info');
+        });
+        $('btnDownloadAppHtml').addEventListener('click', () => {
+          setFileMenuOpen(false);
+          downloadOfflineAppHtml();
+        });
+        $('btnOpenGuide').addEventListener('click', () => {
+          setFileMenuOpen(false);
+          openGuideView();
+        });
+        $('btnCloseGuideTop').addEventListener('click', () => closeGuideView());
+        $('btnCloseGuideBottom').addEventListener('click', () => closeGuideView());
+        $('guideView').addEventListener('click', e => {
+          const btn = e.target.closest('[data-guide-jump]');
+          if (!btn) return;
+          const target = $(btn.dataset.guideJump);
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
         $('btnCloseShareModal').addEventListener('click', closeShareModal);
         $('shareModalBackdrop').addEventListener('click', e => {
           if (e.target === $('shareModalBackdrop')) closeShareModal();
@@ -11786,11 +12438,20 @@
           if (restModalTab === 'short') applyShortRest();
           else applyLongRest();
         });
-        $('btnPrint').addEventListener('click', () => { setFileMenuOpen(false); window.print(); });
+        $('btnPrint').addEventListener('click', () => {
+          setFileMenuOpen(false);
+          if (guideOpen) closeGuideView({ restoreFocus: false });
+          window.print();
+        });
         $('noticeClose').addEventListener('click', hideNotice);
 
         $('btnNewCharacter').addEventListener('click', () => {
           setFileMenuOpen(false);
+          if (!character) {
+            resetCreateCharacterForm();
+            showStartScreen(true);
+            return;
+          }
           if (isDirty && !confirm('You have unsaved changes. Start a new character anyway?')) return;
           character = null;
           preservedEnvelope = null;
@@ -12243,44 +12904,6 @@
           selectedNoteId = firstBtn.dataset.noteId;
           renderNotes({ forceCloseLive: true });
         });
-        $('btnImportNotesMd').addEventListener('click', () => {
-          if (!character) return;
-          const inp = $('noteMdFileInput');
-          inp.value = '';
-          inp.click();
-        });
-        $('noteMdFileInput').addEventListener('change', async e => {
-          if (!character) return;
-          const files = Array.from(e.target.files || []);
-          if (!files.length) return;
-          if (!Array.isArray(character.notes)) character.notes = [];
-          const today = new Date().toISOString().slice(0, 10);
-          const imported = [];
-          for (const file of files) {
-            try {
-              const text = await file.text();
-              const parsed = parseNoteFromMarkdown(text, file.name, today);
-              imported.push(normalizeNoteEntry({
-                id: makeUniqueNoteId([...character.notes, ...imported]),
-                ...parsed
-              }, character.notes.length + imported.length));
-            } catch {
-              showNotice(`Could not read "${file.name}".`, 'error');
-            }
-          }
-          if (!imported.length) return;
-          character.notes.unshift(...imported);
-          selectedNoteId = imported[0].id;
-          noteFilterState.query = '';
-          noteFilterState.tag = 'all';
-          $('notesSearchInput').value = '';
-          renderNotes({ forceCloseLive: true });
-          setDirty(true, undefined, { immediate: true });
-          showNotice(
-            `Imported ${imported.length} Markdown note${imported.length === 1 ? '' : 's'}. (Undo available)`,
-            'info'
-          );
-        });
         $('btnCopyNoteMd').addEventListener('click', async () => {
           const note = getSelectedNote();
           if (!note) return;
@@ -12302,21 +12925,6 @@
           } catch {
             showNotice('Could not copy note to clipboard.', 'error');
           }
-        });
-        $('btnExportNoteMd').addEventListener('click', () => {
-          const note = getSelectedNote();
-          if (!note) return;
-          const md = serializeNoteToMarkdown(note, { frontmatter: true });
-          const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = makeNoteSlug(note.title);
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-          showNotice(`Exported "${a.download}".`, 'info');
         });
         $('btnClearNotesSearch').addEventListener('click', () => {
           noteFilterState.query = '';
@@ -12778,6 +13386,13 @@
             const isOpen = !$('diceDrawer').classList.contains('hidden');
             setDiceDrawerOpen(!isOpen);
           } else if (e.key === 'Escape') {
+            const hadOverlayOpen =
+              !$('fileMenu').classList.contains('hidden') ||
+              !$('statusModalBackdrop').classList.contains('hidden') ||
+              !$('resourcesModalBackdrop').classList.contains('hidden') ||
+              !$('restModalBackdrop').classList.contains('hidden') ||
+              !$('shareModalBackdrop').classList.contains('hidden') ||
+              !$('diceDrawer').classList.contains('hidden');
             closeAllInlineOverrides();
             setFileMenuOpen(false);
             setStatusModalOpen(false);
@@ -12786,6 +13401,7 @@
             closeShareModal();
             setDiceDrawerOpen(false);
             clearRollToast();
+            if (guideOpen && !hadOverlayOpen) closeGuideView();
           }
         });
 

@@ -10,7 +10,7 @@ Fillable PDF character sheets are fragile, viewers handle form updates inconsist
 
 ## Quickstart
 
-Open `index.html` in a browser, or use the hosted page above. Click **Load Sample Character (Lyra Vance)** on the start screen to try every feature against an SRD 5.1 character (`samples/lyra-vance.5echar`).
+Open `index.html` in a browser, or use the hosted page above. From the hosted page, use Menu -> **Download Offline App** to save a standalone `5echar.html` copy. Click **Load Sample Character (Lyra Vance)** on the start screen to try every feature against an SRD 5.1 character (`samples/lyra-vance.5echar`).
 
 Run the regression suite (Node.js required; not needed for use):
 
@@ -23,9 +23,10 @@ node tests/verify.mjs
 - **Tabs**: `Stats & Combat` (Page 1), `Bio & Details` (Page 2), `Spellcasting` (Page 3), `Companions` (Page 4), and `Notes` (Page 5).
 - **Saving**: `Ctrl+S` / `Cmd+S` overwrites the opened `.5echar` file in place when the File System Access API is available, and downloads a `.5echar` copy otherwise. Legacy `.json` exports still open.
 - **Shortcuts**: `Ctrl+S` save, `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z`) undo/redo up to 50 steps outside text inputs, `D` toggle dice drawer, `ArrowLeft`/`ArrowRight` switch focused tabs, `Escape` close popovers and modals.
-- **Markdown**: Multi-line fields and Notes use single-line live preview (only the active line shows raw syntax). Supports headings, emphasis, lists, clickable `- [ ]` / `- [x]` checklists, `[[Note Title]]` internal links, and `.md` import/export on the Notes tab.
+- **Markdown**: Multi-line fields and Notes use single-line live preview (only the active line shows raw syntax). Supports headings, emphasis, lists, clickable `- [ ]` / `- [x]` checklists, `[[Note Title]]` internal links, and Menu -> **Export Notes (.zip)** to download all notes as a zipped folder of `.md` files.
 - **Sharing**: Menu -> **Share...** packs the character into a `#s=` deflate-compressed URL fragment (using the hosted GitHub Pages URL when run from `file://`) or opens the native file share sheet when supported.
 - **Printing**: `Ctrl+P` outputs Pages 1–3 on US Letter portrait sheets and appends Companions and Notes only when non-empty.
+- **In-app guide**: Menu -> **How to Use & Guide** documents automatic calculations, dice formulas, rests, and Markdown syntax.
 - **File format (`schemaVersion: 10`)**: Canonical inputs only; derived stats recalculate on load. Older `v1`–`v9` saves migrate forward automatically, and unrecognized keys or newer schema versions survive round-trips intact.
 - **Sample sync**: `index.html` embeds a minified copy of `samples/lyra-vance.5echar` inside `<script id="embeddedSampleData">` for offline start-screen loading. `tests/verify.mjs` fails if the two drift.
 
