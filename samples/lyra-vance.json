@@ -1,7 +1,7 @@
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 6,
-  "appVersion": "1.6.0",
+  "schemaVersion": 7,
+  "appVersion": "1.7.0",
   "savedAt": "2026-12-18T21:32:31.000Z",
   "character": {
     "name": "Lyra Vance",
@@ -243,7 +243,13 @@
       "exhaustion": 0,
       "conditions": [],
       "concentration": ""
-    }
+    },
+    "resources": [
+      { "id": "res_1", "name": "Second Wind", "current": 1, "max": 1, "resetOn": "short", "display": "pips" },
+      { "id": "res_2", "name": "Action Surge", "current": 1, "max": 1, "resetOn": "short", "display": "pips" },
+      { "id": "res_3", "name": "Maneuver Dice (d8)", "current": 3, "max": 4, "resetOn": "short", "display": "pips" },
+      { "id": "res_4", "name": "Arcane Recovery", "current": 1, "max": 1, "resetOn": "long", "display": "pips" }
+    ]
   },
   "extensions": {}
 }
