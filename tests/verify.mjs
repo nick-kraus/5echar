@@ -1010,43 +1010,80 @@ await test('Sample character (samples/lyra-vance.5echar) loads cleanly and cover
   const c = loaded.character;
   assert.equal(c.name, 'Lyra Vance');
   assert.equal(c.inspiration, true);
-  assert.ok(c.attacks.length >= 4, 'Sample includes dynamic 4th attack row');
+  assert.ok(c.attacks.length >= 5, 'Sample includes dynamic 4th & 5th attack rows');
   assert.equal(c.combat.deathSaves.successes, 2);
   assert.equal(c.combat.deathSaves.failures, 1);
 
   const d = api.computeDerived(c);
   assert.deepEqual(c.classes, [
-    { name: 'Fighter', level: 3 },
-    { name: 'Wizard', level: 2 }
+    { name: 'Fighter', level: 2 },
+    { name: 'Wizard', level: 5 },
+    { name: 'Warlock', level: 2 }
   ]);
-  assert.equal(d.totalLevel, 5);
-  assert.equal(d.classSummary, 'Fighter 3 / Wizard 2');
-  assert.equal(d.abilityMods.cha, -1, 'Negative ability modifier covered');
-  assert.equal(d.pb, 3, 'Auto PB for level 5');
-  assert.equal(d.skills.investigation, 9, 'Expertise covered (INT +3 + 2×PB +3)');
-  assert.equal(d.passivePerception, 14, 'Passive Perception (WIS +1 + PB +3 + 10)');
-  assert.equal(d.initiative, 6, 'Initiative override covered (Tactical Wit)');
-  assert.equal(d.spellSaveDc, 14, 'Spell Save DC (8 + PB +3 + INT +3)');
-  assert.equal(d.spellAttackBonus, 6, 'Spell Attack Bonus (PB +3 + INT +3)');
-  assert.equal(c.spellcasting.cantrips.length, 4);
-  assert.equal(c.spellcasting.levels['1'].slotsTotal, 3);
-  assert.equal(c.spellcasting.levels['1'].slotsExpended, 1);
+  assert.equal(d.totalLevel, 9);
+  assert.equal(d.classSummary, 'Fighter 2 / Wizard 5 / Warlock 2');
+  assert.equal(d.abilityMods.str, -1, 'Negative ability modifier covered');
+  assert.equal(d.pb, 4, 'Auto PB for level 9');
+  assert.equal(d.savingThrows.dex, 4, 'DEX save override covered (Ring of Protection)');
+  assert.equal(d.skills.investigation, 12, 'Expertise covered (INT +4 + 2×PB +4)');
+  assert.equal(d.skills.perception, 6, 'Perception override covered');
+  assert.equal(d.passivePerception, 16, 'Passive Perception reflects override (10 + 6)');
+  assert.equal(d.initiative, 5, 'Initiative override covered');
+  assert.equal(d.spellSaveDc, 16, 'Spell Save DC (8 + PB +4 + INT +4)');
+  assert.equal(d.spellAttackBonus, 9, 'Spell Attack override covered (Wand of the War Mage +1)');
+  assert.equal(api.getXpProgress(c.xp, d.totalLevel).readyToLevel, true, 'XP ready-to-level badge covered');
 
-  // Confirm sample spells include full SRD descriptions and omit non-SRD spells
+  // Active status, concentration & exhaustion covered
+  assert.equal(c.status.exhaustion, 1);
+  assert.ok(c.status.conditions.includes('poisoned'));
+  assert.equal(c.status.concentration, 'Fly');
+
+  // Resources cover both display modes and short/long/dawn resets
+  const resDisplays = new Set(c.resources.map(r => r.display));
+  const resResets = new Set(c.resources.map(r => r.resetOn));
+  assert.ok(resDisplays.has('pips') && resDisplays.has('counter'));
+  assert.ok(resResets.has('short') && resResets.has('long') && resResets.has('dawn'));
+
+  // Spellcasting covers cantrips, levels 1–3, exact prep limit, and Pact Magic
+  assert.equal(c.spellcasting.cantrips.length, 4);
+  assert.equal(c.spellcasting.levels['1'].slotsTotal, 4);
+  assert.equal(c.spellcasting.levels['1'].slotsExpended, 1);
+  assert.equal(c.spellcasting.levels['2'].slotsTotal, 3);
+  assert.equal(c.spellcasting.levels['3'].slotsTotal, 2);
+  assert.equal(c.spellcasting.pactMagic.slotsTotal, 2);
+  assert.equal(c.spellcasting.pactMagic.slotsExpended, 1);
+  const prep = api.computePreparedSummary(c, d);
+  assert.equal(prep.count, 9);
+  assert.equal(prep.limit, 9);
+  assert.equal(prep.isOverLimit, false);
+
+  // Confirm sample spells include full SRD descriptions and omit non-SRD content
   const allSampleSpells = [
     ...c.spellcasting.cantrips,
     ...Object.values(c.spellcasting.levels).flatMap(lvl => lvl.spells)
   ];
   const spellNames = allSampleSpells.map(s => s.name);
-  assert.ok(!spellNames.some(n => /booming blade|absorb elements/i.test(n)), 'No non-SRD spells in sample');
+  assert.ok(!spellNames.some(n => /booming blade|absorb elements|leomund/i.test(n)), 'No non-SRD spells in sample');
+  assert.ok(!/battle master|war magic/i.test(c.featuresAndTraits), 'No non-SRD subclass names in sample');
   assert.ok(!spellNames.some(n => /\(R\)/.test(n)), 'Sample uses structured ritual flag instead of (R) suffix');
   const findFam = c.spellcasting.levels['1'].spells.find(s => s.name === 'Find Familiar');
   const detectMag = c.spellcasting.levels['1'].spells.find(s => s.name === 'Detect Magic');
+  const arcaneLock = c.spellcasting.levels['2'].spells.find(s => s.name === 'Arcane Lock');
+  const tinyHut = c.spellcasting.levels['3'].spells.find(s => s.name === 'Tiny Hut');
   assert.ok(findFam && findFam.ritual === true && findFam.materialCost.includes('10 gp'));
   assert.ok(detectMag && detectMag.ritual === true && detectMag.concentration === true);
+  assert.ok(arcaneLock && arcaneLock.materialCost.includes('25 gp'));
+  assert.ok(tinyHut && tinyHut.ritual === true);
   for (const sp of allSampleSpells) {
     assert.ok(sp.school && sp.castingTime && sp.range && sp.description, `Complete details for ${sp.name}`);
   }
+
+  // Companions & Notes showcase + embedded artwork
+  assert.equal(c.companions.length, 2);
+  assert.equal(c.notes.length, 4);
+  assert.equal(new Set(c.notes.map(n => n.tag)).size, 4);
+  assert.ok(c.details.portrait.startsWith('data:image/'), 'Sample includes embedded portrait image');
+  assert.ok(c.details.organizationSymbol.startsWith('data:image/'), 'Sample includes embedded organization symbol');
 
   const resaved = api.serializeEnvelope(c, loaded.preservedEnvelope);
   assert.equal(resaved.schemaVersion, api.SCHEMA_VERSION);
