@@ -32,6 +32,7 @@ const instrumented =
       LAYOUT_MAP,
       CONDITIONS,
       RESOURCE_PRESETS,
+      normalizeCompanionEntry,
       computeStatusEffects,
       normalizeResourceEntry,
       resetResourcesForRest,
@@ -206,7 +207,7 @@ await test('Canonical JSON round-trip omits derived fields and records ISO-8601 
   assert.equal(reloaded.character.skills.perception, 2);
 });
 
-await test('Backward migration: v1 chains cleanly through v2–v6 to v7', () => {
+await test('Backward migration: v1 chains cleanly through v2–v7 to v8', () => {
   const v1 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 1,
@@ -230,16 +231,17 @@ await test('Backward migration: v1 chains cleanly through v2–v6 to v7', () => 
   assert.deepEqual(v1.character.skillOverrides, {});
   assert.deepEqual(v1.character.status, { exhaustion: 0, conditions: [], concentration: '' });
   assert.deepEqual(v1.character.resources, []);
+  assert.deepEqual(v1.character.companions, []);
 
   const resaved = api.serializeEnvelope(v1.character, v1.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 7);
+  assert.equal(resaved.schemaVersion, 8);
   assert.deepEqual(resaved.character.classes, [{ name: 'Cleric', level: 7 }]);
   assert.ok(!('className' in resaved.character));
   assert.ok(!('level' in resaved.character));
   assert.equal(resaved.character.customLegacyField, 'keep-me');
 });
 
-await test('Backward migration: v2 upgrades cleanly through v3–v6 to v7', () => {
+await test('Backward migration: v2 upgrades cleanly through v3–v7 to v8', () => {
   const v2 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 2,
@@ -254,16 +256,17 @@ await test('Backward migration: v2 upgrades cleanly through v3–v6 to v7', () =
   assert.deepEqual(v2.character.spellcasting.cantrips, []);
 
   const resaved = api.serializeEnvelope(v2.character, v2.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 7);
+  assert.equal(resaved.schemaVersion, 8);
   assert.ok('details' in resaved.character);
   assert.ok('spellcasting' in resaved.character);
   assert.ok('savingThrowOverrides' in resaved.character);
   assert.ok('skillOverrides' in resaved.character);
   assert.ok('status' in resaved.character);
   assert.deepEqual(resaved.character.resources, []);
+  assert.deepEqual(resaved.character.companions, []);
 });
 
-await test('Backward migration: v3 upgrades cleanly through v4–v6 to v7', () => {
+await test('Backward migration: v3 upgrades cleanly through v4–v7 to v8', () => {
   const v3 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 3,
@@ -278,13 +281,14 @@ await test('Backward migration: v3 upgrades cleanly through v4–v6 to v7', () =
   assert.equal(v3.character.spellcasting.levels['1'].slotsTotal, 0);
 
   const resaved = api.serializeEnvelope(v3.character, v3.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 7);
+  assert.equal(resaved.schemaVersion, 8);
   assert.ok('spellcasting' in resaved.character);
   assert.ok('status' in resaved.character);
   assert.deepEqual(resaved.character.resources, []);
+  assert.deepEqual(resaved.character.companions, []);
 });
 
-await test('Backward migration: v4 upgrades cleanly through v5–v6 to v7', () => {
+await test('Backward migration: v4 upgrades cleanly through v5–v7 to v8', () => {
   const v4 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 4,
@@ -300,14 +304,15 @@ await test('Backward migration: v4 upgrades cleanly through v5–v6 to v7', () =
   assert.deepEqual(v4.character.skillOverrides, {});
 
   const resaved = api.serializeEnvelope(v4.character, v4.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 7);
+  assert.equal(resaved.schemaVersion, 8);
   assert.deepEqual(resaved.character.savingThrowOverrides, {});
   assert.deepEqual(resaved.character.skillOverrides, {});
   assert.deepEqual(resaved.character.status, { exhaustion: 0, conditions: [], concentration: '' });
   assert.deepEqual(resaved.character.resources, []);
+  assert.deepEqual(resaved.character.companions, []);
 });
 
-await test('Backward migration: v5 upgrades cleanly through v6 to v7', () => {
+await test('Backward migration: v5 upgrades cleanly through v6–v7 to v8', () => {
   const v5 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 5,
@@ -323,12 +328,13 @@ await test('Backward migration: v5 upgrades cleanly through v6 to v7', () => {
   assert.deepEqual(v5.character.status, { exhaustion: 0, conditions: [], concentration: '' });
 
   const resaved = api.serializeEnvelope(v5.character, v5.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 7);
+  assert.equal(resaved.schemaVersion, 8);
   assert.deepEqual(resaved.character.status, { exhaustion: 0, conditions: [], concentration: '' });
   assert.deepEqual(resaved.character.resources, []);
+  assert.deepEqual(resaved.character.companions, []);
 });
 
-await test('Backward migration: v6 upgrades cleanly to v7 adding resources array', () => {
+await test('Backward migration: v6 upgrades cleanly through v7 to v8', () => {
   const v6 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 6,
@@ -342,14 +348,33 @@ await test('Backward migration: v6 upgrades cleanly to v7 adding resources array
   assert.deepEqual(v6.character.resources, []);
 
   const resaved = api.serializeEnvelope(v6.character, v6.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 7);
+  assert.equal(resaved.schemaVersion, 8);
   assert.deepEqual(resaved.character.resources, []);
+  assert.deepEqual(resaved.character.companions, []);
 });
 
-await test('Partial v7 JSON backfills missing defaults safely', () => {
-  const partial = api.parseAndLoadJsonText(JSON.stringify({
+await test('Backward migration: v7 upgrades cleanly to v8 adding companions array', () => {
+  const v7 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 7,
+    character: {
+      name: 'V7 Druid',
+      resources: [{ id: 'r1', name: 'Wild Shape', current: 2, max: 2, resetOn: 'short', display: 'pips' }]
+    }
+  }));
+  assert.equal(v7.migratedFrom, 7);
+  assert.equal(v7.character.resources.length, 1);
+  assert.deepEqual(v7.character.companions, []);
+
+  const resaved = api.serializeEnvelope(v7.character, v7.preservedEnvelope);
+  assert.equal(resaved.schemaVersion, 8);
+  assert.deepEqual(resaved.character.companions, []);
+});
+
+await test('Partial v8 JSON backfills missing defaults safely', () => {
+  const partial = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 8,
     character: { name: 'Partial Hero', abilities: { str: 18 } }
   }));
   assert.equal(partial.character.name, 'Partial Hero');
@@ -363,6 +388,36 @@ await test('Partial v7 JSON backfills missing defaults safely', () => {
   assert.deepEqual(partial.character.skillOverrides, {});
   assert.deepEqual(partial.character.status, { exhaustion: 0, conditions: [], concentration: '' });
   assert.deepEqual(partial.character.resources, []);
+  assert.deepEqual(partial.character.companions, []);
+});
+
+await test('Companions normalize abilities, clamp values, and preserve unknown keys', () => {
+  const loaded = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 8,
+    character: {
+      name: 'Druid Test',
+      companions: [
+        {
+          id: 'c1',
+          name: 'Timber',
+          kind: 'Wild Shape',
+          abilities: { str: 50, dex: 0, wis: 13 },
+          hpMax: 34,
+          hpCurrent: 20,
+          futureMeta: 'keep-companion-meta'
+        }
+      ]
+    }
+  }));
+  const comp = loaded.character.companions[0];
+  assert.equal(comp.abilities.str, 30, 'Clamps ability score max to 30');
+  assert.equal(comp.abilities.dex, 1, 'Clamps ability score min to 1');
+  assert.equal(comp.abilities.int, 10, 'Backfills missing abilities');
+  assert.equal(comp.futureMeta, 'keep-companion-meta');
+
+  const resaved = api.serializeEnvelope(loaded.character, loaded.preservedEnvelope);
+  assert.equal(resaved.character.companions[0].futureMeta, 'keep-companion-meta');
 });
 
 await test('Class resources normalize, clamp, reset by rest type, and preserve unknown fields', () => {

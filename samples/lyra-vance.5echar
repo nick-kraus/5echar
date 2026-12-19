@@ -1,7 +1,7 @@
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 7,
-  "appVersion": "1.7.0",
+  "schemaVersion": 8,
+  "appVersion": "1.8.0",
   "savedAt": "2026-12-18T21:32:31.000Z",
   "character": {
     "name": "Lyra Vance",
@@ -249,6 +249,22 @@
       { "id": "res_2", "name": "Action Surge", "current": 1, "max": 1, "resetOn": "short", "display": "pips" },
       { "id": "res_3", "name": "Maneuver Dice (d8)", "current": 3, "max": 4, "resetOn": "short", "display": "pips" },
       { "id": "res_4", "name": "Arcane Recovery", "current": 1, "max": 1, "resetOn": "long", "display": "pips" }
+    ],
+    "companions": [
+      {
+        "id": "cmp_1",
+        "name": "Vesper",
+        "kind": "Familiar",
+        "creatureType": "Tiny fey (owl, CR 0)",
+        "ac": 11,
+        "hpCurrent": 1,
+        "hpMax": 1,
+        "speed": "5 ft, fly 60 ft",
+        "abilities": { "str": 3, "dex": 13, "con": 8, "int": 2, "wis": 12, "cha": 7 },
+        "senses": "Darkvision 120 ft, Passive Perception 13",
+        "skills": "Perception +3, Stealth +3",
+        "traits": "- **Flyby:** Does not provoke opportunity attacks when flying out of reach.\n- **Keen Hearing and Sight:** Advantage on Perception checks relying on hearing or sight.\n- **Talons:** Melee +3 to hit, reach 5 ft, **1 slashing** damage."
+      }
     ]
   },
   "extensions": {}

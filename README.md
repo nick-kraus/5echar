@@ -46,6 +46,11 @@ Switch between **Stats & Combat**, **Bio & Details**, and **Spellcasting** using
 - **Header**: Spellcasting Class, Spellcasting Ability (`INT` / `WIS` / `CHA`), auto-calculated **Spell Save DC** (`8 + PB + mod`, click to override), and **Spell Attack Bonus** (`PB + mod`, click to override).
 - **3-Column Spellbook**: Classic `0–2 | 3–5 | 6–9` layout with Cantrips (`0`), `SLOTS TOTAL` and interactive `SLOTS EXPENDED` pips for levels `1–9`, and spell rows with `PREPARED` circles (`○` / `●`). Click any spell name to expand/edit its **School, Casting Time, Range, Components, Duration**, and **Markdown Description** (hidden in print so Page 3 stays a crisp 1-page fillable sheet).
 
+### Companions, Familiars & Wild Shape (Page 4)
+- Add editable stat blocks with role tags (`Familiar`, `Companion`, `Mount`, `Summon`, `Wild Shape`, `Other`).
+- Includes AC, HP (`Current / Max` with `−` / `+` steppers), Speed, 6 Ability Scores with auto-mods and **d20 roll buttons**, Senses, Skills, and click-to-edit **Markdown Traits & Actions**.
+- **Smart print default**: Prints cleanly as Page 4 when at least one companion exists; omitted completely when empty.
+
 ### Responsive Layouts
 - **Wide / Landscape Desktop** (`≥ 1200px`, landscape): Compact 4-column equal-height layout designed to fit on one screen without scrolling.
 - **Standard Landscape** (`900px–1199px`): Classic 3-column equal-height Page 1 layout.
@@ -73,15 +78,15 @@ Raw Markdown is stored as plain strings inside the JSON save (XSS-escaped before
 - **Passive Wisdom (Perception)**: `10 + Perception total` (automatically reflects Perception overrides)
 - **Initiative**: Defaults to `DEX` modifier (click the value to set/reset a manual override)
 
-## Versioned JSON Format (`schemaVersion: 7`)
+## Versioned JSON Format (`schemaVersion: 8`)
 
 Only canonical input data is stored (derived modifiers, total level, Spell Save DC, and Spell Attack Bonus are always recalculated on load and edit):
 
 ```json
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 7,
-  "appVersion": "1.7.0",
+  "schemaVersion": 8,
+  "appVersion": "1.8.0",
   "savedAt": "2026-12-18T21:32:31.000Z",
   "character": {
     "classes": [
@@ -96,7 +101,7 @@ Only canonical input data is stored (derived modifiers, total level, Spell Save 
 }
 ```
 
-- **Backward compatibility**: `schemaVersion: 1` saves automatically chain through `MIGRATIONS[1]`–`MIGRATIONS[6]` → `v7` (`classes[]` + `details` + `spellcasting` + `savingThrowOverrides` / `skillOverrides` + `status` + `resources[]`), and `v2`–`v6` saves upgrade cleanly. Missing fields backfill via `normalizeCharacter()`.
+- **Backward compatibility**: `schemaVersion: 1` saves automatically chain through `MIGRATIONS[1]`–`MIGRATIONS[7]` → `v8` (`classes[]` + `details` + `spellcasting` + `savingThrowOverrides` / `skillOverrides` + `status` + `resources[]` + `companions[]`), and `v2`–`v7` saves upgrade cleanly. Missing fields backfill via `normalizeCharacter()`.
 - **Forward compatibility**: Unrecognized keys at the root, inside `character` / nested objects, inside attack rows, and inside `extensions` are preserved across save/load round-trips. Files with a newer `schemaVersion` display a non-blocking warning and keep their original higher `schemaVersion` when re-saved.
 
 ## Automated Tests

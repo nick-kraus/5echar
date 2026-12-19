@@ -1939,6 +1939,66 @@
         page-break-after: auto !important;
         break-after: auto !important;
       }
+      #page4View.is-empty,
+      #page4View.hidden.is-empty {
+        display: none !important;
+      }
+      #page4View:not(.is-empty),
+      #page4View.hidden:not(.is-empty) {
+        display: block !important;
+        page-break-before: always !important;
+        break-before: page !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .companions-toolbar,
+      .comp-del-btn,
+      .comp-hp-step,
+      .comp-traits-ta,
+      .comp-edit-hint { display: none !important; }
+      .companions-grid {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 10px !important;
+      }
+      .comp-card {
+        border: 1.2pt solid #222 !important;
+        background: #fff !important;
+        box-shadow: none !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        padding: 8px 10px !important;
+      }
+      .comp-card input,
+      .comp-card select {
+        border: none !important;
+        background: transparent !important;
+        appearance: none !important;
+        -webkit-appearance: none !important;
+        color: #111 !important;
+        padding: 0 !important;
+      }
+      .comp-abilities { border-color: #333 !important; background: #f7f7f7 !important; }
+      .comp-traits-rendered {
+        display: block !important;
+        border: none !important;
+        background: transparent !important;
+        padding: 2px 0 !important;
+        font-size: 7.5pt !important;
+        color: #111 !important;
+      }
+      .comp-print-title {
+        display: block !important;
+        font-family: var(--font-serif) !important;
+        font-size: 13pt !important;
+        font-weight: 700 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.04em !important;
+        border-bottom: 1.5pt solid #111 !important;
+        padding-bottom: 3px !important;
+        margin-bottom: 10px !important;
+        color: #111 !important;
+      }
 
       /* Classic 5e Header */
       .sheet-header {
@@ -3716,6 +3776,294 @@
       gap: 8px;
       align-items: center;
     }
+
+    /* =========================================================================
+       COMPANIONS, FAMILIARS & WILD SHAPE TAB (PAGE 4)
+       ========================================================================= */
+    .comp-print-title { display: none; }
+    .companions-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .companions-toolbar-title {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 0;
+    }
+    .companions-toolbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .companions-toolbar-controls select {
+      font-size: 12px;
+      padding: 4px 7px;
+      background: var(--bg-input);
+    }
+    .companions-empty {
+      background: var(--bg-card);
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    .companions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+      gap: 12px;
+      align-items: start;
+    }
+    @media (max-width: 639px) {
+      .companions-grid { grid-template-columns: 1fr; }
+    }
+    .comp-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .comp-head {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 6px;
+      align-items: center;
+      border-bottom: 2px solid var(--accent);
+      padding-bottom: 6px;
+    }
+    .comp-name-input {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      padding: 2px 4px;
+      width: 100%;
+      min-width: 0;
+    }
+    .comp-name-input:hover,
+    .comp-name-input:focus {
+      background: var(--bg-input);
+      border-color: var(--border);
+    }
+    .comp-kind-select {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 5px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      color: var(--text-main);
+    }
+    .comp-type-input {
+      font-size: 11.5px;
+      font-style: italic;
+      color: var(--text-muted);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      padding: 1px 4px;
+      width: 100%;
+    }
+    .comp-type-input:hover,
+    .comp-type-input:focus {
+      background: var(--bg-input);
+      border-color: var(--border);
+      font-style: normal;
+      color: var(--text-main);
+    }
+    .comp-vitals {
+      display: grid;
+      grid-template-columns: 62px 1.2fr 1fr;
+      gap: 6px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 6px 8px;
+      align-items: center;
+    }
+    .comp-vital {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+    .comp-vital-label {
+      font-size: 8.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .comp-vital input {
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 2px 4px;
+      background: var(--bg-input);
+      width: 100%;
+      min-width: 0;
+    }
+    .comp-hp-row {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .comp-hp-row input {
+      width: 42px;
+      text-align: center;
+      padding: 2px 2px;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    .comp-hp-row input::-webkit-outer-spin-button,
+    .comp-hp-row input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .comp-hp-step {
+      width: 18px;
+      height: 20px;
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .comp-hp-step:hover { border-color: var(--accent); color: var(--accent); }
+    .comp-abilities {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      border-top: 1px solid var(--accent);
+      border-bottom: 1px solid var(--accent);
+      background: rgba(139, 38, 29, 0.04);
+      padding: 5px 4px;
+      text-align: center;
+    }
+    .comp-ab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+    }
+    .comp-ab-name {
+      font-size: 8.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .comp-ab-mod-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      padding: 0 3px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-main);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .comp-ab-mod-btn:hover { background: rgba(139, 38, 29, 0.1); color: var(--accent); }
+    .comp-ab-mod-btn .ico-d20 { width: 9px; height: 9px; opacity: 0.45; }
+    .comp-ab-mod-btn:hover .ico-d20 { opacity: 1; color: var(--accent); }
+    .comp-ab input {
+      width: 34px;
+      text-align: center;
+      font-size: 10.5px;
+      padding: 1px 2px;
+      background: var(--bg-input);
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    .comp-ab input::-webkit-outer-spin-button,
+    .comp-ab input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .comp-meta-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .comp-meta-row {
+      display: grid;
+      grid-template-columns: 58px 1fr;
+      gap: 6px;
+      align-items: center;
+      font-size: 11.5px;
+    }
+    .comp-meta-row label {
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+    .comp-meta-row input {
+      font-size: 11.5px;
+      padding: 2px 5px;
+      background: var(--bg-input);
+      width: 100%;
+    }
+    .comp-traits-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .comp-traits-rendered {
+      min-height: 46px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg-input);
+      padding: 6px 8px;
+      font-size: 11.8px;
+      line-height: 1.4;
+      cursor: text;
+    }
+    .comp-traits-rendered p { margin: 0 0 4px; }
+    .comp-traits-rendered p:last-child { margin-bottom: 0; }
+    .comp-traits-rendered ul, .comp-traits-rendered ol { margin: 2px 0 4px; padding-left: 16px; }
+    .comp-traits-ta {
+      width: 100%;
+      min-height: 76px;
+      font-size: 11.8px;
+      line-height: 1.4;
+      padding: 6px 8px;
+      background: var(--bg-input);
+      font-family: var(--font-mono);
+    }
+    .comp-edit-hint {
+      font-size: 9.5px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
   </style>
 </head>
 <body>
@@ -3767,6 +4115,7 @@
         <button type="button" class="page-tab-btn active" role="tab" data-page="1" aria-selected="true">Stats &amp; Combat</button>
         <button type="button" class="page-tab-btn" role="tab" data-page="2" aria-selected="false">Bio &amp; Details</button>
         <button type="button" class="page-tab-btn" role="tab" data-page="3" aria-selected="false">Spellcasting</button>
+        <button type="button" class="page-tab-btn" role="tab" data-page="4" aria-selected="false">Companions</button>
       </div>
       <span class="file-badge hidden" id="fileBadge" title="Active file linked for in-place Save">Not linked</span>
       <span class="save-status hidden" id="saveStatus">Saved</span>
@@ -4320,6 +4669,23 @@
         <!-- Classic 3-Column Spellbook (0-2 | 3-5 | 6-9) -->
         <div class="spellbook-grid" id="spellbookGrid"></div>
       </div><!-- /#page3View -->
+
+      <!-- =====================================================================
+           PAGE 4: COMPANIONS, FAMILIARS & WILD SHAPE (APPENDIX)
+           ===================================================================== -->
+      <div class="sheet-page hidden is-empty" id="page4View">
+        <div class="comp-print-title">Companions, Familiars &amp; Wild Shape Forms</div>
+        <div class="companions-toolbar no-print">
+          <h2 class="companions-toolbar-title">Companions, Familiars &amp; Wild Shape</h2>
+          <div class="companions-toolbar-controls">
+            <button type="button" class="btn btn-sm btn-primary" id="btnAddBlankCompanion">+ Add Companion</button>
+          </div>
+        </div>
+        <div class="companions-empty no-print" id="companionsEmpty">
+          No companions, familiars, mounts, or Wild Shape forms yet. Click <strong>+ Add Companion</strong> above to create one.
+        </div>
+        <div class="companions-grid" id="companionsGrid"></div>
+      </div><!-- /#page4View -->
     </div>
   </main>
 
@@ -4497,7 +4863,7 @@
     </div>
   </div>
 
-  <script type="application/json" id="embeddedSampleData">{"format":"dnd5e-character-sheet","schemaVersion":7,"appVersion":"1.7.0","savedAt":"2026-12-18T21:32:31.000Z","character":{"name":"Lyra Vance","playerName":"Sample Player","classes":[{"name":"Fighter","level":3},{"name":"Wizard","level":2}],"background":"Sage","race":"High Elf","alignment":"NG","xp":6500,"inspiration":true,"proficiencyBonusOverride":null,"abilities":{"str":12,"dex":16,"con":14,"int":16,"wis":12,"cha":8},"savingThrows":{"str":true,"dex":false,"con":true,"int":false,"wis":false,"cha":false},"savingThrowOverrides":{},"skills":{"acrobatics":1,"animal_handling":0,"arcana":1,"athletics":0,"deception":0,"history":1,"insight":0,"intimidation":0,"investigation":2,"medicine":0,"nature":0,"perception":1,"performance":0,"persuasion":0,"religion":0,"sleight_of_hand":0,"stealth":1,"survival":0},"skillOverrides":{},"otherProficiencies":"**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan","combat":{"ac":19,"initiativeOverride":6,"speed":"30 ft","hpMax":40,"hpCurrent":34,"hpTemp":5,"hitDiceTotal":"3d10 + 2d6","hitDiceCurrent":"2d10 + 2d6","deathSaves":{"successes":2,"failures":1}},"attacks":[{"name":"Rapier +1","atkBonus":"+7","damageType":"1d8+4 piercing"},{"name":"Longbow","atkBonus":"+6","damageType":"1d8+3 piercing"},{"name":"Fire Bolt","atkBonus":"+6","damageType":"2d10 fire"},{"name":"Magic Missile","atkBonus":"Auto","damageType":"3 × (1d4+1) force"}],"attacksNotes":"**Fighting Style — Dueling:** +2 damage when wielding a melee weapon in one hand.\n**Spell Save DC:** 14 (INT) · **Spell Attack:** +6\n*Reaction:* `Shield` (+5 AC until start of next turn).","currency":{"cp":15,"sp":40,"ep":5,"gp":125,"pp":2},"equipment":"- **Breastplate** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- **Rapier +1** (*finesse*)\n- **Longbow** & 20 Arrows\n- **Ring of Protection** (*attuned*)\n- Spellbook & Component Pouch\n- Explorer's Pack\n- 2× Potion of Healing","personality":{"traits":"I analyze every battlefield like a chessboard before drawing my blade.","ideals":"Knowledge and discipline together can protect the innocent.","bonds":"My academy mentor vanished seeking an ancient Netherese vault.","flaws":"I sometimes overthink simple problems and hesitate to act."},"featuresAndTraits":"### High Elf Traits\n- **Darkvision** (60 ft)\n- **Fey Ancestry** — advantage vs. charmed; immune to magical sleep\n- **Trance** (4 hours of meditation)\n\n### Fighter (Battle Master 3)\n- **Second Wind** — Bonus Action, `1d10+3` HP (*1/Short Rest*)\n- **Action Surge** (*1/Short Rest*)\n- **Maneuvers** (`4d8`): Riposte, Precision Attack, Trip Attack\n\n### Wizard (War Magic 2)\n- **Arcane Recovery** — recover 1 lvl of slots (*1/Long Rest*)\n- **Tactical Wit** — +INT mod to Initiative *(override +6 active)*\n- **Arcane Deflection** — Reaction: `+2 AC` or `+4 Save`","details":{"age":"118","height":"5'7\"","weight":"132 lb","eyes":"Amber","skin":"Fair","hair":"Silver-blonde","appearance":"Wears a neatly tailored **slate-blue surcoat** over her breastplate, with her spellbook chained at her hip and an ornate *silver-inlaid rapier* at her side.","portrait":"","backstory":"### Evereska & the Academy\nTrained initially in the ceremonial bladeschools of **Evereska**, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\n### The Missing Mentor\nWhen her mentor **Archmage Seren** vanished while charting an ancient *Netherese vault*, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.\n\n> \"Prepare the board before the first blade is drawn.\"","allies":"- **Order of the Gilded Quill** — academy scholars\n- **Captain Maeve Harlan** — Phandalin town watch\n- **Barnaby** — anxious owlbear-loving cartographer","organizationName":"The Harpers","organizationSymbol":"","additionalFeatures":"**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)","treasure":"- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)"},"spellcasting":{"className":"Wizard","ability":"int","saveDcOverride":null,"attackBonusOverride":null,"cantrips":[{"name":"Fire Bolt","school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Make a ranged spell attack at a creature or object within range. On a hit, the target takes **1d10 fire damage** (flammable unattended objects ignite).\n\n- **5th level:** `2d10` · **11th:** `3d10` · **17th:** `4d10`"},{"name":"Ray of Frost","school":"Evocation","castingTime":"1 action","range":"60 feet","components":"V, S","duration":"Instantaneous","description":"A frigid beam strikes toward a creature in range. Make a ranged spell attack; on a hit, it takes **1d8 cold damage** and its speed drops by **10 feet** until the start of your next turn.\n\n- **5th level:** `2d8` · **11th:** `3d8` · **17th:** `4d8`"},{"name":"Mage Hand","school":"Conjuration","castingTime":"1 action","range":"30 feet","components":"V, S","duration":"1 minute","description":"Create a floating spectral hand that lasts until dismissed or moved more than 30 feet from you. As an action, move it up to 30 feet to manipulate objects, open unlocked containers, or pour out a vial (max **10 pounds**). It cannot attack, activate magic items, or carry more than 10 lb."},{"name":"Prestidigitation","school":"Transmutation","castingTime":"1 action","range":"10 feet","components":"V, S","duration":"Up to 1 hour","description":"Perform minor magical tricks (up to three non-instantaneous effects active at once):\n- Harmless sensory effect (sparks, breeze, odor, faint sound)\n- Light or snuff a candle, torch, or small campfire\n- Clean or soil an object up to 1 cubic foot\n- Chill, warm, or flavor nonliving material for 1 hour\n- Make a small mark or symbol appear for 1 hour"}],"levels":{"1":{"slotsTotal":3,"slotsExpended":1,"spells":[{"name":"Shield","prepared":true,"school":"Abjuration","castingTime":"1 reaction","range":"Self","components":"V, S","duration":"1 round","description":"Cast when hit by an attack or targeted by *magic missile*. Until the start of your next turn, gain a **+5 bonus to AC** (including against the triggering attack) and take **no damage from *magic missile***."},{"name":"Magic Missile","prepared":true,"school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Create **3 glowing darts** of magical force. Each strikes a creature of your choice that you can see automatically for **`1d4 + 1` force damage**.\n\n*At Higher Levels:* +1 dart per slot level above 1st."},{"name":"Feather Fall","prepared":true,"school":"Transmutation","castingTime":"1 reaction","range":"60 feet","components":"V, M (a small feather or piece of down)","duration":"1 minute","description":"Choose up to **5 falling creatures** within range. Their rate of descent slows to **60 feet per round** until the spell ends. If a creature lands before the spell ends, it takes no falling damage and lands on its feet."},{"name":"Find Familiar (R)","prepared":false,"school":"Conjuration","castingTime":"1 hour","range":"10 feet","components":"V, S, M (10 gp charcoal, incense, herbs)","duration":"Instantaneous","description":"Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you."},{"name":"Detect Magic (R)","prepared":false,"school":"Divination","castingTime":"1 action","range":"Self","components":"V, S","duration":"Concentration, up to 10 minutes","description":"Sense the presence of magic within **30 feet**. As an action, see a faint aura around any visible creature or object bearing magic and learn its school of magic, if any.\n\n*Blocked by:* 1 ft of stone, 1 in of common metal, thin lead, or 3 ft of wood/dirt."}]},"2":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"3":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"4":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"5":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"6":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"7":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"8":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"9":{"slotsTotal":0,"slotsExpended":0,"spells":[]}}},"status":{"exhaustion":0,"conditions":[],"concentration":""},"resources":[{"id":"res_1","name":"Second Wind","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_2","name":"Action Surge","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_3","name":"Maneuver Dice (d8)","current":3,"max":4,"resetOn":"short","display":"pips"},{"id":"res_4","name":"Arcane Recovery","current":1,"max":1,"resetOn":"long","display":"pips"}]},"extensions":{}}</script>
+  <script type="application/json" id="embeddedSampleData">{"format":"dnd5e-character-sheet","schemaVersion":8,"appVersion":"1.8.0","savedAt":"2026-12-18T21:32:31.000Z","character":{"name":"Lyra Vance","playerName":"Sample Player","classes":[{"name":"Fighter","level":3},{"name":"Wizard","level":2}],"background":"Sage","race":"High Elf","alignment":"NG","xp":6500,"inspiration":true,"proficiencyBonusOverride":null,"abilities":{"str":12,"dex":16,"con":14,"int":16,"wis":12,"cha":8},"savingThrows":{"str":true,"dex":false,"con":true,"int":false,"wis":false,"cha":false},"savingThrowOverrides":{},"skills":{"acrobatics":1,"animal_handling":0,"arcana":1,"athletics":0,"deception":0,"history":1,"insight":0,"intimidation":0,"investigation":2,"medicine":0,"nature":0,"perception":1,"performance":0,"persuasion":0,"religion":0,"sleight_of_hand":0,"stealth":1,"survival":0},"skillOverrides":{},"otherProficiencies":"**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan","combat":{"ac":19,"initiativeOverride":6,"speed":"30 ft","hpMax":40,"hpCurrent":34,"hpTemp":5,"hitDiceTotal":"3d10 + 2d6","hitDiceCurrent":"2d10 + 2d6","deathSaves":{"successes":2,"failures":1}},"attacks":[{"name":"Rapier +1","atkBonus":"+7","damageType":"1d8+4 piercing"},{"name":"Longbow","atkBonus":"+6","damageType":"1d8+3 piercing"},{"name":"Fire Bolt","atkBonus":"+6","damageType":"2d10 fire"},{"name":"Magic Missile","atkBonus":"Auto","damageType":"3 × (1d4+1) force"}],"attacksNotes":"**Fighting Style — Dueling:** +2 damage when wielding a melee weapon in one hand.\n**Spell Save DC:** 14 (INT) · **Spell Attack:** +6\n*Reaction:* `Shield` (+5 AC until start of next turn).","currency":{"cp":15,"sp":40,"ep":5,"gp":125,"pp":2},"equipment":"- **Breastplate** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- **Rapier +1** (*finesse*)\n- **Longbow** & 20 Arrows\n- **Ring of Protection** (*attuned*)\n- Spellbook & Component Pouch\n- Explorer's Pack\n- 2× Potion of Healing","personality":{"traits":"I analyze every battlefield like a chessboard before drawing my blade.","ideals":"Knowledge and discipline together can protect the innocent.","bonds":"My academy mentor vanished seeking an ancient Netherese vault.","flaws":"I sometimes overthink simple problems and hesitate to act."},"featuresAndTraits":"### High Elf Traits\n- **Darkvision** (60 ft)\n- **Fey Ancestry** — advantage vs. charmed; immune to magical sleep\n- **Trance** (4 hours of meditation)\n\n### Fighter (Battle Master 3)\n- **Second Wind** — Bonus Action, `1d10+3` HP (*1/Short Rest*)\n- **Action Surge** (*1/Short Rest*)\n- **Maneuvers** (`4d8`): Riposte, Precision Attack, Trip Attack\n\n### Wizard (War Magic 2)\n- **Arcane Recovery** — recover 1 lvl of slots (*1/Long Rest*)\n- **Tactical Wit** — +INT mod to Initiative *(override +6 active)*\n- **Arcane Deflection** — Reaction: `+2 AC` or `+4 Save`","details":{"age":"118","height":"5'7\"","weight":"132 lb","eyes":"Amber","skin":"Fair","hair":"Silver-blonde","appearance":"Wears a neatly tailored **slate-blue surcoat** over her breastplate, with her spellbook chained at her hip and an ornate *silver-inlaid rapier* at her side.","portrait":"","backstory":"### Evereska & the Academy\nTrained initially in the ceremonial bladeschools of **Evereska**, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\n### The Missing Mentor\nWhen her mentor **Archmage Seren** vanished while charting an ancient *Netherese vault*, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.\n\n> \"Prepare the board before the first blade is drawn.\"","allies":"- **Order of the Gilded Quill** — academy scholars\n- **Captain Maeve Harlan** — Phandalin town watch\n- **Barnaby** — anxious owlbear-loving cartographer","organizationName":"The Harpers","organizationSymbol":"","additionalFeatures":"**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)","treasure":"- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)"},"spellcasting":{"className":"Wizard","ability":"int","saveDcOverride":null,"attackBonusOverride":null,"cantrips":[{"name":"Fire Bolt","school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Make a ranged spell attack at a creature or object within range. On a hit, the target takes **1d10 fire damage** (flammable unattended objects ignite).\n\n- **5th level:** `2d10` · **11th:** `3d10` · **17th:** `4d10`"},{"name":"Ray of Frost","school":"Evocation","castingTime":"1 action","range":"60 feet","components":"V, S","duration":"Instantaneous","description":"A frigid beam strikes toward a creature in range. Make a ranged spell attack; on a hit, it takes **1d8 cold damage** and its speed drops by **10 feet** until the start of your next turn.\n\n- **5th level:** `2d8` · **11th:** `3d8` · **17th:** `4d8`"},{"name":"Mage Hand","school":"Conjuration","castingTime":"1 action","range":"30 feet","components":"V, S","duration":"1 minute","description":"Create a floating spectral hand that lasts until dismissed or moved more than 30 feet from you. As an action, move it up to 30 feet to manipulate objects, open unlocked containers, or pour out a vial (max **10 pounds**). It cannot attack, activate magic items, or carry more than 10 lb."},{"name":"Prestidigitation","school":"Transmutation","castingTime":"1 action","range":"10 feet","components":"V, S","duration":"Up to 1 hour","description":"Perform minor magical tricks (up to three non-instantaneous effects active at once):\n- Harmless sensory effect (sparks, breeze, odor, faint sound)\n- Light or snuff a candle, torch, or small campfire\n- Clean or soil an object up to 1 cubic foot\n- Chill, warm, or flavor nonliving material for 1 hour\n- Make a small mark or symbol appear for 1 hour"}],"levels":{"1":{"slotsTotal":3,"slotsExpended":1,"spells":[{"name":"Shield","prepared":true,"school":"Abjuration","castingTime":"1 reaction","range":"Self","components":"V, S","duration":"1 round","description":"Cast when hit by an attack or targeted by *magic missile*. Until the start of your next turn, gain a **+5 bonus to AC** (including against the triggering attack) and take **no damage from *magic missile***."},{"name":"Magic Missile","prepared":true,"school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Create **3 glowing darts** of magical force. Each strikes a creature of your choice that you can see automatically for **`1d4 + 1` force damage**.\n\n*At Higher Levels:* +1 dart per slot level above 1st."},{"name":"Feather Fall","prepared":true,"school":"Transmutation","castingTime":"1 reaction","range":"60 feet","components":"V, M (a small feather or piece of down)","duration":"1 minute","description":"Choose up to **5 falling creatures** within range. Their rate of descent slows to **60 feet per round** until the spell ends. If a creature lands before the spell ends, it takes no falling damage and lands on its feet."},{"name":"Find Familiar (R)","prepared":false,"school":"Conjuration","castingTime":"1 hour","range":"10 feet","components":"V, S, M (10 gp charcoal, incense, herbs)","duration":"Instantaneous","description":"Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you."},{"name":"Detect Magic (R)","prepared":false,"school":"Divination","castingTime":"1 action","range":"Self","components":"V, S","duration":"Concentration, up to 10 minutes","description":"Sense the presence of magic within **30 feet**. As an action, see a faint aura around any visible creature or object bearing magic and learn its school of magic, if any.\n\n*Blocked by:* 1 ft of stone, 1 in of common metal, thin lead, or 3 ft of wood/dirt."}]},"2":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"3":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"4":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"5":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"6":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"7":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"8":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"9":{"slotsTotal":0,"slotsExpended":0,"spells":[]}}},"status":{"exhaustion":0,"conditions":[],"concentration":""},"resources":[{"id":"res_1","name":"Second Wind","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_2","name":"Action Surge","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_3","name":"Maneuver Dice (d8)","current":3,"max":4,"resetOn":"short","display":"pips"},{"id":"res_4","name":"Arcane Recovery","current":1,"max":1,"resetOn":"long","display":"pips"}],"companions":[{"id":"cmp_1","name":"Vesper","kind":"Familiar","creatureType":"Tiny fey (owl, CR 0)","ac":11,"hpCurrent":1,"hpMax":1,"speed":"5 ft, fly 60 ft","abilities":{"str":3,"dex":13,"con":8,"int":2,"wis":12,"cha":7},"senses":"Darkvision 120 ft, Passive Perception 13","skills":"Perception +3, Stealth +3","traits":"- **Flyby:** Does not provoke opportunity attacks when flying out of reach.\n- **Keen Hearing and Sight:** Advantage on Perception checks relying on hearing or sight.\n- **Talons:** Melee +3 to hit, reach 5 ft, **1 slashing** damage."}]},"extensions":{}}</script>
 
   <!-- =========================================================================
        APPLICATION SCRIPT (NO localStorage — VERSIONED JSON + FILE SYSTEM API)
@@ -4510,8 +4876,8 @@
          1. SCHEMA CONSTANTS & 5E REFERENCE DATA
          ----------------------------------------------------------------------- */
       const FORMAT_ID = 'dnd5e-character-sheet';
-      const SCHEMA_VERSION = 7;
-      const APP_VERSION = '1.7.0';
+      const SCHEMA_VERSION = 8;
+      const APP_VERSION = '1.8.0';
       const PUBLIC_SHARE_URL = 'https://nick-kraus.github.io/5echar/';
 
       const ABILITIES = [
@@ -4808,6 +5174,17 @@
             character: {
               ...oldChar,
               resources: Array.isArray(oldChar.resources) ? oldChar.resources : []
+            }
+          };
+        },
+        7: env => {
+          const oldChar = isPlainObject(env.character) ? env.character : {};
+          return {
+            ...env,
+            schemaVersion: 8,
+            character: {
+              ...oldChar,
+              companions: Array.isArray(oldChar.companions) ? oldChar.companions : []
             }
           };
         }
@@ -5117,6 +5494,43 @@
         return hints;
       }
 
+      const COMPANION_KINDS = ['Familiar', 'Companion', 'Mount', 'Summon', 'Wild Shape', 'Other'];
+
+      function normalizeCompanionEntry(raw, fallbackIdx = 0) {
+        const src = isPlainObject(raw) ? raw : {};
+        const srcAb = isPlainObject(src.abilities) ? src.abilities : {};
+        const abilities = {};
+        ABILITIES.forEach(a => {
+          abilities[a.key] = Math.min(30, Math.max(1, Math.round(toNum(srcAb[a.key], 10))));
+        });
+        const hpMax = Math.max(0, Math.round(toNum(src.hpMax, 1)));
+        const hpCurrent = Math.max(0, Math.round(toNum(src.hpCurrent, hpMax)));
+        const kind = COMPANION_KINDS.includes(src.kind) ? src.kind : 'Companion';
+        const id = String(src.id || '').trim() || `cmp_${fallbackIdx + 1}`;
+        return {
+          ...deepClone(src),
+          id,
+          name: String(src.name ?? ''),
+          kind,
+          creatureType: String(src.creatureType ?? ''),
+          ac: Math.max(0, Math.round(toNum(src.ac, 10))),
+          hpCurrent,
+          hpMax,
+          speed: String(src.speed ?? '30 ft'),
+          abilities,
+          senses: String(src.senses ?? ''),
+          skills: String(src.skills ?? ''),
+          traits: String(src.traits ?? '')
+        };
+      }
+
+      function makeUniqueCompanionId(existingList) {
+        const used = new Set((existingList || []).map(c => c.id));
+        let n = 1;
+        while (used.has(`cmp_${n}`)) n++;
+        return `cmp_${n}`;
+      }
+
       function createDefaultStatus() {
         return {
           exhaustion: 0,
@@ -5242,7 +5656,8 @@
           },
           spellcasting: createDefaultSpellcasting(),
           status: createDefaultStatus(),
-          resources: []
+          resources: [],
+          companions: []
         };
       }
 
@@ -5447,6 +5862,9 @@
           },
           resources: Array.isArray(src.resources)
             ? src.resources.map((entry, idx) => normalizeResourceEntry(entry, idx))
+            : [],
+          companions: Array.isArray(src.companions)
+            ? src.companions.map((entry, idx) => normalizeCompanionEntry(entry, idx))
             : []
         };
       }
@@ -5629,6 +6047,9 @@
             },
             resources: Array.isArray(char.resources)
               ? char.resources.map((entry, idx) => normalizeResourceEntry(entry, idx))
+              : [],
+            companions: Array.isArray(char.companions)
+              ? char.companions.map((entry, idx) => normalizeCompanionEntry(entry, idx))
               : []
           },
           extensions: isPlainObject(baseEnv.extensions) ? baseEnv.extensions : {}
@@ -6344,10 +6765,11 @@
       }
 
       function setActivePage(pageNum) {
-        activePage = [1, 2, 3].includes(pageNum) ? pageNum : 1;
+        activePage = [1, 2, 3, 4].includes(pageNum) ? pageNum : 1;
         $('page1View').classList.toggle('hidden', activePage !== 1);
         $('page2View').classList.toggle('hidden', activePage !== 2);
         $('page3View').classList.toggle('hidden', activePage !== 3);
+        $('page4View').classList.toggle('hidden', activePage !== 4);
         document.querySelectorAll('.page-tab-btn').forEach(btn => {
           const isMatch = Number(btn.dataset.page) === activePage;
           btn.classList.toggle('active', isMatch);
@@ -7073,6 +7495,263 @@
             fxBox.innerHTML = `<strong>Active Effects</strong><ul>${lines.join('')}</ul>`;
           }
         }
+      }
+
+      const editingCompanionTraits = new Set();
+
+      function renderCompanions() {
+        if (!character) return;
+        const page4 = $('page4View');
+        const grid = $('companionsGrid');
+        const empty = $('companionsEmpty');
+        if (!page4 || !grid || !empty) return;
+
+        const items = Array.isArray(character.companions) ? character.companions : [];
+        page4.classList.toggle('is-empty', items.length === 0);
+        empty.classList.toggle('hidden', items.length > 0);
+        grid.innerHTML = '';
+
+        items.forEach((comp, idx) => {
+          const card = document.createElement('div');
+          card.className = 'comp-card';
+
+          // Header
+          const head = document.createElement('div');
+          head.className = 'comp-head';
+          const nameInp = document.createElement('input');
+          nameInp.type = 'text';
+          nameInp.className = 'comp-name-input';
+          nameInp.value = comp.name;
+          nameInp.placeholder = 'Companion name';
+          nameInp.setAttribute('aria-label', `Companion ${idx + 1} name`);
+          nameInp.addEventListener('input', () => {
+            comp.name = nameInp.value;
+            setDirty(true);
+          });
+
+          const kindSel = document.createElement('select');
+          kindSel.className = 'comp-kind-select';
+          kindSel.setAttribute('aria-label', `${comp.name || 'Companion'} role`);
+          kindSel.innerHTML = COMPANION_KINDS.map(k =>
+            `<option value="${k}"${comp.kind === k ? ' selected' : ''}>${k}</option>`
+          ).join('');
+          kindSel.addEventListener('change', () => {
+            comp.kind = kindSel.value;
+            setDirty(true, undefined, { immediate: true });
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'attack-del comp-del-btn no-print';
+          delBtn.textContent = '×';
+          delBtn.title = 'Remove companion';
+          delBtn.addEventListener('click', () => {
+            editingCompanionTraits.delete(comp.id);
+            items.splice(idx, 1);
+            renderCompanions();
+            setDirty(true, undefined, { immediate: true });
+          });
+          head.append(nameInp, kindSel, delBtn);
+
+          const typeInp = document.createElement('input');
+          typeInp.type = 'text';
+          typeInp.className = 'comp-type-input';
+          typeInp.value = comp.creatureType;
+          typeInp.placeholder = 'Size, type (CR)';
+          typeInp.setAttribute('aria-label', `${comp.name || 'Companion'} type and CR`);
+          typeInp.addEventListener('input', () => {
+            comp.creatureType = typeInp.value;
+            setDirty(true);
+          });
+
+          // Vitals (AC, HP cur/max with steppers, Speed)
+          const vitals = document.createElement('div');
+          vitals.className = 'comp-vitals';
+
+          const acWrap = document.createElement('div');
+          acWrap.className = 'comp-vital';
+          acWrap.innerHTML = '<span class="comp-vital-label">AC</span>';
+          const acInp = document.createElement('input');
+          acInp.type = 'number';
+          acInp.min = '0';
+          acInp.value = String(comp.ac);
+          acInp.setAttribute('aria-label', `${comp.name || 'Companion'} AC`);
+          acInp.addEventListener('input', () => {
+            comp.ac = Math.max(0, Math.round(toNum(acInp.value, 10)));
+            setDirty(true);
+          });
+          acWrap.appendChild(acInp);
+
+          const hpWrap = document.createElement('div');
+          hpWrap.className = 'comp-vital';
+          hpWrap.innerHTML = '<span class="comp-vital-label">HP (Current / Max)</span>';
+          const hpRow = document.createElement('div');
+          hpRow.className = 'comp-hp-row';
+          const minusBtn = document.createElement('button');
+          minusBtn.type = 'button';
+          minusBtn.className = 'comp-hp-step no-print';
+          minusBtn.textContent = '−';
+          minusBtn.setAttribute('aria-label', `Damage ${comp.name || 'companion'} 1 HP`);
+          const hpCurInp = document.createElement('input');
+          hpCurInp.type = 'number';
+          hpCurInp.min = '0';
+          hpCurInp.value = String(comp.hpCurrent);
+          hpCurInp.setAttribute('aria-label', `${comp.name || 'Companion'} current HP`);
+          const slash = document.createElement('span');
+          slash.textContent = '/';
+          slash.style.fontSize = '11px';
+          slash.style.color = 'var(--text-muted)';
+          const hpMaxInp = document.createElement('input');
+          hpMaxInp.type = 'number';
+          hpMaxInp.min = '0';
+          hpMaxInp.value = String(comp.hpMax);
+          hpMaxInp.setAttribute('aria-label', `${comp.name || 'Companion'} max HP`);
+          const plusBtn = document.createElement('button');
+          plusBtn.type = 'button';
+          plusBtn.className = 'comp-hp-step no-print';
+          plusBtn.textContent = '+';
+          plusBtn.setAttribute('aria-label', `Heal ${comp.name || 'companion'} 1 HP`);
+
+          minusBtn.addEventListener('click', () => {
+            comp.hpCurrent = Math.max(0, comp.hpCurrent - 1);
+            hpCurInp.value = String(comp.hpCurrent);
+            setDirty(true, undefined, { immediate: true });
+          });
+          plusBtn.addEventListener('click', () => {
+            comp.hpCurrent = comp.hpMax > 0 ? Math.min(comp.hpMax, comp.hpCurrent + 1) : comp.hpCurrent + 1;
+            hpCurInp.value = String(comp.hpCurrent);
+            setDirty(true, undefined, { immediate: true });
+          });
+          hpCurInp.addEventListener('input', () => {
+            comp.hpCurrent = Math.max(0, Math.round(toNum(hpCurInp.value, 0)));
+            setDirty(true);
+          });
+          hpMaxInp.addEventListener('input', () => {
+            comp.hpMax = Math.max(0, Math.round(toNum(hpMaxInp.value, 0)));
+            setDirty(true);
+          });
+          hpRow.append(minusBtn, hpCurInp, slash, hpMaxInp, plusBtn);
+          hpWrap.appendChild(hpRow);
+
+          const spdWrap = document.createElement('div');
+          spdWrap.className = 'comp-vital';
+          spdWrap.innerHTML = '<span class="comp-vital-label">Speed</span>';
+          const spdInp = document.createElement('input');
+          spdInp.type = 'text';
+          spdInp.value = comp.speed;
+          spdInp.setAttribute('aria-label', `${comp.name || 'Companion'} speed`);
+          spdInp.addEventListener('input', () => {
+            comp.speed = spdInp.value;
+            setDirty(true);
+          });
+          spdWrap.appendChild(spdInp);
+
+          vitals.append(acWrap, hpWrap, spdWrap);
+
+          // 6 Ability scores + auto mods + d20 check buttons
+          const abGrid = document.createElement('div');
+          abGrid.className = 'comp-abilities';
+          ABILITIES.forEach(a => {
+            const cell = document.createElement('div');
+            cell.className = 'comp-ab';
+            const lbl = document.createElement('span');
+            lbl.className = 'comp-ab-name';
+            lbl.textContent = a.key.toUpperCase();
+            const modBtn = document.createElement('button');
+            modBtn.type = 'button';
+            modBtn.className = 'comp-ab-mod-btn';
+            const updateModLabel = () => {
+              const mod = Math.floor((comp.abilities[a.key] - 10) / 2);
+              modBtn.innerHTML = `<span>${fmtMod(mod)}</span><svg class="ico-d20 no-print" aria-hidden="true"><use href="#ico-d20"/></svg>`;
+              modBtn.title = `Roll ${comp.name || 'Companion'} ${a.name} check (${fmtMod(mod)})`;
+            };
+            updateModLabel();
+            modBtn.addEventListener('click', () => {
+              const mod = Math.floor((comp.abilities[a.key] - 10) / 2);
+              rollD20Check(`${comp.name || 'Companion'} — ${a.name}`, mod);
+            });
+            const scoreInp = document.createElement('input');
+            scoreInp.type = 'number';
+            scoreInp.min = '1';
+            scoreInp.max = '30';
+            scoreInp.value = String(comp.abilities[a.key]);
+            scoreInp.setAttribute('aria-label', `${comp.name || 'Companion'} ${a.name} score`);
+            scoreInp.addEventListener('input', () => {
+              comp.abilities[a.key] = Math.min(30, Math.max(1, Math.round(toNum(scoreInp.value, 10))));
+              updateModLabel();
+              setDirty(true);
+            });
+            cell.append(lbl, modBtn, scoreInp);
+            abGrid.appendChild(cell);
+          });
+
+          // Senses & Skills metadata
+          const meta = document.createElement('div');
+          meta.className = 'comp-meta-grid';
+          [['Senses', 'senses', 'Darkvision 60 ft, Passive Perception 10'], ['Skills', 'skills', 'Perception +3, Stealth +4']].forEach(([label, key, ph]) => {
+            const mrow = document.createElement('div');
+            mrow.className = 'comp-meta-row';
+            const ml = document.createElement('label');
+            ml.textContent = label;
+            const mi = document.createElement('input');
+            mi.type = 'text';
+            mi.value = comp[key] || '';
+            mi.placeholder = ph;
+            mi.addEventListener('input', () => {
+              comp[key] = mi.value;
+              setDirty(true);
+            });
+            mrow.append(ml, mi);
+            meta.appendChild(mrow);
+          });
+
+          // Traits & Actions (Markdown click-to-edit / blur-to-render)
+          const traitsBox = document.createElement('div');
+          traitsBox.className = 'comp-traits-box';
+          const traitsHead = document.createElement('div');
+          traitsHead.className = 'comp-edit-hint';
+          traitsHead.innerHTML = '<span><strong>TRAITS &amp; ACTIONS</strong></span><span>Click to edit (Markdown)</span>';
+
+          const traitsDiv = document.createElement('div');
+          traitsDiv.className = 'comp-traits-rendered';
+          const renderTraitsHtml = () => {
+            traitsDiv.innerHTML = comp.traits && comp.traits.trim()
+              ? renderMarkdown(comp.traits)
+              : '<span class="md-placeholder">Click to add traits, attacks, or notes (Markdown supported)</span>';
+          };
+          renderTraitsHtml();
+
+          const traitsTa = document.createElement('textarea');
+          traitsTa.className = 'comp-traits-ta hidden no-print';
+          traitsTa.value = comp.traits || '';
+          traitsTa.placeholder = '- **Bite:** Melee +4 to hit, **2d4+2 piercing**';
+
+          const isEditing = editingCompanionTraits.has(comp.id);
+          traitsDiv.classList.toggle('hidden', isEditing);
+          traitsTa.classList.toggle('hidden', !isEditing);
+
+          traitsDiv.addEventListener('click', () => {
+            editingCompanionTraits.add(comp.id);
+            traitsDiv.classList.add('hidden');
+            traitsTa.classList.remove('hidden');
+            traitsTa.focus();
+          });
+          traitsTa.addEventListener('input', () => {
+            comp.traits = traitsTa.value;
+            setDirty(true);
+          });
+          traitsTa.addEventListener('blur', () => {
+            editingCompanionTraits.delete(comp.id);
+            renderTraitsHtml();
+            traitsTa.classList.add('hidden');
+            traitsDiv.classList.remove('hidden');
+          });
+
+          traitsBox.append(traitsHead, traitsDiv, traitsTa);
+
+          card.append(head, typeInp, vitals, abGrid, meta, traitsBox);
+          grid.appendChild(card);
+        });
       }
 
       function buildResourcePresets() {
@@ -7952,6 +8631,7 @@
         renderAllSpellLevels();
         renderStatusUI();
         renderResources();
+        renderCompanions();
         if (!$('resourcesModalBackdrop').classList.contains('hidden')) renderResourcesEditor();
         updateDerivedDOM();
         syncPrintMirrors();
@@ -9044,6 +9724,20 @@
           renderResources();
           renderResourcesEditor();
           setDirty(true, undefined, { immediate: true });
+        });
+        $('btnAddBlankCompanion').addEventListener('click', () => {
+          if (!character) return;
+          character.companions.push(normalizeCompanionEntry({
+            id: makeUniqueCompanionId(character.companions),
+            name: '',
+            kind: 'Companion',
+            hpCurrent: 10,
+            hpMax: 10
+          }));
+          renderCompanions();
+          setDirty(true, undefined, { immediate: true });
+          const inputs = $('companionsGrid').querySelectorAll('.comp-name-input');
+          if (inputs.length) inputs[inputs.length - 1].focus();
         });
         $('btnRestoreAllResources').addEventListener('click', () => {
           if (!character) return;
