@@ -53,6 +53,7 @@ const instrumented =
       getXpProgress,
       computeTotalGp,
       applyDamageToHp,
+      computeEffectiveHpMax,
       applyHealingToHp,
       applyDeathSaveRoll,
       doubleDamageDice,
@@ -787,6 +788,13 @@ await test('HP damage/heal helper absorbs Temp HP, computes conc DC, caps healin
   assert.equal(h2.nextCurrent, 20);
   assert.equal(h2.cappedByExhaustion, true);
   assert.equal(h2.revivedFromZero, true);
+
+  assert.equal(api.computeEffectiveHpMax(40, 0), 40);
+  assert.equal(api.computeEffectiveHpMax(40, 3), 40);
+  assert.equal(api.computeEffectiveHpMax(40, 4), 20);
+  assert.equal(api.computeEffectiveHpMax(40, 5), 20);
+  assert.equal(api.computeEffectiveHpMax(1, 4), 1);
+  assert.equal(api.computeEffectiveHpMax(0, 4), 0);
 });
 
 await test('Death save roller follows 5e (2014) Nat 1, fail, success, and Nat 20 rules', () => {

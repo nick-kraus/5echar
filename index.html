@@ -1817,7 +1817,7 @@
       margin-bottom: 7px;
       background: var(--bg-panel);
       border: 1.5px solid var(--border-strong);
-      border-radius: var(--radius);
+      border-radius: var(--radius-md);
     }
     .spell-toolbar-left,
     .spell-toolbar-right {
@@ -1932,7 +1932,7 @@
       margin-bottom: 7px;
       background: var(--bg-panel);
       border: 1.5px solid var(--border-strong);
-      border-radius: var(--radius);
+      border-radius: var(--radius-md);
       font-size: 11px;
     }
     .pact-magic-left {
@@ -2060,6 +2060,8 @@
       font-style: italic;
       flex: 1 1 auto;
     }
+    /* =========================================================================
+       7b. RESPONSIVE BREAKPOINTS (WIDE / TABLET / MOBILE)
        ========================================================================= */
     @media (min-width: 1200px) and (min-aspect-ratio: 6/5) {
       .sheet-container {
@@ -6206,22 +6208,6 @@
         return restored;
       }
 
-      function resetResourcesForRest(char, restType) {
-        if (!char || !Array.isArray(char.resources)) return 0;
-        let restored = 0;
-        char.resources.forEach(r => {
-          const shouldReset =
-            restType === 'all' ||
-            (restType === 'short' && r.resetOn === 'short') ||
-            (restType === 'long' && (r.resetOn === 'short' || r.resetOn === 'long'));
-          if (shouldReset && r.current < r.max) {
-            r.current = r.max;
-            restored++;
-          }
-        });
-        return restored;
-      }
-
       /* Hit Dice parsing & Long Rest recovery (supports multiclass e.g. "3d10 + 2d6") */
       function parseHitDicePool(raw) {
         const s = String(raw ?? '').trim();
@@ -6338,12 +6324,18 @@
         };
       }
 
+      function computeEffectiveHpMax(hpMax, exhaustion = 0) {
+        const base = Math.max(0, Math.round(toNum(hpMax, 0)));
+        const exh = Math.min(6, Math.max(0, Math.round(toNum(exhaustion, 0))));
+        return exh >= 4 && base > 0 ? Math.max(1, Math.floor(base / 2)) : base;
+      }
+
       function applyHealingToHp(hpCurrent, hpMax, amount, exhaustion = 0) {
         const heal = Math.max(0, Math.round(toNum(amount, 0)));
         const curStart = Math.max(0, Math.round(toNum(hpCurrent, 0)));
         const baseMax = Math.max(0, Math.round(toNum(hpMax, 0)));
         const exh = Math.min(6, Math.max(0, Math.round(toNum(exhaustion, 0))));
-        const effectiveMax = exh >= 4 && baseMax > 0 ? Math.max(1, Math.floor(baseMax / 2)) : baseMax;
+        const effectiveMax = computeEffectiveHpMax(baseMax, exh);
         const cap = effectiveMax > 0 ? effectiveMax : curStart + heal;
         const nextCurrent = Math.min(cap, curStart + heal);
         return {
@@ -8846,7 +8838,16 @@
                 row.className = 'md-live-line';
                 row.innerHTML = renderMarkdownLine(lineText);
                 row.addEventListener('mousedown', e => {
-                  if (e.target && e.target.closest && e.target.closest('a')) return;
+                  if (e.target && e.target.closest) {
+                    if (e.target.closest('a')) return;
+                    const wikiBtn = e.target.closest('.md-wikilink');
+                    if (wikiBtn) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      openNoteByWikilink(wikiBtn.dataset.wikilink || '');
+                      return;
+                    }
+                  }
                   e.preventDefault();
                   switching = true;
                   renderLive(idx, lines[idx].length);
@@ -9623,7 +9624,29 @@
           traitsDiv.classList.toggle('hidden', isEditing);
           traitsTa.classList.toggle('hidden', !isEditing);
 
-          traitsDiv.addEventListener('click', () => {
+          traitsDiv.addEventListener('click', e => {
+            if (e.target && e.target.closest) {
+              if (e.target.closest('a')) return;
+              const wikiBtn = e.target.closest('.md-wikilink');
+              if (wikiBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                openNoteByWikilink(wikiBtn.dataset.wikilink || '');
+                return;
+              }
+              const cb = e.target.closest('.md-task-cb');
+              if (cb) {
+                e.stopPropagation();
+                const lineIdx = Number(cb.dataset.taskLine);
+                if (Number.isInteger(lineIdx)) {
+                  comp.traits = toggleMarkdownTaskLine(comp.traits, lineIdx);
+                  traitsTa.value = comp.traits;
+                  renderTraitsHtml();
+                  setDirty(true, undefined, { immediate: true });
+                }
+                return;
+              }
+            }
             editingCompanionTraits.add(comp.id);
             traitsDiv.classList.add('hidden');
             traitsTa.classList.remove('hidden');
@@ -9914,7 +9937,8 @@
           const remainingPool = getEffectiveHdCurrentPool();
           const basePool = parseHitDicePool(character.combat.hitDiceCurrent);
           const totalSpent = [...restPendingSpend.values()].reduce((a, b) => a + b, 0);
-          const nextHp = Math.min(hpMax > 0 ? hpMax : hpCur + restPendingHealed, hpCur + restPendingHealed);
+          const effectiveMax = computeEffectiveHpMax(hpMax, fx.exhaustion);
+          const nextHp = effectiveMax > 0 ? Math.max(hpCur, Math.min(effectiveMax, hpCur + restPendingHealed)) : hpCur + restPendingHealed;
           const shortRes = (character.resources || []).filter(r => r.resetOn === 'short' && r.current < r.max);
           const pact = character.spellcasting.pactMagic || { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 };
           const hasPactToRestore = pact.slotsTotal > 0 && pact.slotsExpended > 0;
@@ -9943,10 +9967,16 @@
 
           const summaryLines = [];
           if (totalSpent > 0 || restPendingHealed > 0) {
-            summaryLines.push(`<li><strong>Hit Points:</strong> ${hpCur} → <strong>${nextHp}</strong>${hpMax > 0 ? ` / ${hpMax}` : ''} (+${restPendingHealed} rolled)</li>`);
+            const maxLabel = effectiveMax > 0
+              ? ` / ${effectiveMax}${fx.hpMaxHint === 'half' ? ' (½ max, Exh 4+)' : ''}`
+              : '';
+            summaryLines.push(`<li><strong>Hit Points:</strong> ${hpCur} → <strong>${nextHp}</strong>${maxLabel} (+${restPendingHealed} rolled)</li>`);
             summaryLines.push(`<li><strong>Hit Dice:</strong> spend ${totalSpent} (${escHtml(formatHitDicePool(remainingPool) || '0')} left)</li>`);
           } else {
-            summaryLines.push(`<li><strong>Hit Points:</strong> ${hpCur}${hpMax > 0 ? ` / ${hpMax}` : ''} <em>(spend Hit Dice above to heal)</em></li>`);
+            const maxLabel = effectiveMax > 0
+              ? ` / ${effectiveMax}${fx.hpMaxHint === 'half' ? ' (½ max, Exh 4+)' : ''}`
+              : '';
+            summaryLines.push(`<li><strong>Hit Points:</strong> ${hpCur}${maxLabel} <em>(spend Hit Dice above to heal)</em></li>`);
           }
           if (hasPactToRestore) {
             summaryLines.push(`<li><strong>Pact Magic (Lv ${pact.slotLevel}):</strong> restore <strong>${pact.slotsExpended}</strong> expended slot${pact.slotsExpended === 1 ? '' : 's'}</li>`);
@@ -9994,7 +10024,10 @@
           const hasDeathSaves = character.combat.deathSaves.successes > 0 || character.combat.deathSaves.failures > 0;
 
           const lines = [];
-          lines.push(`<li><strong>Hit Points:</strong> ${hpCur} → <strong>${hpMax}</strong></li>`);
+          const postExh = restOpts.reduceExhaustion && fx.exhaustion > 0 ? fx.exhaustion - 1 : fx.exhaustion;
+          const targetHp = computeEffectiveHpMax(hpMax, postExh);
+          const exhHpNote = postExh >= 4 && hpMax > 0 ? ' <em>(½ max, Exh 4+)</em>' : '';
+          lines.push(`<li><strong>Hit Points:</strong> ${hpCur} → <strong>${targetHp}</strong>${exhHpNote}</li>`);
           if (character.combat.hpTemp > 0) {
             lines.push(`<li><strong>Temp HP:</strong> ${restOpts.clearTempHp ? `${character.combat.hpTemp} → <strong>0</strong>` : `keep ${character.combat.hpTemp}`}</li>`);
           }
@@ -10036,7 +10069,7 @@
               <ul>${lines.join('')}</ul>
             </div>
             ${checks.length ? `<div style="display:flex;flex-direction:column;gap:6px;">${checks.join('')}</div>` : ''}
-            ${fx.hpMaxHint === 'half' && !restOpts.reduceExhaustion ? '<div class="rest-note">Exhaustion level 4+: Effective HP maximum remains halved until Exhaustion drops below 4.</div>' : ''}
+            ${postExh >= 4 && hpMax > 0 ? '<div class="rest-note">Exhaustion level 4+: Effective HP maximum remains halved until Exhaustion drops below 4.</div>' : ''}
           `;
         }
       }
@@ -10047,8 +10080,10 @@
         const totalSpent = [...restPendingSpend.values()].reduce((a, b) => a + b, 0);
         const beforeHp = character.combat.hpCurrent;
         if (totalSpent > 0 || restPendingHealed > 0) {
-          const cap = character.combat.hpMax > 0 ? character.combat.hpMax : beforeHp + restPendingHealed;
-          character.combat.hpCurrent = Math.min(cap, beforeHp + restPendingHealed);
+          const effectiveMax = computeEffectiveHpMax(character.combat.hpMax, character.status?.exhaustion || 0);
+          character.combat.hpCurrent = effectiveMax > 0
+            ? Math.max(beforeHp, Math.min(effectiveMax, beforeHp + restPendingHealed))
+            : beforeHp + restPendingHealed;
           if (totalSpent > 0) {
             character.combat.hitDiceCurrent = formatHitDicePool(remainingPool) || '0';
           }
@@ -10076,7 +10111,10 @@
       function applyLongRest() {
         if (!character) return;
         const beforeHp = character.combat.hpCurrent;
-        character.combat.hpCurrent = character.combat.hpMax;
+        const postExh = restOpts.reduceExhaustion && character.status.exhaustion > 0
+          ? character.status.exhaustion - 1
+          : character.status.exhaustion;
+        character.combat.hpCurrent = computeEffectiveHpMax(character.combat.hpMax, postExh);
         if (restOpts.clearTempHp) character.combat.hpTemp = 0;
 
         const hdRec = computeLongRestHitDiceRecovery(character.combat.hitDiceTotal, character.combat.hitDiceCurrent);
@@ -10177,6 +10215,7 @@
           pip.addEventListener('click', () => {
             entry.slotsExpended = entry.slotsExpended === i ? i - 1 : i;
             renderSpellSlotPips(lvl);
+            refreshOpenSpellCastBars();
             setDirty(true, undefined, { immediate: true });
           });
           container.appendChild(pip);
@@ -10184,8 +10223,13 @@
       }
 
       const expandedSpells = new Set();
+      const openSpellCastUpdaters = new Map();
       const spellFilterState = { query: '', mode: 'all' };
       let showPactBarEmpty = false;
+
+      function refreshOpenSpellCastBars() {
+        for (const fn of openSpellCastUpdaters.values()) fn();
+      }
 
       function updatePreparedSummaryUI() {
         if (!character) return;
@@ -10276,6 +10320,7 @@
             pip.addEventListener('click', () => {
               pact.slotsExpended = pact.slotsExpended === i ? i - 1 : i;
               renderPactMagicBar();
+              refreshOpenSpellCastBars();
               setDirty(true, undefined, { immediate: true });
             });
             pips.appendChild(pip);
@@ -10346,6 +10391,9 @@
         const container = $(`spellRows_${lvl}`);
         if (!container) return;
         container.innerHTML = '';
+        for (const k of [...openSpellCastUpdaters.keys()]) {
+          if (k.startsWith(`${lvl}:`)) openSpellCastUpdaters.delete(k);
+        }
 
         if (lvl > 0) {
           $(`slotsTotal_${lvl}`).value = character.spellcasting.levels[String(lvl)].slotsTotal;
@@ -10518,6 +10566,7 @@
               }
             };
             rebuildCastBar();
+            openSpellCastUpdaters.set(rowKey, rebuildCastBar);
 
             const grid = document.createElement('div');
             grid.className = 'spell-detail-grid';
@@ -10612,7 +10661,28 @@
             };
 
             descView.addEventListener('click', e => {
-              if (e.target && e.target.closest && e.target.closest('a')) return;
+              if (e.target && e.target.closest) {
+                if (e.target.closest('a')) return;
+                const wikiBtn = e.target.closest('.md-wikilink');
+                if (wikiBtn) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  openNoteByWikilink(wikiBtn.dataset.wikilink || '');
+                  return;
+                }
+                const cb = e.target.closest('.md-task-cb');
+                if (cb) {
+                  e.stopPropagation();
+                  const lineIdx = Number(cb.dataset.taskLine);
+                  if (Number.isInteger(lineIdx)) {
+                    sp.description = toggleMarkdownTaskLine(sp.description, lineIdx);
+                    descTa.value = sp.description;
+                    renderDescView();
+                    setDirty(true, undefined, { immediate: true });
+                  }
+                  return;
+                }
+              }
               openDescEdit();
             });
             descView.addEventListener('focus', openDescEdit);
@@ -10652,6 +10722,7 @@
 
       function resetSpellUiState() {
         expandedSpells.clear();
+        openSpellCastUpdaters.clear();
         spellFilterState.query = '';
         spellFilterState.mode = 'all';
         showPactBarEmpty = false;
@@ -11534,15 +11605,20 @@
           if (e.target === $('shareModalBackdrop')) closeShareModal();
         });
         const copyPlainFallback = (text, btn, doneLabel, resetLabel) => {
-          const input = $('shareLinkInput');
           if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
             return navigator.clipboard.writeText(text).then(() => {
               btn.textContent = doneLabel;
               setTimeout(() => { btn.textContent = resetLabel; }, 1800);
             });
           }
-          input.select();
+          const tmp = document.createElement('textarea');
+          tmp.value = text;
+          tmp.style.position = 'fixed';
+          tmp.style.opacity = '0';
+          document.body.appendChild(tmp);
+          tmp.select();
           document.execCommand('copy');
+          tmp.remove();
           btn.textContent = doneLabel;
           setTimeout(() => { btn.textContent = resetLabel; }, 1800);
           return Promise.resolve();
@@ -11877,6 +11953,7 @@
           entry.slotsTotal = total;
           if (entry.slotsExpended > total) entry.slotsExpended = total;
           renderSpellSlotPips(Number(totalLvl));
+          refreshOpenSpellCastBars();
           setDirty(true);
         });
 
@@ -11935,11 +12012,13 @@
             setDirty(true, undefined, { immediate: true });
           }
           renderPactMagicBar();
+          refreshOpenSpellCastBars();
         });
         $('fieldPactSlotLevel').addEventListener('input', e => {
           if (!character) return;
           character.spellcasting.pactMagic.slotLevel = Math.min(9, Math.max(1, Math.round(toNum(e.target.value, 1))));
           renderPactMagicBar();
+          refreshOpenSpellCastBars();
           setDirty(true);
         });
         $('fieldPactSlotsTotal').addEventListener('input', e => {
@@ -11950,6 +12029,7 @@
           if (pact.slotsExpended > total) pact.slotsExpended = total;
           showPactBarEmpty = true;
           renderPactMagicBar();
+          refreshOpenSpellCastBars();
           setDirty(true);
         });
 
