@@ -5,7 +5,7 @@ A single-file, offline-capable, responsive D&D 5e (2014) character sheet styled 
 - **Hosted sheet:** [https://nick-kraus.github.io/5echar/](https://nick-kraus.github.io/5echar/)
 
 - **No build step or external dependencies.**
-- **No `localStorage` or browser storage.** Your versioned **`.5echar`** character file (JSON under the hood; legacy `.json` files still open cleanly) is the sole source of truth, so you can open the sheet on any browser or device (or host it on GitHub Pages) and keep your character file synced.
+- **No permanent browser database (`localStorage` / cookies).** Your versioned **`.5echar`** character file (JSON under the hood; legacy `.json` files still open cleanly) is the sole source of truth across browsers and devices. Tab-scoped `sessionStorage` is used only to keep your open character, unsaved edits, and active tab across a page refresh (cleared when the tab closes), and `IndexedDB` stores only the linked file handle pointer so refreshed tabs can reconnect and check for updated files on disk.
 
 ## Usage
 

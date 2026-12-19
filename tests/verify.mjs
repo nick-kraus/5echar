@@ -24,7 +24,7 @@ const htmlWithoutScript = html.replace(/<script>[\s\S]*?<\/script>/, '');
 const instrumented =
   'return ' +
   script.trim().replace(
-    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      applyLayoutMode();\n      bindEvents();\n      showStartScreen(false);\n      maybeLoadFromHash();',
+    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      applyLayoutMode();\n      async function startupInit() {\n        const hash = typeof window !== \'undefined\' ? window.location.hash : \'\';\n        if (hash && (hash.startsWith(\'#s=\') || hash.startsWith(\'#u=\'))) {\n          await maybeLoadFromHash();\n          return;\n        }\n        await maybeRestoreSession();\n      }\n\n      bindEvents();\n      showStartScreen(false);\n      startupInit();',
     `return {
       FORMAT_ID,
       SCHEMA_VERSION,
@@ -32,6 +32,8 @@ const instrumented =
       LAYOUT_MAP,
       CONDITIONS,
       RESOURCE_PRESETS,
+      buildSessionSnapshot,
+      parseSessionSnapshot,
       normalizeCompanionEntry,
       computeStatusEffects,
       normalizeResourceEntry,
@@ -78,11 +80,13 @@ await test('Zero external http(s) URLs (offline single-file guarantee)', () => {
   assert.deepEqual(externalRefs, []);
 });
 
-await test('No browser storage APIs used (localStorage, sessionStorage, indexedDB, cookie)', () => {
+await test('No persistent character database APIs used (localStorage, document.cookie); only tab-scoped sessionStorage + IndexedDB handle', () => {
   const codeOnly = script.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-  for (const token of ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie']) {
-    assert.ok(!codeOnly.includes(token), `Found forbidden storage API: ${token}`);
+  for (const token of ['localStorage', 'document.cookie']) {
+    assert.ok(!codeOnly.includes(token), `Found forbidden persistent storage API: ${token}`);
   }
+  assert.ok(codeOnly.includes('sessionStorage'), 'Tab-scoped sessionStorage expected for refresh survival');
+  assert.ok(codeOnly.includes('indexedDB'), 'IndexedDB expected strictly for FileSystemFileHandle persistence');
 });
 
 // 2. DOM integrity checks
@@ -1048,6 +1052,35 @@ await test('Share link encoding/decoding compresses sample character cleanly, st
   assert.ok(payloads.html.includes('href="https://nick-kraus.github.io/5echar/#s=abc"'));
   assert.ok(payloads.html.includes('Lyra &lt;Vance&gt; [Test]'), 'Escapes HTML in rich link label');
   assert.equal(payloads.markdown, '[Lyra <Vance> Test — Fighter 3 / Wizard 2 (5echar)](https://nick-kraus.github.io/5echar/#s=abc)');
+});
+
+await test('Refresh session snapshot round-trips state, active tab, dirty flag, and rejects invalid data', () => {
+  const c = api.createDefaultCharacter();
+  c.name = 'Refresh Hero';
+  c.combat.hpCurrent = 22;
+  const snap = api.buildSessionSnapshot({
+    tabId: 'tab_test_1',
+    character: c,
+    preservedEnvelope: null,
+    isDirty: true,
+    activePage: 4,
+    fileName: 'refresh-hero.5echar',
+    hasHandle: true,
+    fileLastModified: 1700000000000
+  });
+  assert.equal(snap.tabId, 'tab_test_1');
+  assert.equal(snap.activePage, 4);
+  assert.equal(snap.isDirty, true);
+  assert.equal(snap.hasHandle, true);
+  assert.equal(snap.fileLastModified, 1700000000000);
+
+  const parsed = api.parseSessionSnapshot(JSON.stringify(snap));
+  assert.deepEqual(parsed, snap);
+  assert.equal(JSON.parse(parsed.rawEnvelope).character.name, 'Refresh Hero');
+
+  assert.equal(api.parseSessionSnapshot(''), null);
+  assert.equal(api.parseSessionSnapshot('not json'), null);
+  assert.equal(api.parseSessionSnapshot('{}'), null);
 });
 
 console.log(`\nAll ${passed} tests passed.`);

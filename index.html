@@ -6148,6 +6148,8 @@
       let preservedEnvelope = null;
       let currentFileHandle = null;
       let currentFileName = '';
+      let currentFileLastModified = 0;
+      let sessionTabId = '';
       let isDirty = false;
       let activeLayoutMode = null;
       let activePage = 1;
@@ -6764,6 +6766,262 @@
         return Boolean(el.isContentEditable);
       }
 
+      /* -----------------------------------------------------------------------
+         4d. REFRESH SURVIVAL (TAB-SCOPED sessionStorage + IndexedDB HANDLE ONLY)
+         ----------------------------------------------------------------------- */
+      const SESSION_KEY = '5echar:session:v1';
+      const HANDLE_DB_NAME = '5echar-handles';
+      const HANDLE_STORE = 'handles';
+      let sessionPersistTimer = null;
+
+      function ensureSessionTabId() {
+        if (!sessionTabId) {
+          sessionTabId = `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+        }
+        return sessionTabId;
+      }
+
+      function buildSessionSnapshot(state) {
+        if (!state || !state.character) return null;
+        const envelope = serializeEnvelope(state.character, state.preservedEnvelope);
+        return {
+          tabId: state.tabId || ensureSessionTabId(),
+          rawEnvelope: JSON.stringify(envelope),
+          isDirty: Boolean(state.isDirty),
+          activePage: [1, 2, 3, 4].includes(state.activePage) ? state.activePage : 1,
+          fileName: String(state.fileName || ''),
+          hasHandle: Boolean(state.hasHandle),
+          fileLastModified: Number(state.fileLastModified) || 0
+        };
+      }
+
+      function parseSessionSnapshot(raw) {
+        try {
+          if (!raw) return null;
+          const obj = JSON.parse(raw);
+          if (!isPlainObject(obj) || typeof obj.rawEnvelope !== 'string' || !obj.rawEnvelope) return null;
+          return {
+            tabId: String(obj.tabId || ''),
+            rawEnvelope: obj.rawEnvelope,
+            isDirty: Boolean(obj.isDirty),
+            activePage: [1, 2, 3, 4].includes(obj.activePage) ? obj.activePage : 1,
+            fileName: String(obj.fileName || ''),
+            hasHandle: Boolean(obj.hasHandle),
+            fileLastModified: Number(obj.fileLastModified) || 0
+          };
+        } catch {
+          return null;
+        }
+      }
+
+      function cancelSessionPersistTimer() {
+        if (sessionPersistTimer !== null) {
+          clearTimeout(sessionPersistTimer);
+          sessionPersistTimer = null;
+        }
+      }
+
+      function persistSessionNow() {
+        cancelSessionPersistTimer();
+        try {
+          if (typeof sessionStorage === 'undefined') return;
+          if (!character) {
+            sessionStorage.removeItem(SESSION_KEY);
+            return;
+          }
+          const snap = buildSessionSnapshot({
+            tabId: ensureSessionTabId(),
+            character,
+            preservedEnvelope,
+            isDirty,
+            activePage,
+            fileName: currentFileName,
+            hasHandle: Boolean(currentFileHandle),
+            fileLastModified: currentFileLastModified
+          });
+          if (snap) {
+            sessionStorage.setItem(SESSION_KEY, JSON.stringify(snap));
+          }
+        } catch {
+          // Ignore quota / restricted storage errors cleanly
+        }
+      }
+
+      function scheduleSessionPersist() {
+        if (!character) return;
+        cancelSessionPersistTimer();
+        sessionPersistTimer = setTimeout(() => {
+          sessionPersistTimer = null;
+          persistSessionNow();
+        }, 250);
+      }
+
+      function clearSessionState() {
+        cancelSessionPersistTimer();
+        const prevTabId = sessionTabId;
+        sessionTabId = '';
+        currentFileLastModified = 0;
+        try {
+          if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(SESSION_KEY);
+        } catch { /* ignore */ }
+        if (prevTabId) idbDeleteHandle(prevTabId);
+      }
+
+      function idbOpenHandleDb() {
+        return new Promise((resolve, reject) => {
+          if (typeof indexedDB === 'undefined') {
+            reject(new Error('IndexedDB unavailable'));
+            return;
+          }
+          const req = indexedDB.open(HANDLE_DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(HANDLE_STORE)) {
+              db.createObjectStore(HANDLE_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+        });
+      }
+
+      async function idbPutHandle(tabId, handle) {
+        if (!tabId || !handle) return;
+        try {
+          const db = await idbOpenHandleDb();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(HANDLE_STORE, 'readwrite');
+            tx.objectStore(HANDLE_STORE).put(handle, tabId);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          db.close();
+        } catch { /* ignore */ }
+      }
+
+      async function idbGetHandle(tabId) {
+        if (!tabId) return null;
+        try {
+          const db = await idbOpenHandleDb();
+          const handle = await new Promise((resolve, reject) => {
+            const tx = db.transaction(HANDLE_STORE, 'readonly');
+            const req = tx.objectStore(HANDLE_STORE).get(tabId);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+          db.close();
+          return handle;
+        } catch {
+          return null;
+        }
+      }
+
+      async function idbDeleteHandle(tabId) {
+        if (!tabId) return;
+        try {
+          const db = await idbOpenHandleDb();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(HANDLE_STORE, 'readwrite');
+            tx.objectStore(HANDLE_STORE).delete(tabId);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          db.close();
+        } catch { /* ignore */ }
+      }
+
+      async function checkHandleForUpdates(handle, savedLastMod, wasDirty, allowPrompt = false) {
+        if (!handle) return;
+        try {
+          const opts = { mode: 'read' };
+          let perm = typeof handle.queryPermission === 'function'
+            ? await handle.queryPermission(opts)
+            : 'granted';
+          if (perm !== 'granted' && allowPrompt && typeof handle.requestPermission === 'function') {
+            perm = await handle.requestPermission(opts);
+          }
+          if (perm !== 'granted') {
+            showNotice(
+              `Restored "${character?.name || 'Unnamed'}". Reconnect "${currentFileName || 'your file'}" to check for updates and enable in-place Save.`,
+              'info',
+              {
+                label: 'Reconnect file',
+                onClick: () => checkHandleForUpdates(handle, savedLastMod, isDirty, true)
+              }
+            );
+            return;
+          }
+
+          const file = await handle.getFile();
+          const diskMod = Number(file.lastModified) || 0;
+          if (savedLastMod > 0 && diskMod > savedLastMod) {
+            if (!wasDirty) {
+              const text = await file.text();
+              applyLoadedJson(text, handle, file.name || handle.name, diskMod);
+              showNotice(`Reloaded updated "${file.name || handle.name}" from disk.`, 'info');
+            } else {
+              showNotice(
+                `"${file.name || handle.name}" changed on disk while you had unsaved edits.`,
+                'warning',
+                {
+                  label: 'Reload from disk',
+                  onClick: async () => {
+                    const fresh = await handle.getFile();
+                    const text = await fresh.text();
+                    applyLoadedJson(text, handle, fresh.name || handle.name, Number(fresh.lastModified) || 0);
+                    showNotice(`Reloaded "${fresh.name || handle.name}" from disk.`, 'info');
+                  }
+                }
+              );
+            }
+          } else {
+            currentFileLastModified = diskMod || currentFileLastModified;
+            currentFileHandle = handle;
+            updateFileBadge();
+            persistSessionNow();
+            if (allowPrompt) {
+              showNotice(`Reconnected "${file.name || handle.name}" for in-place Save (Ctrl+S).`, 'info');
+            }
+          }
+        } catch (err) {
+          console.warn('Could not read linked file handle on restore:', err);
+        }
+      }
+
+      async function maybeRestoreSession() {
+        try {
+          if (typeof sessionStorage === 'undefined') return false;
+          const saved = parseSessionSnapshot(sessionStorage.getItem(SESSION_KEY));
+          if (!saved) return false;
+
+          sessionTabId = saved.tabId || ensureSessionTabId();
+          applyLoadedJson(saved.rawEnvelope, null, saved.fileName, saved.fileLastModified, { preserveStoredHandle: true });
+          if (!character) return false;
+
+          setActivePage(saved.activePage);
+          if (saved.isDirty) {
+            history.reset(character, false);
+            setDirty(true, undefined, { skipHistory: true });
+          } else {
+            history.reset(character, true);
+            setDirty(false, '✓ Restored');
+          }
+          persistSessionNow();
+
+          if (saved.hasHandle) {
+            const handle = await idbGetHandle(sessionTabId);
+            if (handle) {
+              currentFileHandle = handle;
+              updateFileBadge();
+              await checkHandleForUpdates(handle, saved.fileLastModified, saved.isDirty, false);
+            }
+          }
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
       function setActivePage(pageNum) {
         activePage = [1, 2, 3, 4].includes(pageNum) ? pageNum : 1;
         $('page1View').classList.toggle('hidden', activePage !== 1);
@@ -6775,6 +7033,7 @@
           btn.classList.toggle('active', isMatch);
           btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
         });
+        if (character) scheduleSessionPersist();
       }
 
       function renderDetailImages() {
@@ -6843,6 +7102,10 @@
             scheduleHistoryCommit();
           }
         }
+        if (character && !opts.skipSession) {
+          if (opts.immediate || !isDirty) persistSessionNow();
+          else scheduleSessionPersist();
+        }
         const status = $('saveStatus');
         if (!character) {
           status.classList.add('hidden');
@@ -6853,10 +7116,20 @@
         status.classList.toggle('dirty', isDirty);
       }
 
-      function showNotice(message, type = 'info') {
+      function showNotice(message, type = 'info', action = null) {
         const bar = $('noticeBar');
         const box = $('noticeBox');
-        $('noticeText').textContent = message;
+        const textEl = $('noticeText');
+        textEl.textContent = message;
+        if (action && action.label && typeof action.onClick === 'function') {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-xs btn-primary';
+          btn.style.marginLeft = '10px';
+          btn.textContent = action.label;
+          btn.addEventListener('click', () => action.onClick());
+          textEl.appendChild(btn);
+        }
         box.className = `notice-box ${type === 'error' ? 'error' : type === 'info' ? 'info' : ''}`;
         bar.classList.remove('hidden');
       }
@@ -8755,6 +9028,13 @@
               return;
             }
             await writeToHandle(currentFileHandle, jsonText);
+            try {
+              const updatedFile = await currentFileHandle.getFile();
+              currentFileLastModified = Number(updatedFile.lastModified) || Date.now();
+            } catch {
+              currentFileLastModified = Date.now();
+            }
+            idbPutHandle(ensureSessionTabId(), currentFileHandle);
             preservedEnvelope = envelope;
             flushHistoryCommit();
             history.markSaved(character);
@@ -8783,6 +9063,13 @@
             await writeToHandle(handle, jsonText);
             currentFileHandle = handle;
             currentFileName = handle.name || suggestedName;
+            try {
+              const updatedFile = await handle.getFile();
+              currentFileLastModified = Number(updatedFile.lastModified) || Date.now();
+            } catch {
+              currentFileLastModified = Date.now();
+            }
+            idbPutHandle(ensureSessionTabId(), handle);
             preservedEnvelope = envelope;
             updateFileBadge();
             flushHistoryCommit();
@@ -8802,18 +9089,25 @@
         showNotice('Downloaded a saved copy of your character.', 'info');
       }
 
-      function applyLoadedJson(rawText, handle, fileName) {
+      function applyLoadedJson(rawText, handle, fileName, lastModified = 0, opts = {}) {
         try {
           const result = parseAndLoadJsonText(rawText);
           character = result.character;
           preservedEnvelope = result.preservedEnvelope;
           currentFileHandle = handle || null;
           currentFileName = fileName || '';
+          currentFileLastModified = Number(lastModified) || 0;
+          if (currentFileHandle) {
+            idbPutHandle(ensureSessionTabId(), currentFileHandle);
+          } else if (sessionTabId && !opts.preserveStoredHandle) {
+            idbDeleteHandle(sessionTabId);
+          }
           cancelHistoryTimer();
           expandedSpells.clear();
           history.reset(character, result.migratedFrom === null);
-          setDirty(false);
+          setDirty(false, '✓ Saved', { skipSession: true });
           showSheetView();
+          persistSessionNow();
 
           if (result.isFutureVersion) {
             showNotice(
@@ -8858,7 +9152,7 @@
             }
             const file = await handle.getFile();
             const text = await file.text();
-            applyLoadedJson(text, handle, file.name || handle.name);
+            applyLoadedJson(text, handle, file.name || handle.name, Number(file.lastModified) || 0);
             return;
           } catch (err) {
             if (err && err.name === 'AbortError') return;
@@ -9434,6 +9728,7 @@
           currentFileHandle = null;
           currentFileName = '';
           isDirty = false;
+          clearSessionState();
           cancelHistoryTimer();
           expandedSpells.clear();
           history.clear();
@@ -9520,6 +9815,9 @@
           preservedEnvelope = null;
           currentFileHandle = null;
           currentFileName = '';
+          currentFileLastModified = 0;
+          if (sessionTabId) idbDeleteHandle(sessionTabId);
+          ensureSessionTabId();
           cancelHistoryTimer();
           expandedSpells.clear();
           history.reset(character, false);
@@ -10112,7 +10410,11 @@
           }
         });
 
+        window.addEventListener('pagehide', () => {
+          if (character) persistSessionNow();
+        });
         window.addEventListener('beforeunload', e => {
+          if (character) persistSessionNow();
           if (character && isDirty) {
             e.preventDefault();
             e.returnValue = '';
@@ -10140,9 +10442,18 @@
       buildSpellbookShell();
       initMarkdownFields();
       applyLayoutMode();
+      async function startupInit() {
+        const hash = typeof window !== 'undefined' ? window.location.hash : '';
+        if (hash && (hash.startsWith('#s=') || hash.startsWith('#u='))) {
+          await maybeLoadFromHash();
+          return;
+        }
+        await maybeRestoreSession();
+      }
+
       bindEvents();
       showStartScreen(false);
-      maybeLoadFromHash();
+      startupInit();
     })();
   </script>
 </body>
