@@ -2804,6 +2804,91 @@
     }
     .roll-toast .dice-badge.nat20 { background: #227a46; color: #fff; }
     .roll-toast .dice-badge.nat1 { background: #a83226; color: #fff; }
+
+    /* Topbar Gear / File Dropdown Menu */
+    .menu-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .menu-wrap.hidden { display: none; }
+    #btnFileMenu {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 7px;
+      line-height: 0;
+    }
+    .ico-gear {
+      width: 15px;
+      height: 15px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .topbar-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 204px;
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      padding: 5px;
+      z-index: 55;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .topbar-menu.hidden { display: none; }
+    .menu-section-label {
+      font-size: 9.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 4px 8px 2px;
+    }
+    .menu-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 4px;
+    }
+    .menu-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+    .menu-item:hover,
+    .menu-item:focus-visible {
+      background: var(--bg-panel);
+      border-color: var(--border);
+      color: var(--accent);
+      outline: none;
+    }
+    .menu-item.primary {
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .menu-item-hint {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
   </style>
 </head>
 <body>
@@ -2822,6 +2907,12 @@
         <line x1="3" y1="17" x2="6.8" y2="16"/>
         <line x1="12" y1="22" x2="17.2" y2="16"/>
         <line x1="12" y1="22" x2="6.8" y2="16"/>
+      </g>
+    </symbol>
+    <symbol id="ico-gear" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">
+        <circle cx="12" cy="12" r="3.2"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74-.02-1.25.4-1.51 1z"/>
       </g>
     </symbol>
   </svg>
@@ -2849,11 +2940,21 @@
       <button type="button" class="btn btn-sm btn-icon hidden" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
       <button type="button" class="btn btn-sm btn-icon hidden" id="btnRedo" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
       <button type="button" class="btn btn-sm hidden" id="btnDiceDrawer" title="Toggle Dice Roller (D)" aria-expanded="false"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg><span>Dice</span></button>
-      <button type="button" class="btn btn-sm hidden" id="btnNewCharacter">New</button>
-      <button type="button" class="btn btn-sm" id="btnLoadJson">Load JSON</button>
-      <button type="button" class="btn btn-sm btn-primary hidden" id="btnSaveJson" title="Overwrite opened file in place (Ctrl+S)">Save</button>
-      <button type="button" class="btn btn-sm hidden" id="btnDownloadJson" title="Download a separate .json copy">Download</button>
-      <button type="button" class="btn btn-sm hidden" id="btnPrint">Print / PDF</button>
+      <button type="button" class="btn btn-sm" id="btnStartTopLoad">Load JSON</button>
+      <div class="menu-wrap hidden" id="fileMenuWrap">
+        <button type="button" class="btn btn-sm" id="btnFileMenu" title="File &amp; Sheet Menu" aria-label="Open menu" aria-haspopup="menu" aria-expanded="false">
+          <svg class="ico-gear" aria-hidden="true"><use href="#ico-gear"/></svg>
+        </button>
+        <div class="topbar-menu hidden" id="fileMenu" role="menu" aria-label="Sheet Menu">
+          <div class="menu-section-label">File</div>
+          <button type="button" class="menu-item" id="btnNewCharacter" role="menuitem"><span>New Character</span></button>
+          <button type="button" class="menu-item" id="btnLoadJson" role="menuitem"><span>Load JSON…</span></button>
+          <button type="button" class="menu-item primary" id="btnSaveJson" role="menuitem" title="Overwrite opened file in place (Ctrl+S)"><span>Save</span><span class="menu-item-hint">Ctrl+S</span></button>
+          <button type="button" class="menu-item" id="btnDownloadJson" role="menuitem" title="Download a separate .json copy"><span>Download Copy</span></button>
+          <div class="menu-divider" role="separator"></div>
+          <button type="button" class="menu-item" id="btnPrint" role="menuitem"><span>Print / PDF</span><span class="menu-item-hint">Ctrl+P</span></button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -5794,10 +5895,10 @@
         $('btnUndo').classList.remove('hidden');
         $('btnRedo').classList.remove('hidden');
         $('btnDiceDrawer').classList.remove('hidden');
-        $('btnNewCharacter').classList.remove('hidden');
-        $('btnSaveJson').classList.remove('hidden');
-        $('btnDownloadJson').classList.remove('hidden');
-        $('btnPrint').classList.remove('hidden');
+        $('btnStartTopLoad').classList.add('hidden');
+        $('fileMenuWrap').classList.remove('hidden');
+        $('fileMenu').classList.add('hidden');
+        $('btnFileMenu').setAttribute('aria-expanded', 'false');
         showStartError('');
         setActivePage(1);
         populateSheetInputs();
@@ -5816,10 +5917,10 @@
         $('btnRedo').classList.add('hidden');
         $('btnDiceDrawer').classList.add('hidden');
         setDiceDrawerOpen(false);
-        $('btnNewCharacter').classList.add('hidden');
-        $('btnSaveJson').classList.add('hidden');
-        $('btnDownloadJson').classList.add('hidden');
-        $('btnPrint').classList.add('hidden');
+        $('btnStartTopLoad').classList.remove('hidden');
+        $('fileMenuWrap').classList.add('hidden');
+        $('fileMenu').classList.add('hidden');
+        $('btnFileMenu').setAttribute('aria-expanded', 'false');
         $('saveStatus').classList.add('hidden');
         $('fileBadge').classList.add('hidden');
         updateUndoRedoButtons();
@@ -6050,13 +6151,24 @@
           if (!character) return;
           rollD20Check('Spell Attack', computeDerived(character).spellAttackBonus);
         });
-        $('btnLoadJson').addEventListener('click', openJsonFile);
-        $('btnSaveJson').addEventListener('click', () => { saveInPlace(); });
-        $('btnDownloadJson').addEventListener('click', downloadJsonCopy);
-        $('btnPrint').addEventListener('click', () => window.print());
+        const setFileMenuOpen = open => {
+          $('fileMenu').classList.toggle('hidden', !open);
+          $('btnFileMenu').setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+        $('btnFileMenu').addEventListener('click', e => {
+          e.stopPropagation();
+          const willOpen = $('fileMenu').classList.contains('hidden');
+          setFileMenuOpen(willOpen);
+        });
+        $('btnStartTopLoad').addEventListener('click', openJsonFile);
+        $('btnLoadJson').addEventListener('click', () => { setFileMenuOpen(false); openJsonFile(); });
+        $('btnSaveJson').addEventListener('click', () => { setFileMenuOpen(false); saveInPlace(); });
+        $('btnDownloadJson').addEventListener('click', () => { setFileMenuOpen(false); downloadJsonCopy(); });
+        $('btnPrint').addEventListener('click', () => { setFileMenuOpen(false); window.print(); });
         $('noticeClose').addEventListener('click', hideNotice);
 
         $('btnNewCharacter').addEventListener('click', () => {
+          setFileMenuOpen(false);
           if (isDirty && !confirm('You have unsaved changes. Start a new character anyway?')) return;
           character = null;
           preservedEnvelope = null;
@@ -6584,6 +6696,9 @@
           if (!pop.classList.contains('hidden') && !$('classFieldWrap').contains(e.target)) {
             pop.classList.add('hidden');
           }
+          if (!$('fileMenu').classList.contains('hidden') && !$('fileMenuWrap').contains(e.target)) {
+            setFileMenuOpen(false);
+          }
           if (!e.target.closest('.prof-override') && !e.target.closest('[data-save-override-toggle]') && !e.target.closest('[data-skill-override-toggle]')) {
             closeAllProfOverrides();
           }
@@ -6613,6 +6728,7 @@
           } else if (e.key === 'Escape') {
             $('classPopover').classList.add('hidden');
             closeAllProfOverrides();
+            setFileMenuOpen(false);
             setDiceDrawerOpen(false);
             clearRollToast();
           }
