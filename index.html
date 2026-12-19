@@ -2354,6 +2354,10 @@
       .resources-modal-backdrop { display: none !important; }
       .rest-modal-backdrop { display: none !important; }
       .hd-rest-btn { display: none !important; }
+      .hp-helper-btn,
+      .hp-helper-popover,
+      .xp-next-hint,
+      .coin-total-label { display: none !important; }
     }
 
     /* =========================================================================
@@ -3538,6 +3542,123 @@
       border-top: 1px solid var(--border);
       background: var(--bg-panel);
     }
+
+    /* =========================================================================
+       COMBAT & QOL AUTOMATIONS (HP HELPER, DEATH SAVE, CRIT, XP, COIN TOTAL)
+       ========================================================================= */
+    .hp-box { position: relative; }
+    .hp-helper-btn {
+      position: absolute;
+      right: 6px;
+      bottom: 4px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 5px;
+      line-height: 1.25;
+      cursor: pointer;
+    }
+    .hp-helper-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .hp-helper-popover {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .hp-helper-popover.hidden { display: none; }
+    .hp-helper-row {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .hp-helper-row input {
+      width: 58px;
+      font-size: 12px;
+      padding: 3px 5px;
+      text-align: center;
+      background: var(--bg-input);
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    .hp-helper-row input::-webkit-outer-spin-button,
+    .hp-helper-row input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .hp-helper-btn-act {
+      flex: 1 1 0;
+      padding: 3px 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .hp-helper-btn-act.dmg { background: #8b261d; border-color: #6e1c15; color: #fff; }
+    .hp-helper-btn-act.heal { background: #2c6e49; border-color: #215437; color: #fff; }
+    .hp-helper-feedback {
+      font-size: 11px;
+      line-height: 1.35;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 5px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hp-helper-feedback.hidden { display: none; }
+    .hp-helper-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+
+    .xp-next-hint {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--gold);
+      margin-left: 4px;
+    }
+    .xp-next-hint.hidden { display: none; }
+    .coin-total-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: 2px;
+      font-family: var(--font-mono);
+    }
+
+    .roll-hint-note {
+      margin-top: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #f4c76b;
+      line-height: 1.25;
+    }
+    .dice-latest .roll-hint-note,
+    .dice-log-item .roll-hint-note {
+      color: #8a5a10;
+    }
+    .roll-crit-btn {
+      margin-top: 5px;
+      width: 100%;
+      border: 1px solid #6ee7a0;
+      background: rgba(34, 122, 70, 0.85);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .roll-crit-btn:hover { background: #1d6b3c; }
   </style>
 </head>
 <body>
@@ -3760,7 +3881,7 @@
           </div>
           <div class="hdr-field">
             <input type="number" id="fieldXp" min="0" value="0" />
-            <label class="micro-label" for="fieldXp">Experience Points</label>
+            <label class="micro-label" for="fieldXp">Experience Points<span class="xp-next-hint hidden no-print" id="xpReadyBadge">★ LV UP</span></label>
           </div>
         </div>
       </section>
@@ -3849,7 +3970,7 @@
               </div>
             </div>
 
-            <div class="box">
+            <div class="box hp-box" id="hpCurrentBox">
               <div class="hp-max-line">
                 <label for="fieldHpMax">Hit Point Maximum</label>
                 <span class="status-warn-pill hidden no-print" id="hpMaxStatusBadge" style="position:static;margin-left:4px;">½</span>
@@ -3857,6 +3978,16 @@
               </div>
               <input type="number" id="fieldHpCurrent" class="hp-main-input" value="0" aria-label="Current Hit Points" />
               <label class="micro-label center" for="fieldHpCurrent">Current Hit Points</label>
+              <button type="button" class="hp-helper-btn no-print" id="btnToggleHpHelper" title="Quick Damage, Heal, or Temp HP" aria-expanded="false">±</button>
+              <div class="hp-helper-popover hidden no-print" id="hpHelperPopover" role="region" aria-label="Quick HP Calculator">
+                <div class="hp-helper-row">
+                  <input type="number" min="0" id="hpHelperAmount" placeholder="Amt" aria-label="HP amount" />
+                  <button type="button" class="btn btn-xs hp-helper-btn-act dmg" id="btnHpDamage">Dmg</button>
+                  <button type="button" class="btn btn-xs hp-helper-btn-act heal" id="btnHpHeal">Heal</button>
+                  <button type="button" class="btn btn-xs hp-helper-btn-act" id="btnHpTemp">Temp</button>
+                </div>
+                <div class="hp-helper-feedback hidden" id="hpHelperFeedback"></div>
+              </div>
             </div>
 
             <div class="box">
@@ -3885,7 +4016,7 @@
                     <div class="death-pips" id="deathFailurePips"></div>
                   </div>
                 </div>
-                <span class="micro-label center">Death Saves</span>
+                <span class="micro-label center label-with-roll">Death Saves <button type="button" class="mini-roll-btn no-print" id="btnRollDeathSave" title="Roll Death Saving Throw (1d20)" aria-label="Roll Death Save"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg></button></span>
               </div>
             </div>
 
@@ -3940,6 +4071,7 @@
                 <div class="coin-box"><span>EP</span><input type="number" id="fieldEp" min="0" value="0" aria-label="Electrum Pieces" /></div>
                 <div class="coin-box"><span>GP</span><input type="number" id="fieldGp" min="0" value="0" aria-label="Gold Pieces" /></div>
                 <div class="coin-box"><span>PP</span><input type="number" id="fieldPp" min="0" value="0" aria-label="Platinum Pieces" /></div>
+                <div class="coin-total-label no-print" id="coinTotalGp" title="Total wealth converted to GP (5e 2014 PHB)">0 gp</div>
               </div>
               <div style="display:flex;flex-direction:column;min-width:0;">
                 <textarea id="fieldEquipment" class="fill-textarea" rows="7" placeholder="Weapons, armor, gear, packs..."></textarea>
@@ -4742,6 +4874,148 @@
           nextPool,
           nextStr: formatHitDicePool(nextPool)
         };
+      }
+
+      /* -----------------------------------------------------------------------
+         COMBAT & QOL PURE HELPERS (HP, DEATH SAVES, CRIT, STATUS HINTS, XP, GP)
+         ----------------------------------------------------------------------- */
+      const XP_THRESHOLDS = [
+        0, 300, 900, 2700, 6500,
+        14000, 23000, 34000, 48000, 64000,
+        85000, 100000, 120000, 140000, 165000,
+        195000, 225000, 265000, 305000, 355000
+      ];
+
+      function getXpProgress(xp, currentLevel = 1) {
+        const val = Math.max(0, Math.round(toNum(xp, 0)));
+        const lvl = Math.min(20, Math.max(1, Math.round(toNum(currentLevel, 1))));
+        let xpLevel = 1;
+        for (let i = 0; i < XP_THRESHOLDS.length; i++) {
+          if (val >= XP_THRESHOLDS[i]) xpLevel = i + 1;
+        }
+        const nextThreshold = lvl < 20 ? XP_THRESHOLDS[lvl] : null;
+        return {
+          xp: val,
+          currentLevel: lvl,
+          xpLevel,
+          nextThreshold,
+          remaining: nextThreshold !== null ? Math.max(0, nextThreshold - val) : 0,
+          readyToLevel: nextThreshold !== null && val >= nextThreshold
+        };
+      }
+
+      function computeTotalGp(currency) {
+        const c = isPlainObject(currency) ? currency : {};
+        const total =
+          Math.max(0, toNum(c.cp, 0)) / 100 +
+          Math.max(0, toNum(c.sp, 0)) / 10 +
+          Math.max(0, toNum(c.ep, 0)) / 2 +
+          Math.max(0, toNum(c.gp, 0)) +
+          Math.max(0, toNum(c.pp, 0)) * 10;
+        return Math.round(total * 100) / 100;
+      }
+
+      function applyDamageToHp(hpCurrent, hpTemp, amount) {
+        const dmg = Math.max(0, Math.round(toNum(amount, 0)));
+        const tempStart = Math.max(0, Math.round(toNum(hpTemp, 0)));
+        const curStart = Math.max(0, Math.round(toNum(hpCurrent, 0)));
+        const absorbed = Math.min(tempStart, dmg);
+        const overflow = dmg - absorbed;
+        const nextTemp = tempStart - absorbed;
+        const nextCurrent = Math.max(0, curStart - overflow);
+        const concDc = dmg > 0 ? Math.max(10, Math.floor(dmg / 2)) : null;
+        return {
+          damage: dmg,
+          absorbedByTemp: absorbed,
+          hpLost: curStart - nextCurrent,
+          nextTemp,
+          nextCurrent,
+          droppedToZero: curStart > 0 && nextCurrent === 0,
+          concDc
+        };
+      }
+
+      function applyHealingToHp(hpCurrent, hpMax, amount, exhaustion = 0) {
+        const heal = Math.max(0, Math.round(toNum(amount, 0)));
+        const curStart = Math.max(0, Math.round(toNum(hpCurrent, 0)));
+        const baseMax = Math.max(0, Math.round(toNum(hpMax, 0)));
+        const exh = Math.min(6, Math.max(0, Math.round(toNum(exhaustion, 0))));
+        const effectiveMax = exh >= 4 && baseMax > 0 ? Math.max(1, Math.floor(baseMax / 2)) : baseMax;
+        const cap = effectiveMax > 0 ? effectiveMax : curStart + heal;
+        const nextCurrent = Math.min(cap, curStart + heal);
+        return {
+          healed: nextCurrent - curStart,
+          requested: heal,
+          effectiveMax,
+          cappedByExhaustion: exh >= 4 && baseMax > 0 && curStart + heal > effectiveMax,
+          nextCurrent,
+          revivedFromZero: curStart === 0 && nextCurrent > 0
+        };
+      }
+
+      function applyDeathSaveRoll(deathSaves, rolled) {
+        const s0 = Math.min(3, Math.max(0, Math.round(toNum(deathSaves?.successes, 0))));
+        const f0 = Math.min(3, Math.max(0, Math.round(toNum(deathSaves?.failures, 0))));
+        const r = Math.round(toNum(rolled, 1));
+        if (r === 20) {
+          return { successes: 0, failures: 0, regainedHp: 1, outcome: 'Nat 20 — Regain 1 HP!' };
+        }
+        if (r === 1) {
+          const failures = Math.min(3, f0 + 2);
+          return { successes: s0, failures, regainedHp: 0, outcome: failures >= 3 ? 'Nat 1 — 3 Failures!' : 'Nat 1 — +2 Failures' };
+        }
+        if (r >= 10) {
+          const successes = Math.min(3, s0 + 1);
+          return { successes, failures: f0, regainedHp: 0, outcome: successes >= 3 ? 'Stabilized (3 Successes)' : '+1 Success' };
+        }
+        const failures = Math.min(3, f0 + 1);
+        return { successes: s0, failures, regainedHp: 0, outcome: failures >= 3 ? '3 Failures!' : '+1 Failure' };
+      }
+
+      function doubleDamageDice(formula) {
+        const s = String(formula ?? '').trim().replace(/\s+/g, '');
+        if (!s) return null;
+        return s.replace(/(\d*)d(\d+)/gi, (_, cnt, sides) => {
+          const n = cnt === '' ? 1 : Number(cnt);
+          return `${n * 2}d${sides}`;
+        });
+      }
+
+      function getRollStatusHints(status, rollKind, abilityKey = null) {
+        const st = isPlainObject(status) ? status : createDefaultStatus();
+        const exh = Math.min(6, Math.max(0, Math.round(toNum(st.exhaustion, 0))));
+        const conds = new Set(Array.isArray(st.conditions) ? st.conditions.map(c => String(c).toLowerCase()) : []);
+        const dis = [];
+        const adv = [];
+        const autoFail = [];
+
+        if (rollKind === 'ability' || rollKind === 'init') {
+          if (exh >= 1) dis.push(`Exhaustion ${exh}`);
+          if (conds.has('poisoned')) dis.push('Poisoned');
+          if (conds.has('frightened')) dis.push('Frightened');
+        } else if (rollKind === 'attack') {
+          if (exh >= 3) dis.push(`Exhaustion ${exh}`);
+          if (conds.has('blinded')) dis.push('Blinded');
+          if (conds.has('frightened')) dis.push('Frightened');
+          if (conds.has('poisoned')) dis.push('Poisoned');
+          if (conds.has('prone')) dis.push('Prone');
+          if (conds.has('restrained')) dis.push('Restrained');
+          if (conds.has('invisible')) adv.push('Invisible');
+        } else if (rollKind === 'save') {
+          if (exh >= 3) dis.push(`Exhaustion ${exh}`);
+          if (abilityKey === 'dex' && conds.has('restrained')) dis.push('Restrained');
+          if (abilityKey === 'str' || abilityKey === 'dex') {
+            ['paralyzed', 'petrified', 'stunned', 'unconscious'].forEach(c => {
+              if (conds.has(c)) autoFail.push(c.charAt(0).toUpperCase() + c.slice(1));
+            });
+          }
+        }
+
+        const hints = [];
+        if (autoFail.length) hints.push(`Auto-fail (${autoFail.join(', ')})`);
+        if (dis.length) hints.push(`Disadv: ${dis.join(', ')}`);
+        if (adv.length) hints.push(`Adv: ${adv.join(', ')}`);
+        return hints;
       }
 
       function createDefaultStatus() {
@@ -5589,7 +5863,7 @@
         }, ROLL_TOAST_MS);
       }
 
-      function showRollToast(entries, errorMsg = null) {
+      function showRollToast(entries, errorMsg = null, opts = {}) {
         const stack = $('rollToastStack');
         if (!stack) return;
         clearRollToast();
@@ -5611,17 +5885,36 @@
               : entry.crit === 'nat1'
                 ? '<span class="dice-badge nat1">Nat 1</span>'
                 : '';
+            const hintHtml = Array.isArray(entry.hints) && entry.hints.length
+              ? `<div class="roll-hint-note">⚠ ${escHtml(entry.hints.join(' · '))}</div>`
+              : '';
+            const outcomeHtml = entry.outcome
+              ? `<div class="roll-hint-note" style="color:${entry.crit === 'nat20' ? '#6ee7a0' : '#f4c76b'};">${escHtml(entry.outcome)}</div>`
+              : '';
             return `
               <div class="roll-toast-row">
                 <div class="roll-toast-meta">
                   <div class="roll-toast-label">${escHtml(entry.label)}${badge}</div>
                   <div class="roll-toast-detail">${formatRollDetailHtml(entry)}</div>
+                  ${outcomeHtml}${hintHtml}
                 </div>
                 <div class="roll-toast-total${entry.crit ? ` ${entry.crit}` : ''}">${entry.total}</div>
               </div>
             `;
           }).join('');
           toast.innerHTML = `${rowsHtml}<div class="roll-toast-hint">Click for history</div>`;
+
+          if (opts.critAction) {
+            const critBtn = document.createElement('button');
+            critBtn.type = 'button';
+            critBtn.className = 'roll-crit-btn';
+            critBtn.textContent = `Roll Crit Damage (${opts.critAction.formula})`;
+            critBtn.addEventListener('click', ev => {
+              ev.stopPropagation();
+              executeRoll(opts.critAction.formula, `${opts.critAction.name} — Crit Damage`, { ignoreMode: true, openDrawer: false });
+            });
+            toast.insertBefore(critBtn, toast.lastElementChild);
+          }
         }
 
         toast.addEventListener('click', () => {
@@ -5699,7 +5992,27 @@
         const totalEl = $('diceLatestTotal');
         totalEl.textContent = String(latest.total);
         totalEl.className = `dice-latest-total${latest.crit ? ` ${latest.crit}` : ''}`;
-        $('diceLatestDetail').innerHTML = formatRollDetailHtml(latest);
+        $('diceLatestDetail').innerHTML =
+          formatRollDetailHtml(latest) +
+          (latest.outcome ? `<div class="roll-hint-note">${escHtml(latest.outcome)}</div>` : '') +
+          (Array.isArray(latest.hints) && latest.hints.length
+            ? `<div class="roll-hint-note">⚠ ${escHtml(latest.hints.join(' · '))}</div>`
+            : '');
+
+        // Optional 1-click Crit Damage button right inside the Dice Drawer spotlight
+        const oldCrit = document.getElementById('diceLatestCritBtn');
+        if (oldCrit) oldCrit.remove();
+        if (latest.critAction) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.id = 'diceLatestCritBtn';
+          btn.className = 'roll-crit-btn';
+          btn.textContent = `Roll Crit Damage (${latest.critAction.formula})`;
+          btn.addEventListener('click', () => {
+            executeRoll(latest.critAction.formula, `${latest.critAction.name} — Crit Damage`, { ignoreMode: true, openDrawer: true });
+          });
+          $('diceLatest').appendChild(btn);
+        }
 
         logEl.innerHTML = diceLog.map(entry => {
           const b = entry.crit === 'nat20'
@@ -5707,11 +6020,18 @@
             : entry.crit === 'nat1'
               ? '<span class="dice-badge nat1">1</span>'
               : '';
+          const h = Array.isArray(entry.hints) && entry.hints.length
+            ? `<div class="roll-hint-note">⚠ ${escHtml(entry.hints.join(' · '))}</div>`
+            : '';
+          const o = entry.outcome
+            ? `<div class="roll-hint-note">${escHtml(entry.outcome)}</div>`
+            : '';
           return `
             <div class="dice-log-item">
               <div class="dice-log-meta">
                 <div class="dice-log-title">${escHtml(entry.label)}${b}</div>
                 <div class="dice-log-sub">${formatRollDetailHtml(entry)}</div>
+                ${o}${h}
               </div>
               <div class="dice-log-total${entry.crit ? ` ${entry.crit}` : ''}">${entry.total}</div>
             </div>
@@ -5740,6 +6060,9 @@
             mode: opts.ignoreMode ? 'normal' : diceMode,
             label
           });
+          if (Array.isArray(opts.hints) && opts.hints.length) entry.hints = opts.hints;
+          if (opts.outcome) entry.outcome = opts.outcome;
+          if (opts.critAction) entry.critAction = opts.critAction;
           diceLog.unshift(entry);
           if (diceLog.length > DICE_LOG_MAX) diceLog.length = DICE_LOG_MAX;
           renderDiceLog();
@@ -5747,7 +6070,7 @@
           if (openDrawer) {
             setDiceDrawerOpen(true);
           } else if (notify && !drawerOpen) {
-            showRollToast([entry]);
+            showRollToast([entry], null, { critAction: opts.critAction });
           }
           return entry;
         } catch (err) {
@@ -5762,10 +6085,13 @@
         }
       }
 
-      function rollD20Check(label, bonus) {
+      function rollD20Check(label, bonus, opts = {}) {
         const mod = Math.round(toNum(bonus, 0));
         const formula = mod === 0 ? '1d20' : `1d20${mod > 0 ? '+' : ''}${mod}`;
-        executeRoll(formula, label, { openDrawer: false });
+        const hints = opts.rollKind && character
+          ? getRollStatusHints(character.status, opts.rollKind, opts.abilityKey || null)
+          : [];
+        return executeRoll(formula, label, { openDrawer: false, hints });
       }
 
       function rollAttackRow(atk) {
@@ -5785,6 +6111,7 @@
         }
         // Roll damage first so attack appears above it in both Session Log and toast
         const rolled = [];
+        let critAction = null;
         if (dmgFormula) {
           const dmgEntry = executeRoll(dmgFormula, `${name} — Damage`, { ignoreMode: true, openDrawer: false, notify: false });
           if (dmgEntry) rolled.unshift(dmgEntry);
@@ -5792,11 +6119,22 @@
         if (atkBonus !== null) {
           const mod = Math.round(toNum(atkBonus, 0));
           const formula = mod === 0 ? '1d20' : `1d20${mod > 0 ? '+' : ''}${mod}`;
-          const atkEntry = executeRoll(formula, `${name} — Attack`, { openDrawer: false, notify: false });
-          if (atkEntry) rolled.unshift(atkEntry);
+          const hints = character ? getRollStatusHints(character.status, 'attack') : [];
+          const atkEntry = executeRoll(formula, `${name} — Attack`, { openDrawer: false, notify: false, hints });
+          if (atkEntry) {
+            if (atkEntry.crit === 'nat20' && dmgFormula) {
+              const doubled = doubleDamageDice(dmgFormula);
+              if (doubled) {
+                critAction = { name, formula: doubled };
+                atkEntry.critAction = critAction;
+                renderDiceLog();
+              }
+            }
+            rolled.unshift(atkEntry);
+          }
         }
         if (rolled.length && !drawerOpen) {
-          showRollToast(rolled);
+          showRollToast(rolled, null, { critAction });
         }
       }
 
@@ -7424,6 +7762,25 @@
         const spAtkEl = $('spellAttackDisplay');
         spAtkEl.textContent = fmtMod(d.spellAttackBonus);
         spAtkEl.classList.toggle('overridden', character.spellcasting.attackBonusOverride !== null);
+
+        // XP next-level progress tooltip & ready-to-level badge
+        const xpInfo = getXpProgress(character.xp, d.totalLevel);
+        const xpInput = $('fieldXp');
+        if (xpInput) {
+          xpInput.title = xpInfo.nextThreshold !== null
+            ? `Level ${d.totalLevel} → ${d.totalLevel + 1}: ${xpInfo.xp.toLocaleString()} / ${xpInfo.nextThreshold.toLocaleString()} XP` +
+              (xpInfo.readyToLevel ? ' (ready to level up!)' : ` (${xpInfo.remaining.toLocaleString()} remaining)`)
+            : `Level 20 (max level) · ${xpInfo.xp.toLocaleString()} XP`;
+        }
+        const xpBadge = $('xpReadyBadge');
+        if (xpBadge) xpBadge.classList.toggle('hidden', !xpInfo.readyToLevel);
+
+        // Total coin wealth in GP
+        const coinTotalEl = $('coinTotalGp');
+        if (coinTotalEl) {
+          const gpTotal = computeTotalGp(character.currency);
+          coinTotalEl.textContent = `${gpTotal % 1 === 0 ? gpTotal : gpTotal.toFixed(2)} gp`;
+        }
       }
 
       function populateSheetInputs() {
@@ -7765,11 +8122,180 @@
         });
         $('btnRollInit').addEventListener('click', () => {
           if (!character) return;
-          rollD20Check('Initiative', computeDerived(character).initiative);
+          rollD20Check('Initiative', computeDerived(character).initiative, { rollKind: 'init' });
         });
         $('btnRollSpellAtk').addEventListener('click', () => {
           if (!character) return;
-          rollD20Check('Spell Attack', computeDerived(character).spellAttackBonus);
+          rollD20Check('Spell Attack', computeDerived(character).spellAttackBonus, { rollKind: 'attack' });
+        });
+        $('btnRollDeathSave').addEventListener('click', () => {
+          if (!character) return;
+          const entry = rollDiceFormula('1d20', { mode: 'normal', label: 'Death Save' });
+          const res = applyDeathSaveRoll(character.combat.deathSaves, entry.total);
+          character.combat.deathSaves.successes = res.successes;
+          character.combat.deathSaves.failures = res.failures;
+          if (res.regainedHp > 0) {
+            character.combat.hpCurrent = Math.max(character.combat.hpCurrent, res.regainedHp);
+            $('fieldHpCurrent').value = character.combat.hpCurrent;
+            const uIdx = character.status.conditions.indexOf('unconscious');
+            if (uIdx >= 0) character.status.conditions.splice(uIdx, 1);
+          }
+          entry.outcome = res.outcome;
+          diceLog.unshift(entry);
+          if (diceLog.length > DICE_LOG_MAX) diceLog.length = DICE_LOG_MAX;
+          renderDiceLog();
+          renderStatusUI();
+          updateDerivedDOM();
+          setDirty(true, undefined, { immediate: true });
+          const drawerOpen = !$('diceDrawer').classList.contains('hidden');
+          if (!drawerOpen) showRollToast([entry]);
+        });
+
+        // Quick HP Damage / Heal / Temp HP Popover
+        const closeHpHelper = () => {
+          $('hpHelperPopover')?.classList.add('hidden');
+          $('btnToggleHpHelper')?.setAttribute('aria-expanded', 'false');
+        };
+        const showHpFeedback = (msgHtml, buttons = []) => {
+          const fb = $('hpHelperFeedback');
+          if (!fb) return;
+          fb.innerHTML = `<div>${msgHtml}</div>`;
+          if (buttons.length) {
+            const act = document.createElement('div');
+            act.className = 'hp-helper-actions';
+            buttons.forEach(b => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = `btn btn-xs${b.primary ? ' btn-primary' : ''}`;
+              btn.textContent = b.label;
+              btn.addEventListener('click', () => b.onClick(fb));
+              act.appendChild(btn);
+            });
+            fb.appendChild(act);
+          }
+          fb.classList.remove('hidden');
+        };
+        $('btnToggleHpHelper').addEventListener('click', e => {
+          e.stopPropagation();
+          const pop = $('hpHelperPopover');
+          const willOpen = pop.classList.contains('hidden');
+          pop.classList.toggle('hidden', !willOpen);
+          $('btnToggleHpHelper').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          if (willOpen) {
+            $('hpHelperFeedback').classList.add('hidden');
+            $('hpHelperAmount').value = '';
+            $('hpHelperAmount').focus();
+          }
+        });
+        $('btnHpDamage').addEventListener('click', () => {
+          if (!character) return;
+          const amt = Math.round(toNum($('hpHelperAmount').value, 0));
+          if (amt <= 0) return;
+          const res = applyDamageToHp(character.combat.hpCurrent, character.combat.hpTemp, amt);
+          character.combat.hpTemp = res.nextTemp;
+          character.combat.hpCurrent = res.nextCurrent;
+          $('fieldHpTemp').value = res.nextTemp;
+          $('fieldHpCurrent').value = res.nextCurrent;
+          $('hpHelperAmount').value = '';
+          setDirty(true, undefined, { immediate: true });
+
+          const parts = [`Took <strong>${res.damage}</strong> damage`];
+          if (res.absorbedByTemp > 0) parts.push(`(${res.absorbedByTemp} absorbed by Temp HP)`);
+          parts.push(`→ HP <strong>${res.nextCurrent}</strong>`);
+          const btns = [];
+          const concName = (character.status?.concentration || '').trim();
+          if (concName && res.concDc !== null) {
+            btns.push({
+              label: `Roll CON Save (DC ${res.concDc})`,
+              primary: true,
+              onClick: () => {
+                const conSave = computeDerived(character).savingThrows.con;
+                const roll = rollD20Check(`Concentration (${concName})`, conSave, { rollKind: 'save', abilityKey: 'con' });
+                if (!roll) return;
+                if (roll.total >= res.concDc) {
+                  showHpFeedback(`Concentration save <strong>${roll.total}</strong> vs DC ${res.concDc}: <strong>Success!</strong> Kept <em>${escHtml(concName)}</em>.`);
+                } else {
+                  showHpFeedback(`Concentration save <strong>${roll.total}</strong> vs DC ${res.concDc}: <strong>Failed</strong> on <em>${escHtml(concName)}</em>.`, [
+                    {
+                      label: 'Drop Concentration',
+                      primary: true,
+                      onClick: () => {
+                        character.status.concentration = '';
+                        renderStatusUI();
+                        setDirty(true, undefined, { immediate: true });
+                        showHpFeedback(`Dropped concentration on <em>${escHtml(concName)}</em>.`);
+                      }
+                    }
+                  ]);
+                }
+              }
+            });
+          }
+          if (res.droppedToZero && !character.status.conditions.includes('unconscious')) {
+            btns.push({
+              label: 'Mark Unconscious',
+              onClick: () => {
+                if (!character.status.conditions.includes('unconscious')) {
+                  character.status.conditions.push('unconscious');
+                  renderStatusUI();
+                  setDirty(true, undefined, { immediate: true });
+                }
+                showHpFeedback('Marked <strong>Unconscious</strong> at 0 HP.');
+              }
+            });
+          }
+          showHpFeedback(parts.join(' '), btns);
+        });
+        $('btnHpHeal').addEventListener('click', () => {
+          if (!character) return;
+          const amt = Math.round(toNum($('hpHelperAmount').value, 0));
+          if (amt <= 0) return;
+          const res = applyHealingToHp(character.combat.hpCurrent, character.combat.hpMax, amt, character.status?.exhaustion || 0);
+          character.combat.hpCurrent = res.nextCurrent;
+          $('fieldHpCurrent').value = res.nextCurrent;
+          $('hpHelperAmount').value = '';
+          const extras = [];
+          if (res.revivedFromZero) {
+            character.combat.deathSaves.successes = 0;
+            character.combat.deathSaves.failures = 0;
+            extras.push('Death Saves reset');
+            const uIdx = character.status.conditions.indexOf('unconscious');
+            if (uIdx >= 0) {
+              character.status.conditions.splice(uIdx, 1);
+              extras.push('cleared Unconscious');
+            }
+            renderStatusUI();
+            updateDerivedDOM();
+          }
+          setDirty(true, undefined, { immediate: true });
+          let msg = `Healed <strong>+${res.healed}</strong> → HP <strong>${res.nextCurrent}</strong>`;
+          if (res.cappedByExhaustion) msg += ` <em>(capped at ½ max ${res.effectiveMax} due to Exhaustion 4+)</em>`;
+          if (extras.length) msg += ` · ${extras.join(', ')}`;
+          showHpFeedback(msg);
+        });
+        $('btnHpTemp').addEventListener('click', () => {
+          if (!character) return;
+          const amt = Math.max(0, Math.round(toNum($('hpHelperAmount').value, 0)));
+          const cur = Math.max(0, Math.round(toNum(character.combat.hpTemp, 0)));
+          $('hpHelperAmount').value = '';
+          if (amt >= cur) {
+            character.combat.hpTemp = amt;
+            $('fieldHpTemp').value = amt;
+            setDirty(true, undefined, { immediate: true });
+            showHpFeedback(`Temp HP set to <strong>${amt}</strong>${cur > 0 && amt > cur ? ` (replaced ${cur}; does not stack)` : ''}.`);
+          } else {
+            showHpFeedback(`Kept higher Temp HP <strong>${cur}</strong> (5e Temp HP does not stack).`, [
+              {
+                label: `Replace with ${amt}`,
+                onClick: () => {
+                  character.combat.hpTemp = amt;
+                  $('fieldHpTemp').value = amt;
+                  setDirty(true, undefined, { immediate: true });
+                  showHpFeedback(`Temp HP set to <strong>${amt}</strong>.`);
+                }
+              }
+            ]);
+          }
         });
         const setFileMenuOpen = open => {
           $('fileMenu').classList.toggle('hidden', !open);
@@ -8203,7 +8729,7 @@
         bindInput('fieldPlayerName', (c, v) => { c.playerName = v; });
         bindInput('fieldRace', (c, v) => { c.race = v; });
         bindInput('fieldAlignment', (c, v) => { c.alignment = v; });
-        bindInput('fieldXp', (c, v) => { c.xp = Math.max(0, Math.round(toNum(v, 0))); });
+        bindInput('fieldXp', (c, v) => { c.xp = Math.max(0, Math.round(toNum(v, 0))); }, true);
         bindInput('fieldOtherProficiencies', (c, v) => { c.otherProficiencies = v; });
 
         bindInput('fieldAc', (c, v) => { c.combat.ac = Math.round(toNum(v, 10)); });
@@ -8215,11 +8741,11 @@
         bindInput('fieldHitDiceCurrent', (c, v) => { c.combat.hitDiceCurrent = v; });
 
         bindInput('fieldAttacksNotes', (c, v) => { c.attacksNotes = v; });
-        bindInput('fieldCp', (c, v) => { c.currency.cp = Math.max(0, Math.round(toNum(v, 0))); });
-        bindInput('fieldSp', (c, v) => { c.currency.sp = Math.max(0, Math.round(toNum(v, 0))); });
-        bindInput('fieldEp', (c, v) => { c.currency.ep = Math.max(0, Math.round(toNum(v, 0))); });
-        bindInput('fieldGp', (c, v) => { c.currency.gp = Math.max(0, Math.round(toNum(v, 0))); });
-        bindInput('fieldPp', (c, v) => { c.currency.pp = Math.max(0, Math.round(toNum(v, 0))); });
+        bindInput('fieldCp', (c, v) => { c.currency.cp = Math.max(0, Math.round(toNum(v, 0))); }, true);
+        bindInput('fieldSp', (c, v) => { c.currency.sp = Math.max(0, Math.round(toNum(v, 0))); }, true);
+        bindInput('fieldEp', (c, v) => { c.currency.ep = Math.max(0, Math.round(toNum(v, 0))); }, true);
+        bindInput('fieldGp', (c, v) => { c.currency.gp = Math.max(0, Math.round(toNum(v, 0))); }, true);
+        bindInput('fieldPp', (c, v) => { c.currency.pp = Math.max(0, Math.round(toNum(v, 0))); }, true);
         bindInput('fieldEquipment', (c, v) => { c.equipment = v; });
 
         bindInput('fieldTraits', (c, v) => { c.personality.traits = v; });
@@ -8287,7 +8813,7 @@
           const key = btn.dataset.rollAbility;
           const ab = ABILITIES.find(a => a.key === key);
           if (!ab) return;
-          rollD20Check(`${ab.name} Check`, computeDerived(character).abilityMods[key]);
+          rollD20Check(`${ab.name} Check`, computeDerived(character).abilityMods[key], { rollKind: 'ability', abilityKey: key });
         });
 
         const closeAllProfOverrides = () => {
@@ -8336,7 +8862,7 @@
           const sk = rollBtn.dataset.rollSave;
           const ab = ABILITIES.find(a => a.key === sk);
           if (!ab) return;
-          rollD20Check(`${ab.name} Save`, computeDerived(character).savingThrows[sk]);
+          rollD20Check(`${ab.name} Save`, computeDerived(character).savingThrows[sk], { rollKind: 'save', abilityKey: sk });
         });
         $('savingThrowsList').addEventListener('input', e => {
           const key = e.target.dataset.saveOverrideInput;
@@ -8391,7 +8917,7 @@
           const sk = rollBtn.dataset.rollSkill;
           const skill = SKILLS.find(s => s.key === sk);
           if (!skill) return;
-          rollD20Check(skill.name, computeDerived(character).skills[sk]);
+          rollD20Check(skill.name, computeDerived(character).skills[sk], { rollKind: 'ability', abilityKey: skill.ability });
         });
         $('skillsList').addEventListener('input', e => {
           const key = e.target.dataset.skillOverrideInput;
@@ -8473,6 +8999,9 @@
           if (!$('fileMenu').classList.contains('hidden') && !$('fileMenuWrap').contains(e.target)) {
             setFileMenuOpen(false);
           }
+          if (!$('hpHelperPopover').classList.contains('hidden') && !$('hpCurrentBox').contains(e.target)) {
+            closeHpHelper();
+          }
           if (!e.target.closest('.prof-override') && !e.target.closest('[data-save-override-toggle]') && !e.target.closest('[data-skill-override-toggle]')) {
             closeAllProfOverrides();
           }
@@ -8502,6 +9031,7 @@
           } else if (e.key === 'Escape') {
             $('classPopover').classList.add('hidden');
             closeAllProfOverrides();
+            closeHpHelper();
             setFileMenuOpen(false);
             setStatusModalOpen(false);
             setResourcesModalOpen(false);

@@ -37,6 +37,13 @@ const instrumented =
       parseHitDicePool,
       formatHitDicePool,
       computeLongRestHitDiceRecovery,
+      getXpProgress,
+      computeTotalGp,
+      applyDamageToHp,
+      applyHealingToHp,
+      applyDeathSaveRoll,
+      doubleDamageDice,
+      getRollStatusHints,
       createDefaultCharacter,
       normalizeCharacter,
       parseAndLoadJsonText,
@@ -423,6 +430,71 @@ await test('Hit Dice parser and Long Rest recovery handle single-class, multicla
   const empty = api.computeLongRestHitDiceRecovery('', '');
   assert.equal(empty.totalCount, 0);
   assert.equal(empty.regainedCount, 0);
+});
+
+await test('HP damage/heal helper absorbs Temp HP, computes conc DC, caps healing at Exh 4+, and flags 0 HP', () => {
+  // 12 dmg with 5 Temp HP -> 5 absorbed, 7 from HP, DC = max(10, floor(12/2)) = 10
+  const d1 = api.applyDamageToHp(34, 5, 12);
+  assert.equal(d1.absorbedByTemp, 5);
+  assert.equal(d1.nextTemp, 0);
+  assert.equal(d1.nextCurrent, 27);
+  assert.equal(d1.concDc, 10);
+  assert.equal(d1.droppedToZero, false);
+
+  // 26 dmg -> conc DC = 13, drops to 0 HP
+  const d2 = api.applyDamageToHp(10, 0, 26);
+  assert.equal(d2.nextCurrent, 0);
+  assert.equal(d2.concDc, 13);
+  assert.equal(d2.droppedToZero, true);
+
+  // Healing caps at HP Max normally and halves cap at Exhaustion 4+
+  const h1 = api.applyHealingToHp(34, 40, 20, 0);
+  assert.equal(h1.nextCurrent, 40);
+  assert.equal(h1.healed, 6);
+  assert.equal(h1.cappedByExhaustion, false);
+
+  const h2 = api.applyHealingToHp(0, 40, 30, 4);
+  assert.equal(h2.effectiveMax, 20);
+  assert.equal(h2.nextCurrent, 20);
+  assert.equal(h2.cappedByExhaustion, true);
+  assert.equal(h2.revivedFromZero, true);
+});
+
+await test('Death save roller follows 5e (2014) Nat 1, fail, success, and Nat 20 rules', () => {
+  assert.equal(api.applyDeathSaveRoll({ successes: 0, failures: 0 }, 1).failures, 2);
+  assert.equal(api.applyDeathSaveRoll({ successes: 0, failures: 2 }, 1).failures, 3);
+  assert.equal(api.applyDeathSaveRoll({ successes: 0, failures: 0 }, 9).failures, 1);
+  assert.equal(api.applyDeathSaveRoll({ successes: 0, failures: 0 }, 10).successes, 1);
+  const nat20 = api.applyDeathSaveRoll({ successes: 2, failures: 2 }, 20);
+  assert.equal(nat20.successes, 0);
+  assert.equal(nat20.failures, 0);
+  assert.equal(nat20.regainedHp, 1);
+});
+
+await test('Crit damage doubles dice only, status roll hints match 5e rules, XP and GP totals calculate cleanly', () => {
+  assert.equal(api.doubleDamageDice('1d8+4'), '2d8+4');
+  assert.equal(api.doubleDamageDice('2d10'), '4d10');
+  assert.equal(api.doubleDamageDice('1d8 + 1d4 - 2'), '2d8+2d4-2');
+
+  const hCheck = api.getRollStatusHints({ exhaustion: 1, conditions: ['poisoned'], concentration: '' }, 'ability', 'str');
+  assert.ok(hCheck.some(s => s.includes('Exhaustion 1') && s.includes('Poisoned')));
+
+  const hSave = api.getRollStatusHints({ exhaustion: 0, conditions: ['paralyzed'], concentration: '' }, 'save', 'dex');
+  assert.ok(hSave.some(s => s.includes('Auto-fail') && s.includes('Paralyzed')));
+
+  const hAtk = api.getRollStatusHints({ exhaustion: 3, conditions: ['invisible'], concentration: '' }, 'attack');
+  assert.ok(hAtk.some(s => s.includes('Exhaustion 3')) && hAtk.some(s => s.includes('Invisible')));
+
+  // XP threshold checks (5e 2014 PHB)
+  const xp5 = api.getXpProgress(6500, 5);
+  assert.equal(xp5.nextThreshold, 14000);
+  assert.equal(xp5.remaining, 7500);
+  assert.equal(xp5.readyToLevel, false);
+  assert.equal(api.getXpProgress(14000, 5).readyToLevel, true);
+  assert.equal(api.getXpProgress(400000, 20).nextThreshold, null);
+
+  // Sample Lyra wealth: 15 cp + 40 sp + 5 ep + 125 gp + 2 pp = 0.15 + 4 + 2.5 + 125 + 20 = 151.65 gp
+  assert.equal(api.computeTotalGp({ cp: 15, sp: 40, ep: 5, gp: 125, pp: 2 }), 151.65);
 });
 
 await test('Status effects compute cumulative exhaustion, condition hints, and preserve unknown fields', () => {
