@@ -257,6 +257,11 @@
       transition: background 0.12s ease, border-color 0.12s ease;
     }
     .btn:hover { background: var(--bg-panel); border-color: var(--accent); }
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
     .btn-primary {
       background: var(--accent);
       border-color: var(--accent);
@@ -264,6 +269,7 @@
     }
     .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
     .btn-sm { padding: 4px 9px; font-size: 12px; }
+    .btn-icon { font-size: 15px; line-height: 1; padding: 3px 8px; }
     .btn-xs { padding: 1px 6px; font-size: 10.5px; }
     .btn-ghost {
       background: transparent;
@@ -2320,6 +2326,8 @@
       <span class="save-status hidden" id="saveStatus">Saved</span>
     </div>
     <div class="topbar-right">
+      <button type="button" class="btn btn-sm btn-icon hidden" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
+      <button type="button" class="btn btn-sm btn-icon hidden" id="btnRedo" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
       <button type="button" class="btn btn-sm hidden" id="btnNewCharacter">New</button>
       <button type="button" class="btn btn-sm" id="btnLoadJson">Load JSON</button>
       <button type="button" class="btn btn-sm btn-primary hidden" id="btnSaveJson" title="Overwrite opened file in place (Ctrl+S)">Save</button>
@@ -3576,6 +3584,181 @@
       let activeLayoutMode = null;
       let activePage = 1;
 
+      /* -----------------------------------------------------------------------
+         4b. UNDO / REDO HISTORY ENGINE (IN-MEMORY, DEBOUNCED TYPING)
+         ----------------------------------------------------------------------- */
+      function createHistoryManager(maxSteps = 50) {
+        let past = [];
+        let current = null;
+        let future = [];
+        let savedSnapshot = null;
+
+        const serialize = value => (value === null || value === undefined ? null : JSON.stringify(value));
+
+        return {
+          reset(snapshot, markSaved = true) {
+            current = serialize(snapshot);
+            past = [];
+            future = [];
+            savedSnapshot = markSaved ? current : null;
+          },
+          clear() {
+            current = null;
+            past = [];
+            future = [];
+            savedSnapshot = null;
+          },
+          markSaved(snapshot) {
+            savedSnapshot = snapshot !== undefined ? serialize(snapshot) : current;
+          },
+          isAtSaved() {
+            return current !== null && savedSnapshot !== null && current === savedSnapshot;
+          },
+          commit(snapshot) {
+            const next = serialize(snapshot);
+            if (next === null) return false;
+            if (current === null) {
+              current = next;
+              return false;
+            }
+            if (next === current) return false;
+            past.push(current);
+            if (past.length > maxSteps) past.shift();
+            current = next;
+            future = [];
+            return true;
+          },
+          undo() {
+            if (past.length === 0 || current === null) return null;
+            future.push(current);
+            current = past.pop();
+            return JSON.parse(current);
+          },
+          redo() {
+            if (future.length === 0 || current === null) return null;
+            past.push(current);
+            if (past.length > maxSteps) past.shift();
+            current = future.pop();
+            return JSON.parse(current);
+          },
+          canUndo() {
+            return past.length > 0;
+          },
+          canRedo() {
+            return future.length > 0;
+          },
+          depth() {
+            return { past: past.length, future: future.length };
+          }
+        };
+      }
+
+      const HISTORY_DEBOUNCE_MS = 450;
+      const history = createHistoryManager(50);
+      let historyTimer = null;
+      let isApplyingHistory = false;
+
+      function updateUndoRedoButtons() {
+        const undoBtn = $('btnUndo');
+        const redoBtn = $('btnRedo');
+        if (!undoBtn || !redoBtn) return;
+        undoBtn.disabled = !character || !history.canUndo();
+        redoBtn.disabled = !character || !history.canRedo();
+      }
+
+      function cancelHistoryTimer() {
+        if (historyTimer !== null) {
+          clearTimeout(historyTimer);
+          historyTimer = null;
+        }
+      }
+
+      function flushHistoryCommit() {
+        cancelHistoryTimer();
+        if (!character || isApplyingHistory) return;
+        history.commit(character);
+        updateUndoRedoButtons();
+      }
+
+      function scheduleHistoryCommit() {
+        if (!character || isApplyingHistory) return;
+        cancelHistoryTimer();
+        historyTimer = setTimeout(() => {
+          historyTimer = null;
+          if (!character || isApplyingHistory) return;
+          history.commit(character);
+          updateUndoRedoButtons();
+        }, HISTORY_DEBOUNCE_MS);
+      }
+
+      function pruneExpandedSpells() {
+        if (!character) {
+          expandedSpells.clear();
+          return;
+        }
+        for (const key of [...expandedSpells]) {
+          const [lvlStr, idxStr] = key.split(':');
+          const lvl = Number(lvlStr);
+          const idx = Number(idxStr);
+          const list = lvl === 0
+            ? character.spellcasting.cantrips
+            : character.spellcasting.levels[String(lvl)]?.spells;
+          if (!Array.isArray(list) || idx < 0 || idx >= list.length) {
+            expandedSpells.delete(key);
+          }
+        }
+      }
+
+      function applyHistorySnapshot(nextChar) {
+        if (!nextChar) return;
+        isApplyingHistory = true;
+        try {
+          character = nextChar;
+          pruneExpandedSpells();
+          populateSheetInputs();
+          document.title = character.name
+            ? `${character.name} — D&D 5e Character Sheet`
+            : 'D&D 5e Character Sheet';
+          if (history.isAtSaved()) {
+            setDirty(false, '✓ Saved', { skipHistory: true });
+          } else {
+            setDirty(true, undefined, { skipHistory: true });
+          }
+          updateUndoRedoButtons();
+        } finally {
+          isApplyingHistory = false;
+        }
+      }
+
+      function performUndo() {
+        if (!character) return;
+        closeLiveEditors.forEach(fn => fn());
+        flushHistoryCommit();
+        const prev = history.undo();
+        if (prev) applyHistorySnapshot(prev);
+        updateUndoRedoButtons();
+      }
+
+      function performRedo() {
+        if (!character) return;
+        closeLiveEditors.forEach(fn => fn());
+        flushHistoryCommit();
+        const next = history.redo();
+        if (next) applyHistorySnapshot(next);
+        updateUndoRedoButtons();
+      }
+
+      function isTextEditingElement(el) {
+        if (!el) return false;
+        const tag = (el.tagName || '').toLowerCase();
+        if (tag === 'textarea') return true;
+        if (tag === 'input') {
+          const type = (el.type || 'text').toLowerCase();
+          return ['text', 'number', 'search', 'url', 'tel', 'email', 'password'].includes(type);
+        }
+        return Boolean(el.isContentEditable);
+      }
+
       function setActivePage(pageNum) {
         activePage = [1, 2, 3].includes(pageNum) ? pageNum : 1;
         $('page1View').classList.toggle('hidden', activePage !== 1);
@@ -3645,8 +3828,15 @@
         }
       }
 
-      function setDirty(dirty, savedLabel = '✓ Saved') {
+      function setDirty(dirty, savedLabel = '✓ Saved', opts = {}) {
         isDirty = Boolean(dirty);
+        if (isDirty && character && !opts.skipHistory && !isApplyingHistory) {
+          if (opts.immediate) {
+            flushHistoryCommit();
+          } else {
+            scheduleHistoryCommit();
+          }
+        }
         const status = $('saveStatus');
         if (!character) {
           status.classList.add('hidden');
@@ -4096,7 +4286,7 @@
           delBtn.addEventListener('click', () => {
             character.attacks.splice(idx, 1);
             renderAttacks();
-            setDirty(true);
+            setDirty(true, undefined, { immediate: true });
           });
 
           row.append(nameInput, bonusInput, dmgInput, delBtn);
@@ -4146,7 +4336,7 @@
             character.classes.splice(idx, 1);
             renderClassRows();
             updateDerivedDOM();
-            setDirty(true);
+            setDirty(true, undefined, { immediate: true });
           });
 
           row.append(nameInput, lvlInput, delBtn);
@@ -4204,7 +4394,7 @@
           pip.addEventListener('click', () => {
             entry.slotsExpended = entry.slotsExpended === i ? i - 1 : i;
             renderSpellSlotPips(lvl);
-            setDirty(true);
+            setDirty(true, undefined, { immediate: true });
           });
           container.appendChild(pip);
         }
@@ -4243,7 +4433,7 @@
               sp.prepared = !sp.prepared;
               prep.classList.toggle('prepared', sp.prepared);
               prep.textContent = sp.prepared ? '●' : '';
-              setDirty(true);
+              setDirty(true, undefined, { immediate: true });
             });
             row.appendChild(prep);
           }
@@ -4283,7 +4473,7 @@
             }
             list.splice(idx, 1);
             renderSpellLevel(lvl);
-            setDirty(true);
+            setDirty(true, undefined, { immediate: true });
           });
           row.appendChild(del);
 
@@ -4538,6 +4728,8 @@
         $('startScreen').classList.add('hidden');
         $('sheetContainer').classList.remove('hidden');
         $('pageTabs').classList.remove('hidden');
+        $('btnUndo').classList.remove('hidden');
+        $('btnRedo').classList.remove('hidden');
         $('btnNewCharacter').classList.remove('hidden');
         $('btnSaveJson').classList.remove('hidden');
         $('btnDownloadJson').classList.remove('hidden');
@@ -4546,6 +4738,7 @@
         setActivePage(1);
         populateSheetInputs();
         updateFileBadge();
+        updateUndoRedoButtons();
         document.title = character.name
           ? `${character.name} — D&D 5e Character Sheet`
           : 'D&D 5e Character Sheet';
@@ -4555,12 +4748,15 @@
         $('sheetContainer').classList.add('hidden');
         $('startScreen').classList.remove('hidden');
         $('pageTabs').classList.add('hidden');
+        $('btnUndo').classList.add('hidden');
+        $('btnRedo').classList.add('hidden');
         $('btnNewCharacter').classList.add('hidden');
         $('btnSaveJson').classList.add('hidden');
         $('btnDownloadJson').classList.add('hidden');
         $('btnPrint').classList.add('hidden');
         $('saveStatus').classList.add('hidden');
         $('fileBadge').classList.add('hidden');
+        updateUndoRedoButtons();
         $('startChoiceView').classList.toggle('hidden', openCreateForm);
         $('createCharacterForm').classList.toggle('hidden', !openCreateForm);
         showStartError('');
@@ -4596,6 +4792,8 @@
 
         // If no file handle is linked, treat Download as satisfying the save state
         if (!currentFileHandle) {
+          flushHistoryCommit();
+          history.markSaved(character);
           const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           setDirty(false, `✓ Downloaded ${t}`);
         }
@@ -4634,6 +4832,8 @@
             }
             await writeToHandle(currentFileHandle, jsonText);
             preservedEnvelope = envelope;
+            flushHistoryCommit();
+            history.markSaved(character);
             const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             setDirty(false, `✓ Saved ${t}`);
             hideNotice();
@@ -4660,6 +4860,8 @@
             currentFileName = handle.name || suggestedName;
             preservedEnvelope = envelope;
             updateFileBadge();
+            flushHistoryCommit();
+            history.markSaved(character);
             const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             setDirty(false, `✓ Saved ${t}`);
             hideNotice();
@@ -4685,6 +4887,9 @@
           preservedEnvelope = result.preservedEnvelope;
           currentFileHandle = handle || null;
           currentFileName = fileName || '';
+          cancelHistoryTimer();
+          expandedSpells.clear();
+          history.reset(character, result.migratedFrom === null);
           setDirty(false);
           showSheetView();
 
@@ -4698,7 +4903,7 @@
               `Migrated "${character.name || 'Unnamed'}" from schema v${result.migratedFrom} to v${SCHEMA_VERSION}. Click Save to persist the updated format.`,
               'info'
             );
-            setDirty(true);
+            setDirty(true, undefined, { skipHistory: true });
           } else {
             hideNotice();
           }
@@ -4744,6 +4949,8 @@
          8. EVENT WIRING
          ----------------------------------------------------------------------- */
       function bindEvents() {
+        $('btnUndo').addEventListener('click', performUndo);
+        $('btnRedo').addEventListener('click', performRedo);
         $('btnLoadJson').addEventListener('click', openJsonFile);
         $('btnSaveJson').addEventListener('click', () => { saveInPlace(); });
         $('btnDownloadJson').addEventListener('click', downloadJsonCopy);
@@ -4757,6 +4964,9 @@
           currentFileHandle = null;
           currentFileName = '';
           isDirty = false;
+          cancelHistoryTimer();
+          expandedSpells.clear();
+          history.clear();
           hideNotice();
           showStartScreen(false);
         });
@@ -4823,9 +5033,12 @@
           preservedEnvelope = null;
           currentFileHandle = null;
           currentFileName = '';
+          cancelHistoryTimer();
+          expandedSpells.clear();
+          history.reset(character, false);
           hideNotice();
           showSheetView();
-          setDirty(true);
+          setDirty(true, undefined, { skipHistory: true });
         });
 
         // Direct text/number bindings (focus-safe)
@@ -4868,7 +5081,7 @@
           if (!character) return;
           character.spellcasting.ability = ['int', 'wis', 'cha'].includes(e.target.value) ? e.target.value : 'int';
           updateDerivedDOM();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
 
         // Spell Save DC & Spell Attack Bonus overrides
@@ -4888,7 +5101,7 @@
           $('fieldSpellDcOverride').value = '';
           $('spellDcOverrideWrap').classList.add('hidden');
           updateDerivedDOM();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
 
         $('spellAttackDisplay').addEventListener('click', () => {
@@ -4907,7 +5120,7 @@
           $('fieldSpellAtkOverride').value = '';
           $('spellAtkOverrideWrap').classList.add('hidden');
           updateDerivedDOM();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
 
         // Delegated spellbook events (Add spell, Slots Total)
@@ -4923,7 +5136,7 @@
           const newIdx = list.length - 1;
           expandedSpells.add(`${lvl}:${newIdx}`);
           renderSpellLevel(lvl, newIdx);
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
         $('spellbookGrid').addEventListener('input', e => {
           const totalLvl = e.target.dataset.slotsTotal;
@@ -4955,14 +5168,14 @@
           compressImageFile(file, 420, false, dataUrl => {
             character.details.portrait = dataUrl;
             renderDetailImages();
-            setDirty(true);
+            setDirty(true, undefined, { immediate: true });
           });
         });
         $('btnRemovePortrait').addEventListener('click', () => {
           if (!character) return;
           character.details.portrait = '';
           renderDetailImages();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
 
         $('btnUploadSymbol').addEventListener('click', () => {
@@ -4975,14 +5188,14 @@
           compressImageFile(file, 220, true, dataUrl => {
             character.details.organizationSymbol = dataUrl;
             renderDetailImages();
-            setDirty(true);
+            setDirty(true, undefined, { immediate: true });
           });
         });
         $('btnRemoveSymbol').addEventListener('click', () => {
           if (!character) return;
           character.details.organizationSymbol = '';
           renderDetailImages();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
         bindInput('fieldBackground', (c, v) => { c.background = v; });
         bindInput('fieldPlayerName', (c, v) => { c.playerName = v; });
@@ -5030,7 +5243,7 @@
           $('fieldPbOverride').value = '';
           $('pbOverrideWrap').classList.add('hidden');
           updateDerivedDOM();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
 
         $('initDisplay').addEventListener('click', () => {
@@ -5049,14 +5262,14 @@
           $('fieldInitOverride').value = '';
           $('initOverrideWrap').classList.add('hidden');
           updateDerivedDOM();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
 
         $('btnInspiration').addEventListener('click', () => {
           if (!character) return;
           character.inspiration = !character.inspiration;
           updateDerivedDOM();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
 
         $('abilitiesStrip').addEventListener('input', e => {
@@ -5072,7 +5285,7 @@
           if (!key || !character) return;
           character.savingThrows[key] = !character.savingThrows[key];
           updateDerivedDOM();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
 
         $('skillsList').addEventListener('click', e => {
@@ -5080,7 +5293,7 @@
           if (!key || !character) return;
           character.skills[key] = ((character.skills[key] || 0) + 1) % 3;
           updateDerivedDOM();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
 
         $('deathSuccessPips').addEventListener('click', e => {
@@ -5089,7 +5302,7 @@
           character.combat.deathSaves.successes =
             character.combat.deathSaves.successes === n ? n - 1 : n;
           updateDerivedDOM();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
         $('deathFailurePips').addEventListener('click', e => {
           const n = Number(e.target.dataset.deathFail);
@@ -5097,14 +5310,14 @@
           character.combat.deathSaves.failures =
             character.combat.deathSaves.failures === n ? n - 1 : n;
           updateDerivedDOM();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
 
         $('btnAddAttack').addEventListener('click', () => {
           if (!character) return;
           character.attacks.push({ name: '', atkBonus: '', damageType: '' });
           renderAttacks();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
         });
 
         // Inline Class & Level Popover (supports multiclassing)
@@ -5125,12 +5338,17 @@
           character.classes.push({ name: '', level: 1 });
           renderClassRows();
           updateDerivedDOM();
-          setDirty(true);
+          setDirty(true, undefined, { immediate: true });
           const inputs = $('classRows').querySelectorAll('input[type="text"]');
           if (inputs.length) inputs[inputs.length - 1].focus();
         });
         $('btnCloseClassPopover').addEventListener('click', () => {
           $('classPopover').classList.add('hidden');
+        });
+        document.addEventListener('focusout', e => {
+          if (character && isTextEditingElement(e.target)) {
+            flushHistoryCommit();
+          }
         });
         document.addEventListener('click', e => {
           const pop = $('classPopover');
@@ -5139,11 +5357,22 @@
           }
         });
 
-        // Keyboard shortcuts: Ctrl+S / Cmd+S saves, Escape closes popover
+        // Keyboard shortcuts: Ctrl+S saves, Ctrl+Z/Y/Shift+Z undo/redo (outside text inputs), Escape closes popover
         document.addEventListener('keydown', e => {
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+          const mod = e.ctrlKey || e.metaKey;
+          const key = e.key.toLowerCase();
+          if (mod && key === 's') {
             e.preventDefault();
             if (character) saveInPlace();
+          } else if (mod && !e.altKey && (key === 'z' || key === 'y')) {
+            if (!character || isTextEditingElement(document.activeElement)) return;
+            if (key === 'z' && !e.shiftKey) {
+              e.preventDefault();
+              performUndo();
+            } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+              e.preventDefault();
+              performRedo();
+            }
           } else if (e.key === 'Escape') {
             $('classPopover').classList.add('hidden');
           }

@@ -36,6 +36,8 @@ const instrumented =
       computeDerived,
       renderMarkdown,
       renderMarkdownLine,
+      createHistoryManager,
+      isTextEditingElement,
       ensureReadWritePermission,
       writeToHandle
     };`
@@ -454,6 +456,91 @@ await test('Markdown renderer supports headings, emphasis, lists, quotes, code, 
   assert.equal(api.renderMarkdownLine('---'), '<hr>');
   assert.ok(api.renderMarkdownLine('   ').includes('md-l-blank'));
   assert.ok(!api.renderMarkdownLine('<img onerror=alert(1)>').includes('<img'));
+});
+
+await test('Undo/Redo history manager tracks edits, deduplicates, caps depth, handles saved state', () => {
+  const h = api.createHistoryManager(3);
+  const c0 = api.createDefaultCharacter();
+  c0.name = 'Lyra';
+  h.reset(c0, true);
+  assert.equal(h.canUndo(), false);
+  assert.equal(h.canRedo(), false);
+  assert.equal(h.isAtSaved(), true);
+  assert.equal(h.commit(c0), false, 'No-op commit when state is unchanged');
+
+  const c1 = structuredClone(c0);
+  c1.name = 'Lyra Vance';
+  assert.equal(h.commit(c1), true);
+  assert.equal(h.canUndo(), true);
+  assert.equal(h.canRedo(), false);
+  assert.equal(h.isAtSaved(), false);
+
+  const c2 = structuredClone(c1);
+  c2.combat.hpCurrent = 12;
+  h.commit(c2);
+
+  // Undo step 1 -> c1
+  const u1 = h.undo();
+  assert.equal(u1.name, 'Lyra Vance');
+  assert.equal(u1.combat.hpCurrent, 0);
+  assert.equal(h.isAtSaved(), false);
+  assert.equal(h.canRedo(), true);
+
+  // Undo step 2 -> c0 (back to saved snapshot)
+  const u2 = h.undo();
+  assert.equal(u2.name, 'Lyra');
+  assert.equal(h.isAtSaved(), true);
+  assert.equal(h.canUndo(), false);
+  assert.equal(h.undo(), null);
+
+  // Redo -> c1
+  const r1 = h.redo();
+  assert.equal(r1.name, 'Lyra Vance');
+  assert.equal(h.isAtSaved(), false);
+
+  // Branching commit clears redo stack
+  const c3 = structuredClone(r1);
+  c3.xp = 900;
+  h.commit(c3);
+  assert.equal(h.canRedo(), false);
+  assert.equal(h.redo(), null);
+
+  // Mark saved tracks new baseline
+  h.markSaved(c3);
+  assert.equal(h.isAtSaved(), true);
+
+  // Respects maxSteps cap (3)
+  const c4 = structuredClone(c3); c4.xp = 1000; h.commit(c4);
+  const c5 = structuredClone(c4); c5.xp = 1100; h.commit(c5);
+  const c6 = structuredClone(c5); c6.xp = 1200; h.commit(c6);
+  assert.deepEqual(h.depth(), { past: 3, future: 0 });
+  assert.equal(h.undo().xp, 1100);
+  assert.equal(h.undo().xp, 1000);
+  assert.equal(h.undo().xp, 900);
+  assert.equal(h.canUndo(), false);
+
+  // Unsaved initial state (e.g. newly created or migrated) stays dirty
+  h.reset(c0, false);
+  assert.equal(h.isAtSaved(), false);
+  assert.equal(h.canUndo(), false);
+
+  // Clear wipes all history
+  h.clear();
+  assert.equal(h.canUndo(), false);
+  assert.equal(h.canRedo(), false);
+  assert.equal(h.isAtSaved(), false);
+});
+
+await test('Undo/Redo keyboard guard respects active text inputs and editable elements', () => {
+  assert.equal(api.isTextEditingElement(null), false);
+  assert.equal(api.isTextEditingElement({ tagName: 'BUTTON' }), false);
+  assert.equal(api.isTextEditingElement({ tagName: 'SELECT' }), false);
+  assert.equal(api.isTextEditingElement({ tagName: 'BODY' }), false);
+  assert.equal(api.isTextEditingElement({ tagName: 'INPUT', type: 'checkbox' }), false);
+  assert.equal(api.isTextEditingElement({ tagName: 'INPUT', type: 'text' }), true);
+  assert.equal(api.isTextEditingElement({ tagName: 'INPUT', type: 'number' }), true);
+  assert.equal(api.isTextEditingElement({ tagName: 'TEXTAREA' }), true);
+  assert.equal(api.isTextEditingElement({ tagName: 'DIV', isContentEditable: true }), true);
 });
 
 console.log(`\nAll ${passed} tests passed.`);

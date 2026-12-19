@@ -16,6 +16,7 @@ Push `index.html` to a GitHub repository and enable **Settings → Pages** servi
 ### Start Screen & Controls
 - **Create New Character**: Enter basic Page 1 info (Name, Class, Level, Race, Background, Player Name, Alignment, HP Max, Speed, and starting Ability Scores) to launch the sheet.
 - **Load JSON**: Open an existing `.json` character file (try [`samples/lyra-vance.json`](samples/lyra-vance.json) to explore every Page 1 feature immediately — Expertise, negative modifier, Inspiration, Initiative override, 4 attack rows, Death Saves, all 5 coins, and multi-line notes).
+- **Undo / Redo (`↶` / `↷`)**: Keeps up to **50** in-memory editing steps (`Ctrl+Z` / `Cmd+Z` to undo, `Ctrl+Y` or `Ctrl+Shift+Z` to redo when not focused inside a text input so native browser text undo continues working normally). Rapid typing groups automatically into one step; discrete toggles and add/remove actions create immediate steps. Undoing back to your last saved state restores the `Saved` indicator.
 - **Save (`Ctrl+S` / `Cmd+S`)**: Uses the **File System Access API** (the same mechanism draw.io / diagrams.net uses):
   - In **Chrome / Edge / Brave / Opera**, opening a file with **Load JSON** links its file handle so **Save** and **`Ctrl+S`** overwrite that exact file in place (after granting permission). For a brand-new character, the first Save prompts where to save once and links that file for all future saves.
   - In **Firefox / Safari / mobile**, Save automatically falls back to downloading a `.json` file.
