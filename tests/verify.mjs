@@ -60,6 +60,9 @@ const instrumented =
       parseAndLoadJsonText,
       serializeEnvelope,
       computeDerived,
+      computePreparedSummary,
+      matchesSpellFilter,
+      getAvailableCastSlots,
       renderMarkdown,
       renderMarkdownLine,
       createHistoryManager,
@@ -211,7 +214,7 @@ await test('Canonical JSON round-trip omits derived fields and records ISO-8601 
   assert.equal(reloaded.character.skills.perception, 2);
 });
 
-await test('Backward migration: v1 chains cleanly through v2–v7 to v8', () => {
+await test('Backward migration: v1 chains cleanly through v2–v8 to v9', () => {
   const v1 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 1,
@@ -231,6 +234,8 @@ await test('Backward migration: v1 chains cleanly through v2–v7 to v8', () => 
   assert.equal(v1.character.attacks.length, 3);
   assert.equal(v1.character.details.age, '');
   assert.equal(v1.character.spellcasting.ability, 'int');
+  assert.equal(v1.character.spellcasting.preparedMaxOverride, null);
+  assert.deepEqual(v1.character.spellcasting.pactMagic, { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 });
   assert.deepEqual(v1.character.savingThrowOverrides, {});
   assert.deepEqual(v1.character.skillOverrides, {});
   assert.deepEqual(v1.character.status, { exhaustion: 0, conditions: [], concentration: '' });
@@ -238,14 +243,14 @@ await test('Backward migration: v1 chains cleanly through v2–v7 to v8', () => 
   assert.deepEqual(v1.character.companions, []);
 
   const resaved = api.serializeEnvelope(v1.character, v1.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 8);
+  assert.equal(resaved.schemaVersion, 9);
   assert.deepEqual(resaved.character.classes, [{ name: 'Cleric', level: 7 }]);
   assert.ok(!('className' in resaved.character));
   assert.ok(!('level' in resaved.character));
   assert.equal(resaved.character.customLegacyField, 'keep-me');
 });
 
-await test('Backward migration: v2 upgrades cleanly through v3–v7 to v8', () => {
+await test('Backward migration: v2 upgrades cleanly through v3–v8 to v9', () => {
   const v2 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 2,
@@ -260,7 +265,7 @@ await test('Backward migration: v2 upgrades cleanly through v3–v7 to v8', () =
   assert.deepEqual(v2.character.spellcasting.cantrips, []);
 
   const resaved = api.serializeEnvelope(v2.character, v2.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 8);
+  assert.equal(resaved.schemaVersion, 9);
   assert.ok('details' in resaved.character);
   assert.ok('spellcasting' in resaved.character);
   assert.ok('savingThrowOverrides' in resaved.character);
@@ -270,7 +275,7 @@ await test('Backward migration: v2 upgrades cleanly through v3–v7 to v8', () =
   assert.deepEqual(resaved.character.companions, []);
 });
 
-await test('Backward migration: v3 upgrades cleanly through v4–v7 to v8', () => {
+await test('Backward migration: v3 upgrades cleanly through v4–v8 to v9', () => {
   const v3 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 3,
@@ -285,14 +290,14 @@ await test('Backward migration: v3 upgrades cleanly through v4–v7 to v8', () =
   assert.equal(v3.character.spellcasting.levels['1'].slotsTotal, 0);
 
   const resaved = api.serializeEnvelope(v3.character, v3.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 8);
+  assert.equal(resaved.schemaVersion, 9);
   assert.ok('spellcasting' in resaved.character);
   assert.ok('status' in resaved.character);
   assert.deepEqual(resaved.character.resources, []);
   assert.deepEqual(resaved.character.companions, []);
 });
 
-await test('Backward migration: v4 upgrades cleanly through v5–v7 to v8', () => {
+await test('Backward migration: v4 upgrades cleanly through v5–v8 to v9', () => {
   const v4 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 4,
@@ -308,7 +313,7 @@ await test('Backward migration: v4 upgrades cleanly through v5–v7 to v8', () =
   assert.deepEqual(v4.character.skillOverrides, {});
 
   const resaved = api.serializeEnvelope(v4.character, v4.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 8);
+  assert.equal(resaved.schemaVersion, 9);
   assert.deepEqual(resaved.character.savingThrowOverrides, {});
   assert.deepEqual(resaved.character.skillOverrides, {});
   assert.deepEqual(resaved.character.status, { exhaustion: 0, conditions: [], concentration: '' });
@@ -316,7 +321,7 @@ await test('Backward migration: v4 upgrades cleanly through v5–v7 to v8', () =
   assert.deepEqual(resaved.character.companions, []);
 });
 
-await test('Backward migration: v5 upgrades cleanly through v6–v7 to v8', () => {
+await test('Backward migration: v5 upgrades cleanly through v6–v8 to v9', () => {
   const v5 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 5,
@@ -332,13 +337,13 @@ await test('Backward migration: v5 upgrades cleanly through v6–v7 to v8', () =
   assert.deepEqual(v5.character.status, { exhaustion: 0, conditions: [], concentration: '' });
 
   const resaved = api.serializeEnvelope(v5.character, v5.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 8);
+  assert.equal(resaved.schemaVersion, 9);
   assert.deepEqual(resaved.character.status, { exhaustion: 0, conditions: [], concentration: '' });
   assert.deepEqual(resaved.character.resources, []);
   assert.deepEqual(resaved.character.companions, []);
 });
 
-await test('Backward migration: v6 upgrades cleanly through v7 to v8', () => {
+await test('Backward migration: v6 upgrades cleanly through v7–v8 to v9', () => {
   const v6 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 6,
@@ -352,12 +357,12 @@ await test('Backward migration: v6 upgrades cleanly through v7 to v8', () => {
   assert.deepEqual(v6.character.resources, []);
 
   const resaved = api.serializeEnvelope(v6.character, v6.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 8);
+  assert.equal(resaved.schemaVersion, 9);
   assert.deepEqual(resaved.character.resources, []);
   assert.deepEqual(resaved.character.companions, []);
 });
 
-await test('Backward migration: v7 upgrades cleanly to v8 adding companions array', () => {
+await test('Backward migration: v7 upgrades cleanly through v8 to v9 adding companions and spell metadata', () => {
   const v7 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 7,
@@ -369,16 +374,46 @@ await test('Backward migration: v7 upgrades cleanly to v8 adding companions arra
   assert.equal(v7.migratedFrom, 7);
   assert.equal(v7.character.resources.length, 1);
   assert.deepEqual(v7.character.companions, []);
+  assert.equal(v7.character.spellcasting.preparedMaxOverride, null);
+  assert.deepEqual(v7.character.spellcasting.pactMagic, { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 });
 
   const resaved = api.serializeEnvelope(v7.character, v7.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 8);
+  assert.equal(resaved.schemaVersion, 9);
   assert.deepEqual(resaved.character.companions, []);
 });
 
-await test('Partial v8 JSON backfills missing defaults safely', () => {
-  const partial = api.parseAndLoadJsonText(JSON.stringify({
+await test('Backward migration: v8 upgrades cleanly to v9 adding preparedMaxOverride and pactMagic', () => {
+  const v8 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 8,
+    character: {
+      name: 'V8 Warlock',
+      spellcasting: {
+        className: 'Warlock',
+        ability: 'cha',
+        levels: {
+          '1': { slotsTotal: 0, slotsExpended: 0, spells: [{ name: 'Hex', prepared: true }] }
+        }
+      }
+    }
+  }));
+  assert.equal(v8.migratedFrom, 8);
+  assert.equal(v8.character.spellcasting.preparedMaxOverride, null);
+  assert.deepEqual(v8.character.spellcasting.pactMagic, { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 });
+  assert.equal(v8.character.spellcasting.levels['1'].spells[0].ritual, false);
+  assert.equal(v8.character.spellcasting.levels['1'].spells[0].concentration, false);
+  assert.equal(v8.character.spellcasting.levels['1'].spells[0].materialCost, '');
+
+  const resaved = api.serializeEnvelope(v8.character, v8.preservedEnvelope);
+  assert.equal(resaved.schemaVersion, 9);
+  assert.equal(resaved.character.spellcasting.preparedMaxOverride, null);
+  assert.deepEqual(resaved.character.spellcasting.pactMagic, { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 });
+});
+
+await test('Partial v9 JSON backfills missing defaults safely', () => {
+  const partial = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 9,
     character: { name: 'Partial Hero', abilities: { str: 18 } }
   }));
   assert.equal(partial.character.name, 'Partial Hero');
@@ -388,11 +423,108 @@ await test('Partial v8 JSON backfills missing defaults safely', () => {
   assert.equal(partial.character.attacks.length, 3);
   assert.equal(partial.character.details.treasure, '');
   assert.equal(partial.character.spellcasting.levels['9'].slotsTotal, 0);
+  assert.equal(partial.character.spellcasting.preparedMaxOverride, null);
+  assert.deepEqual(partial.character.spellcasting.pactMagic, { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 });
   assert.deepEqual(partial.character.savingThrowOverrides, {});
   assert.deepEqual(partial.character.skillOverrides, {});
   assert.deepEqual(partial.character.status, { exhaustion: 0, conditions: [], concentration: '' });
   assert.deepEqual(partial.character.resources, []);
   assert.deepEqual(partial.character.companions, []);
+});
+
+await test('Feature F: Spell flags, prepared limits, filters, cast slots, Pact Magic, and unknown-key preservation', () => {
+  const loaded = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 9,
+    character: {
+      name: 'Arcane Tester',
+      classes: [{ name: 'Wizard', level: 2 }, { name: 'Cleric', level: 3 }, { name: 'Paladin', level: 1 }],
+      abilities: { int: 16, wis: 14, cha: 16 },
+      spellcasting: {
+        futureSpellSetting: 'preserve-me',
+        pactMagic: { slotLevel: 12, slotsTotal: 2, slotsExpended: 5, futurePact: 'keep' },
+        cantrips: [{ name: 'Light', ritual: false, concentration: false, futureCantrip: 'ok' }],
+        levels: {
+          '1': {
+            slotsTotal: 4,
+            slotsExpended: 1,
+            futureLvlMeta: 'lvl-meta',
+            spells: [
+              { name: 'Shield', prepared: true, school: 'Abjuration', ritual: false, concentration: false, materialCost: '', futureSpellKey: 'sp-1' },
+              { name: 'Detect Magic', prepared: true, school: 'Divination', ritual: true, concentration: true, materialCost: '' },
+              { name: 'Identify', prepared: false, school: 'Divination', ritual: true, concentration: false, materialCost: '100 gp pearl' }
+            ]
+          },
+          '2': { slotsTotal: 2, slotsExpended: 2, spells: [] }
+        }
+      }
+    }
+  }));
+
+  const sc = loaded.character.spellcasting;
+  assert.equal(sc.pactMagic.slotLevel, 9, 'Clamps Pact slot level max to 9');
+  assert.equal(sc.pactMagic.slotsExpended, 2, 'Clamps Pact expended to total');
+  assert.equal(sc.pactMagic.futurePact, 'keep');
+  assert.equal(sc.futureSpellSetting, 'preserve-me');
+  assert.equal(sc.levels['1'].futureLvlMeta, 'lvl-meta');
+  assert.equal(sc.levels['1'].spells[0].futureSpellKey, 'sp-1');
+  assert.equal(sc.cantrips[0].futureCantrip, 'ok');
+
+  // Multiclass prepared summary: Wizard 2 (+3 INT = 5) + Cleric 3 (+2 WIS = 5) + Paladin 1 (excluded < 2) = 10
+  let prep = api.computePreparedSummary(loaded.character);
+  assert.equal(prep.count, 2);
+  assert.equal(prep.autoMax, 10);
+  assert.equal(prep.limit, 10);
+  assert.equal(prep.isOverLimit, false);
+
+  // Explicit 0 override must be honored
+  loaded.character.spellcasting.preparedMaxOverride = 0;
+  prep = api.computePreparedSummary(loaded.character);
+  assert.equal(prep.override, 0);
+  assert.equal(prep.limit, 0);
+  assert.equal(prep.isOverLimit, true);
+
+  // Non-prepared caster returns autoMax = null
+  const bard = api.createDefaultCharacter();
+  bard.classes = [{ name: 'Bard', level: 4 }];
+  assert.equal(api.computePreparedSummary(bard).autoMax, null);
+  assert.equal(api.computePreparedSummary(bard).limit, null);
+
+  // Filters
+  const [shield, detect, identify] = sc.levels['1'].spells;
+  assert.equal(api.matchesSpellFilter(shield, 1, { mode: 'prepared', query: '' }), true);
+  assert.equal(api.matchesSpellFilter(identify, 1, { mode: 'prepared', query: '' }), false);
+  assert.equal(api.matchesSpellFilter(detect, 1, { mode: 'ritual', query: '' }), true);
+  assert.equal(api.matchesSpellFilter(shield, 1, { mode: 'ritual', query: '' }), false);
+  assert.equal(api.matchesSpellFilter(detect, 1, { mode: 'concentration', query: '' }), true);
+  assert.equal(api.matchesSpellFilter(identify, 1, { mode: 'all', query: 'pearl' }), true);
+  assert.equal(api.matchesSpellFilter(shield, 1, { mode: 'all', query: 'abjur' }), true);
+  assert.equal(api.matchesSpellFilter(sc.cantrips[0], 0, { mode: 'prepared', query: '' }), false);
+
+  // Cast slot options (standard + upcast + Pact Magic)
+  assert.deepEqual(api.getAvailableCastSlots(sc, 0), []);
+  const lv1Opts = api.getAvailableCastSlots(sc, 1);
+  assert.equal(lv1Opts.length, 3);
+  assert.equal(lv1Opts[0].kind, 'standard');
+  assert.equal(lv1Opts[0].level, 1);
+  assert.equal(lv1Opts[0].remaining, 3);
+  assert.equal(lv1Opts[1].level, 2);
+  assert.equal(lv1Opts[1].remaining, 0);
+  assert.ok(lv1Opts[1].label.includes('upcast'));
+  assert.equal(lv1Opts[2].kind, 'pact');
+  assert.equal(lv1Opts[2].level, 9);
+
+  // Pact slot below spell level is excluded
+  sc.pactMagic.slotLevel = 2;
+  assert.equal(api.getAvailableCastSlots(sc, 3).length, 0);
+
+  // Round-trip preserves unknown keys
+  const resaved = api.serializeEnvelope(loaded.character, loaded.preservedEnvelope);
+  assert.equal(resaved.character.spellcasting.futureSpellSetting, 'preserve-me');
+  assert.equal(resaved.character.spellcasting.pactMagic.futurePact, 'keep');
+  assert.equal(resaved.character.spellcasting.levels['1'].futureLvlMeta, 'lvl-meta');
+  assert.equal(resaved.character.spellcasting.levels['1'].spells[0].futureSpellKey, 'sp-1');
+  assert.equal(resaved.character.spellcasting.cantrips[0].futureCantrip, 'ok');
 });
 
 await test('Companions normalize abilities, clamp values, and preserve unknown keys', () => {
@@ -769,6 +901,11 @@ await test('Sample character (samples/lyra-vance.5echar) loads cleanly and cover
   ];
   const spellNames = allSampleSpells.map(s => s.name);
   assert.ok(!spellNames.some(n => /booming blade|absorb elements/i.test(n)), 'No non-SRD spells in sample');
+  assert.ok(!spellNames.some(n => /\(R\)/.test(n)), 'Sample uses structured ritual flag instead of (R) suffix');
+  const findFam = c.spellcasting.levels['1'].spells.find(s => s.name === 'Find Familiar');
+  const detectMag = c.spellcasting.levels['1'].spells.find(s => s.name === 'Detect Magic');
+  assert.ok(findFam && findFam.ritual === true && findFam.materialCost.includes('10 gp'));
+  assert.ok(detectMag && detectMag.ritual === true && detectMag.concentration === true);
   for (const sp of allSampleSpells) {
     assert.ok(sp.school && sp.castingTime && sp.range && sp.description, `Complete details for ${sp.name}`);
   }

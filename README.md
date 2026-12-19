@@ -21,7 +21,7 @@ Served directly from the root of `main` at [https://nick-kraus.github.io/5echar/
 - **Dice Roller (`Dice` / `D`)**: Opens a slide-out in-memory roller drawer (hidden in print) with **Disadv / Normal / Adv** toggle, quick `d4`–`d100` buttons, custom formulas (e.g. `2d6+3`, `4d6kh3`, `1d8+1d4-2`), Nat 20 / Nat 1 badges, and a 50-entry session log. Clicking any **Ability modifier** or **d20 icon** (on Saving Throws, Skills, Initiative, Attacks, and Spell Attack Bonus) shows a semi-transparent popup without opening the drawer — while still recording every roll into the Dice Roller history (click the popup to open the full log).
 - **Status, Exhaustion & Concentration**: Click the compact **Status** strip under Death Saves to track **Concentration** (also surfaced as a pill in the top bar across all tabs), **Exhaustion (0–6)** with cumulative 5e (2014) penalties, and all **14 SRD 5.1 conditions** with tooltips and an active-effects summary. Non-destructive `½` / `0` badges appear on Speed and HP Max when affected; the strip automatically omits itself from Print / PDF when clear.
 - **Class Resources & Limited-Use Counters**: Compact **Resources** panel under Status tracks abilities (Second Wind, Action Surge, Ki, Rage, Sorcery Points, etc.) as clickable **pips** or numeric **− / + counters** with reset tags (`SR`, `LR`, `Dawn`, `Man`). Click **`+ Manage`** to edit, add custom counters, add **SRD 5.1 presets**, or restore all. Automatically omitted from Print / PDF when empty.
-- **Short Rest & Long Rest**: Open from the **topbar bed icon** or the **Hit Dice `Rest` link**. **Short Rest** supports rolling or manually entering single/multiclass Hit Dice (adds CON mod, min 0/die), previews HP healing, recharges `SR` resources, and reminds Wizards/Warlocks of Arcane Recovery / Pact Magic. **Long Rest** previews and restores HP, optional Temp HP clear, up to `max(1, floor(totalHD / 2))` Hit Dice, all expended spell slots, Death Saves, `SR`/`LR` resources, optional Exhaustion `−1`, and optional Concentration end — all in a single Undo step.
+- **Short Rest & Long Rest**: Open from the **topbar bed icon** or the **Hit Dice `Rest` link**. **Short Rest** supports rolling or manually entering single/multiclass Hit Dice (adds CON mod, min 0/die), previews HP healing, recharges `SR` resources and **Pact Magic** slots (when tracked), and reminds Wizards of Arcane Recovery. **Long Rest** previews and restores HP, optional Temp HP clear, up to `max(1, floor(totalHD / 2))` Hit Dice, all expended spell & Pact Magic slots, Death Saves, `SR`/`LR` resources, optional Exhaustion `−1`, and optional Concentration end — all in a single Undo step.
 - **Combat & QoL Automations**:
   - **Quick HP helper (`±`)**: Damage absorbs **Temp HP first**, prompts a 1-click **Concentration CON save** (`DC max(10, floor(damage / 2))`) when concentrating, offers **Mark Unconscious** at `0 HP`, and resets Death Saves / clears Unconscious when healing from `0 HP` (respects halved HP max at Exhaustion 4+ and non-stacking Temp HP).
   - **Death Save d20 roller**: Auto-applies 5e (2014) outcomes (`1` = +2 fail, `2–9` = +1 fail, `10–19` = +1 success, `20` = regain 1 HP & reset).
@@ -44,7 +44,9 @@ Switch between **Stats & Combat**, **Bio & Details**, and **Spellcasting** using
 
 ### Spellcasting (Page 3)
 - **Header**: Spellcasting Class, Spellcasting Ability (`INT` / `WIS` / `CHA`), auto-calculated **Spell Save DC** (`8 + PB + mod`, click to override), and **Spell Attack Bonus** (`PB + mod`, click to override).
-- **3-Column Spellbook**: Classic `0–2 | 3–5 | 6–9` layout with Cantrips (`0`), `SLOTS TOTAL` and interactive `SLOTS EXPENDED` pips for levels `1–9`, and spell rows with `PREPARED` circles (`○` / `●`). Click any spell name to expand/edit its **School, Casting Time, Range, Components, Duration**, and **Markdown Description** (hidden in print so Page 3 stays a crisp 1-page fillable sheet).
+- **Search, Filter & Prepared Tracker**: Compact toolbar (hidden in print) filters spells by name, school, components, or material cost, with quick chips (**All**, **Prepared**, **Ritual**, **Conc**) and a clickable **`Prepared: X / Y`** badge (auto-calculates for Wizard/Cleric/Druid/Paladin, including multiclass; click to override or reset).
+- **Pact Magic (Warlock)**: Click **`+ Pact Magic`** to track Warlock slot level, total slots, and clickable pips separately from standard spellcasting slots; automatically recharges on both Short Rest and Long Rest and prints as a single compact line only when non-empty.
+- **3-Column Spellbook**: Classic `0–2 | 3–5 | 6–9` layout with Cantrips (`0`), `SLOTS TOTAL` and interactive `SLOTS EXPENDED` pips for levels `1–9`, and spell rows with `PREPARED` circles (`○` / `●`) plus compact **`R`** (Ritual), **`C`** (Concentration), and **`$`** (costly material tooltip) badges. Click any spell name to open its drawer with a 1-click **Cast** bar (standard, upcast, Pact Magic, or **Cast as Ritual**, auto-updating active Concentration), flags/material cost, and **Markdown Description** (drawers hidden in print so Page 3 stays a crisp 1-page fillable sheet with grayscale `R`/`C` badges).
 
 ### Companions, Familiars & Wild Shape (Page 4)
 - Add editable stat blocks with role tags (`Familiar`, `Companion`, `Mount`, `Summon`, `Wild Shape`, `Other`).
@@ -78,15 +80,15 @@ Raw Markdown is stored as plain strings inside the JSON save (XSS-escaped before
 - **Passive Wisdom (Perception)**: `10 + Perception total` (automatically reflects Perception overrides)
 - **Initiative**: Defaults to `DEX` modifier (click the value to set/reset a manual override)
 
-## Versioned JSON Format (`schemaVersion: 8`)
+## Versioned JSON Format (`schemaVersion: 9`)
 
 Only canonical input data is stored (derived modifiers, total level, Spell Save DC, and Spell Attack Bonus are always recalculated on load and edit):
 
 ```json
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 8,
-  "appVersion": "1.8.0",
+  "schemaVersion": 9,
+  "appVersion": "1.9.0",
   "savedAt": "2026-12-18T21:32:31.000Z",
   "character": {
     "classes": [
@@ -101,7 +103,7 @@ Only canonical input data is stored (derived modifiers, total level, Spell Save 
 }
 ```
 
-- **Backward compatibility**: `schemaVersion: 1` saves automatically chain through `MIGRATIONS[1]`–`MIGRATIONS[7]` → `v8` (`classes[]` + `details` + `spellcasting` + `savingThrowOverrides` / `skillOverrides` + `status` + `resources[]` + `companions[]`), and `v2`–`v7` saves upgrade cleanly. Missing fields backfill via `normalizeCharacter()`.
+- **Backward compatibility**: `schemaVersion: 1` saves automatically chain through `MIGRATIONS[1]`–`MIGRATIONS[8]` → `v9` (`classes[]` + `details` + `spellcasting` + `savingThrowOverrides` / `skillOverrides` + `status` + `resources[]` + `companions[]` + `preparedMaxOverride` / `pactMagic` / spell flags), and `v2`–`v8` saves upgrade cleanly. Missing fields backfill via `normalizeCharacter()`.
 - **Forward compatibility**: Unrecognized keys at the root, inside `character` / nested objects, inside attack rows, and inside `extensions` are preserved across save/load round-trips. Files with a newer `schemaVersion` display a non-blocking warning and keep their original higher `schemaVersion` when re-saved.
 
 ## Automated Tests

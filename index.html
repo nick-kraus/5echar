@@ -1805,6 +1805,261 @@
       margin-top: auto;
     }
     .spell-ruled-fill { display: none; }
+
+    /* Feature F: Spell Toolbar, Pact Magic Bar, R/C/$ Badges & Cast Bar */
+    .spell-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      padding: 5px 8px;
+      margin-bottom: 7px;
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius);
+    }
+    .spell-toolbar-left,
+    .spell-toolbar-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .spell-search-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .spell-search-wrap input {
+      width: 155px;
+      padding: 3px 20px 3px 7px;
+      font-size: 11px;
+      background: var(--bg-input);
+    }
+    .spell-search-clear {
+      position: absolute;
+      right: 3px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1;
+      padding: 0 3px;
+    }
+    .spell-search-clear:hover { color: var(--accent); }
+    .spell-filter-chips {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .spell-chip {
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1.25;
+    }
+    .spell-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .spell-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .spell-filter-count {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-left: 2px;
+    }
+    .spell-prep-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .spell-prep-summary {
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1.25;
+    }
+    .spell-prep-summary:hover { border-color: var(--accent); color: var(--accent); }
+    .spell-prep-summary.overridden {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+    .spell-prep-summary.over-limit {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .spell-prep-override-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .spell-prep-override-wrap input {
+      width: 44px;
+      padding: 2px 4px;
+      font-size: 10.5px;
+      text-align: center;
+      appearance: textfield;
+      -moz-appearance: textfield;
+    }
+    .spell-prep-override-wrap input::-webkit-outer-spin-button,
+    .spell-prep-override-wrap input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .pact-magic-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      padding: 4px 9px;
+      margin-bottom: 7px;
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius);
+      font-size: 11px;
+    }
+    .pact-magic-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pact-magic-title {
+      font-family: var(--font-serif);
+      font-weight: 800;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-main);
+    }
+    .pact-magic-tag {
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 1px 4px;
+      border-radius: 3px;
+      border: 1px solid var(--border-strong);
+      color: var(--text-muted);
+      background: var(--bg-input);
+    }
+    .pact-magic-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 9.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .pact-magic-field input {
+      width: 34px;
+      padding: 1px 2px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      appearance: textfield;
+      -moz-appearance: textfield;
+    }
+    .pact-magic-field input::-webkit-outer-spin-button,
+    .pact-magic-field input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .pact-magic-pips {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .pact-print-summary { display: none; }
+    .spell-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .spell-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 13px;
+      height: 13px;
+      padding: 0 2px;
+      border-radius: 3px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-panel);
+      color: var(--text-main);
+      font-size: 8px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: 0;
+    }
+    .spell-badge.badge-r { border-color: var(--gold); color: var(--gold); }
+    .spell-badge.badge-c { border-color: var(--accent); color: var(--accent); }
+    .spell-badge.badge-m { border-color: var(--border-strong); color: var(--text-muted); cursor: help; }
+    .spell-row.is-filtered-out { display: none; }
+    .spell-drawer-flags {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      padding: 3px 0;
+    }
+    .spell-flag-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+    .spell-flag-check input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+    .spell-cast-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 5px 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    .spell-cast-bar select {
+      font-size: 10.5px;
+      padding: 2px 4px;
+      background: var(--bg-card);
+      flex: 1 1 108px;
+      min-width: 96px;
+    }
+    .spell-cast-empty {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-style: italic;
+      flex: 1 1 auto;
+    }
        ========================================================================= */
     @media (min-width: 1200px) and (min-aspect-ratio: 6/5) {
       .sheet-container {
@@ -2366,6 +2621,31 @@
       .spell-detail-drawer { display: none !important; }
       .spell-prep-btn { width: 8px !important; height: 8px !important; border: 0.8pt solid #111 !important; }
       .spell-prep-btn.prepared { background: #111 !important; }
+      .spell-row.is-filtered-out { display: flex !important; }
+      .spell-badge {
+        min-width: 10px !important;
+        height: 10px !important;
+        font-size: 5.8pt !important;
+        border: 0.6pt solid #333 !important;
+        background: #fff !important;
+        color: #111 !important;
+        padding: 0 1.5px !important;
+      }
+      .spell-badge.badge-m { display: none !important; }
+      .pact-magic-bar.is-empty { display: none !important; }
+      .pact-magic-bar {
+        background: #f5f5f5 !important;
+        border: 1pt solid #111 !important;
+        border-radius: 3px !important;
+        padding: 2px 6px !important;
+        margin-bottom: 0.06in !important;
+        font-size: 7pt !important;
+        color: #111 !important;
+      }
+      .pact-magic-title { font-size: 7pt !important; color: #111 !important; }
+      .pact-magic-tag { border-color: #555 !important; color: #222 !important; background: #fff !important; font-size: 5.5pt !important; }
+      .pact-magic-field { display: none !important; }
+      .pact-print-summary { display: inline !important; font-size: 6.8pt !important; font-weight: 700 !important; color: #111 !important; }
       .spell-ruled-fill {
         display: block !important;
         flex: 1 1 auto !important;
@@ -4676,6 +4956,52 @@
           </div>
         </section>
 
+        <!-- Feature F: Compact Spell Search, Filter & Prepared Tracker (.no-print) -->
+        <div class="spell-toolbar no-print" id="spellToolbar">
+          <div class="spell-toolbar-left">
+            <div class="spell-search-wrap">
+              <input type="text" id="spellSearchInput" placeholder="Search name, school…" aria-label="Filter spells by name, school, or components" />
+              <button type="button" class="spell-search-clear hidden" id="btnClearSpellSearch" title="Clear search" aria-label="Clear spell search">×</button>
+            </div>
+            <div class="spell-filter-chips" role="group" aria-label="Spell filters">
+              <button type="button" class="spell-chip active" data-spell-filter="all">All</button>
+              <button type="button" class="spell-chip" data-spell-filter="prepared">Prepared</button>
+              <button type="button" class="spell-chip" data-spell-filter="ritual">Ritual</button>
+              <button type="button" class="spell-chip" data-spell-filter="concentration">Conc</button>
+            </div>
+            <span class="spell-filter-count hidden" id="spellFilterCount"></span>
+          </div>
+          <div class="spell-toolbar-right">
+            <div class="spell-prep-wrap">
+              <button type="button" class="spell-prep-summary" id="spellPrepSummary" title="Click to set or clear manual prepared spell limit">Prepared: 0</button>
+              <div class="spell-prep-override-wrap hidden" id="spellPrepOverrideWrap">
+                <input type="number" min="0" max="99" id="fieldPrepMaxOverride" placeholder="Auto" aria-label="Prepared spell maximum override" />
+                <button type="button" class="btn btn-xs btn-ghost" id="btnResetPrepMax" title="Reset prepared limit to auto">↺</button>
+              </div>
+            </div>
+            <button type="button" class="btn btn-xs" id="btnShowPactMagic">+ Pact Magic</button>
+          </div>
+        </div>
+
+        <!-- Optional Pact Magic (Warlock) Slot Bar -->
+        <div class="pact-magic-bar hidden is-empty" id="pactMagicBar">
+          <div class="pact-magic-left">
+            <span class="pact-magic-title">Pact Magic</span>
+            <span class="pact-magic-tag">SR</span>
+            <span class="pact-print-summary" id="pactPrintSummary"></span>
+            <label class="pact-magic-field no-print">
+              <span>Slot Lv</span>
+              <input type="number" min="1" max="9" value="1" id="fieldPactSlotLevel" aria-label="Pact Magic slot level" />
+            </label>
+            <label class="pact-magic-field no-print">
+              <span>Total</span>
+              <input type="number" min="0" max="9" value="0" id="fieldPactSlotsTotal" aria-label="Pact Magic total slots" />
+            </label>
+            <div class="pact-magic-pips" id="pactSlotPips" aria-label="Pact Magic expended slots"></div>
+          </div>
+          <button type="button" class="btn btn-xs btn-ghost no-print" id="btnHidePactMagic" title="Hide Pact Magic bar">×</button>
+        </div>
+
         <!-- Classic 3-Column Spellbook (0-2 | 3-5 | 6-9) -->
         <div class="spellbook-grid" id="spellbookGrid"></div>
       </div><!-- /#page3View -->
@@ -4875,7 +5201,7 @@
     </div>
   </div>
 
-  <script type="application/json" id="embeddedSampleData">{"format":"dnd5e-character-sheet","schemaVersion":8,"appVersion":"1.8.0","savedAt":"2026-12-18T21:32:31.000Z","character":{"name":"Lyra Vance","playerName":"Sample Player","classes":[{"name":"Fighter","level":3},{"name":"Wizard","level":2}],"background":"Sage","race":"High Elf","alignment":"NG","xp":6500,"inspiration":true,"proficiencyBonusOverride":null,"abilities":{"str":12,"dex":16,"con":14,"int":16,"wis":12,"cha":8},"savingThrows":{"str":true,"dex":false,"con":true,"int":false,"wis":false,"cha":false},"savingThrowOverrides":{},"skills":{"acrobatics":1,"animal_handling":0,"arcana":1,"athletics":0,"deception":0,"history":1,"insight":0,"intimidation":0,"investigation":2,"medicine":0,"nature":0,"perception":1,"performance":0,"persuasion":0,"religion":0,"sleight_of_hand":0,"stealth":1,"survival":0},"skillOverrides":{},"otherProficiencies":"**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan","combat":{"ac":19,"initiativeOverride":6,"speed":"30 ft","hpMax":40,"hpCurrent":34,"hpTemp":5,"hitDiceTotal":"3d10 + 2d6","hitDiceCurrent":"2d10 + 2d6","deathSaves":{"successes":2,"failures":1}},"attacks":[{"name":"Rapier +1","atkBonus":"+7","damageType":"1d8+4 piercing"},{"name":"Longbow","atkBonus":"+6","damageType":"1d8+3 piercing"},{"name":"Fire Bolt","atkBonus":"+6","damageType":"2d10 fire"},{"name":"Magic Missile","atkBonus":"Auto","damageType":"3 × (1d4+1) force"}],"attacksNotes":"**Fighting Style — Dueling:** +2 damage when wielding a melee weapon in one hand.\n**Spell Save DC:** 14 (INT) · **Spell Attack:** +6\n*Reaction:* `Shield` (+5 AC until start of next turn).","currency":{"cp":15,"sp":40,"ep":5,"gp":125,"pp":2},"equipment":"- **Breastplate** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- **Rapier +1** (*finesse*)\n- **Longbow** & 20 Arrows\n- **Ring of Protection** (*attuned*)\n- Spellbook & Component Pouch\n- Explorer's Pack\n- 2× Potion of Healing","personality":{"traits":"I analyze every battlefield like a chessboard before drawing my blade.","ideals":"Knowledge and discipline together can protect the innocent.","bonds":"My academy mentor vanished seeking an ancient Netherese vault.","flaws":"I sometimes overthink simple problems and hesitate to act."},"featuresAndTraits":"### High Elf Traits\n- **Darkvision** (60 ft)\n- **Fey Ancestry** — advantage vs. charmed; immune to magical sleep\n- **Trance** (4 hours of meditation)\n\n### Fighter (Battle Master 3)\n- **Second Wind** — Bonus Action, `1d10+3` HP (*1/Short Rest*)\n- **Action Surge** (*1/Short Rest*)\n- **Maneuvers** (`4d8`): Riposte, Precision Attack, Trip Attack\n\n### Wizard (War Magic 2)\n- **Arcane Recovery** — recover 1 lvl of slots (*1/Long Rest*)\n- **Tactical Wit** — +INT mod to Initiative *(override +6 active)*\n- **Arcane Deflection** — Reaction: `+2 AC` or `+4 Save`","details":{"age":"118","height":"5'7\"","weight":"132 lb","eyes":"Amber","skin":"Fair","hair":"Silver-blonde","appearance":"Wears a neatly tailored **slate-blue surcoat** over her breastplate, with her spellbook chained at her hip and an ornate *silver-inlaid rapier* at her side.","portrait":"","backstory":"### Evereska & the Academy\nTrained initially in the ceremonial bladeschools of **Evereska**, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\n### The Missing Mentor\nWhen her mentor **Archmage Seren** vanished while charting an ancient *Netherese vault*, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.\n\n> \"Prepare the board before the first blade is drawn.\"","allies":"- **Order of the Gilded Quill** — academy scholars\n- **Captain Maeve Harlan** — Phandalin town watch\n- **Barnaby** — anxious owlbear-loving cartographer","organizationName":"The Harpers","organizationSymbol":"","additionalFeatures":"**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)","treasure":"- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)"},"spellcasting":{"className":"Wizard","ability":"int","saveDcOverride":null,"attackBonusOverride":null,"cantrips":[{"name":"Fire Bolt","school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Make a ranged spell attack at a creature or object within range. On a hit, the target takes **1d10 fire damage** (flammable unattended objects ignite).\n\n- **5th level:** `2d10` · **11th:** `3d10` · **17th:** `4d10`"},{"name":"Ray of Frost","school":"Evocation","castingTime":"1 action","range":"60 feet","components":"V, S","duration":"Instantaneous","description":"A frigid beam strikes toward a creature in range. Make a ranged spell attack; on a hit, it takes **1d8 cold damage** and its speed drops by **10 feet** until the start of your next turn.\n\n- **5th level:** `2d8` · **11th:** `3d8` · **17th:** `4d8`"},{"name":"Mage Hand","school":"Conjuration","castingTime":"1 action","range":"30 feet","components":"V, S","duration":"1 minute","description":"Create a floating spectral hand that lasts until dismissed or moved more than 30 feet from you. As an action, move it up to 30 feet to manipulate objects, open unlocked containers, or pour out a vial (max **10 pounds**). It cannot attack, activate magic items, or carry more than 10 lb."},{"name":"Prestidigitation","school":"Transmutation","castingTime":"1 action","range":"10 feet","components":"V, S","duration":"Up to 1 hour","description":"Perform minor magical tricks (up to three non-instantaneous effects active at once):\n- Harmless sensory effect (sparks, breeze, odor, faint sound)\n- Light or snuff a candle, torch, or small campfire\n- Clean or soil an object up to 1 cubic foot\n- Chill, warm, or flavor nonliving material for 1 hour\n- Make a small mark or symbol appear for 1 hour"}],"levels":{"1":{"slotsTotal":3,"slotsExpended":1,"spells":[{"name":"Shield","prepared":true,"school":"Abjuration","castingTime":"1 reaction","range":"Self","components":"V, S","duration":"1 round","description":"Cast when hit by an attack or targeted by *magic missile*. Until the start of your next turn, gain a **+5 bonus to AC** (including against the triggering attack) and take **no damage from *magic missile***."},{"name":"Magic Missile","prepared":true,"school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","description":"Create **3 glowing darts** of magical force. Each strikes a creature of your choice that you can see automatically for **`1d4 + 1` force damage**.\n\n*At Higher Levels:* +1 dart per slot level above 1st."},{"name":"Feather Fall","prepared":true,"school":"Transmutation","castingTime":"1 reaction","range":"60 feet","components":"V, M (a small feather or piece of down)","duration":"1 minute","description":"Choose up to **5 falling creatures** within range. Their rate of descent slows to **60 feet per round** until the spell ends. If a creature lands before the spell ends, it takes no falling damage and lands on its feet."},{"name":"Find Familiar (R)","prepared":false,"school":"Conjuration","castingTime":"1 hour","range":"10 feet","components":"V, S, M (10 gp charcoal, incense, herbs)","duration":"Instantaneous","description":"Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you."},{"name":"Detect Magic (R)","prepared":false,"school":"Divination","castingTime":"1 action","range":"Self","components":"V, S","duration":"Concentration, up to 10 minutes","description":"Sense the presence of magic within **30 feet**. As an action, see a faint aura around any visible creature or object bearing magic and learn its school of magic, if any.\n\n*Blocked by:* 1 ft of stone, 1 in of common metal, thin lead, or 3 ft of wood/dirt."}]},"2":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"3":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"4":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"5":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"6":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"7":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"8":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"9":{"slotsTotal":0,"slotsExpended":0,"spells":[]}}},"status":{"exhaustion":0,"conditions":[],"concentration":""},"resources":[{"id":"res_1","name":"Second Wind","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_2","name":"Action Surge","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_3","name":"Maneuver Dice (d8)","current":3,"max":4,"resetOn":"short","display":"pips"},{"id":"res_4","name":"Arcane Recovery","current":1,"max":1,"resetOn":"long","display":"pips"}],"companions":[{"id":"cmp_1","name":"Vesper","kind":"Familiar","creatureType":"Tiny fey (owl, CR 0)","ac":11,"hpCurrent":1,"hpMax":1,"speed":"5 ft, fly 60 ft","abilities":{"str":3,"dex":13,"con":8,"int":2,"wis":12,"cha":7},"senses":"Darkvision 120 ft, Passive Perception 13","skills":"Perception +3, Stealth +3","traits":"- **Flyby:** Does not provoke opportunity attacks when flying out of reach.\n- **Keen Hearing and Sight:** Advantage on Perception checks relying on hearing or sight.\n- **Talons:** Melee +3 to hit, reach 5 ft, **1 slashing** damage."}]},"extensions":{}}</script>
+  <script type="application/json" id="embeddedSampleData">{"format":"dnd5e-character-sheet","schemaVersion":9,"appVersion":"1.9.0","savedAt":"2026-12-18T21:32:31.000Z","character":{"name":"Lyra Vance","playerName":"Sample Player","classes":[{"name":"Fighter","level":3},{"name":"Wizard","level":2}],"background":"Sage","race":"High Elf","alignment":"NG","xp":6500,"inspiration":true,"proficiencyBonusOverride":null,"abilities":{"str":12,"dex":16,"con":14,"int":16,"wis":12,"cha":8},"savingThrows":{"str":true,"dex":false,"con":true,"int":false,"wis":false,"cha":false},"savingThrowOverrides":{},"skills":{"acrobatics":1,"animal_handling":0,"arcana":1,"athletics":0,"deception":0,"history":1,"insight":0,"intimidation":0,"investigation":2,"medicine":0,"nature":0,"perception":1,"performance":0,"persuasion":0,"religion":0,"sleight_of_hand":0,"stealth":1,"survival":0},"skillOverrides":{},"otherProficiencies":"**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan","combat":{"ac":19,"initiativeOverride":6,"speed":"30 ft","hpMax":40,"hpCurrent":34,"hpTemp":5,"hitDiceTotal":"3d10 + 2d6","hitDiceCurrent":"2d10 + 2d6","deathSaves":{"successes":2,"failures":1}},"attacks":[{"name":"Rapier +1","atkBonus":"+7","damageType":"1d8+4 piercing"},{"name":"Longbow","atkBonus":"+6","damageType":"1d8+3 piercing"},{"name":"Fire Bolt","atkBonus":"+6","damageType":"2d10 fire"},{"name":"Magic Missile","atkBonus":"Auto","damageType":"3 × (1d4+1) force"}],"attacksNotes":"**Fighting Style — Dueling:** +2 damage when wielding a melee weapon in one hand.\n**Spell Save DC:** 14 (INT) · **Spell Attack:** +6\n*Reaction:* `Shield` (+5 AC until start of next turn).","currency":{"cp":15,"sp":40,"ep":5,"gp":125,"pp":2},"equipment":"- **Breastplate** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- **Rapier +1** (*finesse*)\n- **Longbow** & 20 Arrows\n- **Ring of Protection** (*attuned*)\n- Spellbook & Component Pouch\n- Explorer's Pack\n- 2× Potion of Healing","personality":{"traits":"I analyze every battlefield like a chessboard before drawing my blade.","ideals":"Knowledge and discipline together can protect the innocent.","bonds":"My academy mentor vanished seeking an ancient Netherese vault.","flaws":"I sometimes overthink simple problems and hesitate to act."},"featuresAndTraits":"### High Elf Traits\n- **Darkvision** (60 ft)\n- **Fey Ancestry** — advantage vs. charmed; immune to magical sleep\n- **Trance** (4 hours of meditation)\n\n### Fighter (Battle Master 3)\n- **Second Wind** — Bonus Action, `1d10+3` HP (*1/Short Rest*)\n- **Action Surge** (*1/Short Rest*)\n- **Maneuvers** (`4d8`): Riposte, Precision Attack, Trip Attack\n\n### Wizard (War Magic 2)\n- **Arcane Recovery** — recover 1 lvl of slots (*1/Long Rest*)\n- **Tactical Wit** — +INT mod to Initiative *(override +6 active)*\n- **Arcane Deflection** — Reaction: `+2 AC` or `+4 Save`","details":{"age":"118","height":"5'7\"","weight":"132 lb","eyes":"Amber","skin":"Fair","hair":"Silver-blonde","appearance":"Wears a neatly tailored **slate-blue surcoat** over her breastplate, with her spellbook chained at her hip and an ornate *silver-inlaid rapier* at her side.","portrait":"","backstory":"### Evereska & the Academy\nTrained initially in the ceremonial bladeschools of **Evereska**, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\n### The Missing Mentor\nWhen her mentor **Archmage Seren** vanished while charting an ancient *Netherese vault*, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.\n\n> \"Prepare the board before the first blade is drawn.\"","allies":"- **Order of the Gilded Quill** — academy scholars\n- **Captain Maeve Harlan** — Phandalin town watch\n- **Barnaby** — anxious owlbear-loving cartographer","organizationName":"The Harpers","organizationSymbol":"","additionalFeatures":"**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)","treasure":"- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)"},"spellcasting":{"className":"Wizard","ability":"int","saveDcOverride":null,"attackBonusOverride":null,"preparedMaxOverride":null,"pactMagic":{"slotLevel":1,"slotsTotal":0,"slotsExpended":0},"cantrips":[{"name":"Fire Bolt","school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"Make a ranged spell attack at a creature or object within range. On a hit, the target takes **1d10 fire damage** (flammable unattended objects ignite).\n\n- **5th level:** `2d10` · **11th:** `3d10` · **17th:** `4d10`"},{"name":"Ray of Frost","school":"Evocation","castingTime":"1 action","range":"60 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"A frigid beam strikes toward a creature in range. Make a ranged spell attack; on a hit, it takes **1d8 cold damage** and its speed drops by **10 feet** until the start of your next turn.\n\n- **5th level:** `2d8` · **11th:** `3d8` · **17th:** `4d8`"},{"name":"Mage Hand","school":"Conjuration","castingTime":"1 action","range":"30 feet","components":"V, S","duration":"1 minute","ritual":false,"concentration":false,"materialCost":"","description":"Create a floating spectral hand that lasts until dismissed or moved more than 30 feet from you. As an action, move it up to 30 feet to manipulate objects, open unlocked containers, or pour out a vial (max **10 pounds**). It cannot attack, activate magic items, or carry more than 10 lb."},{"name":"Prestidigitation","school":"Transmutation","castingTime":"1 action","range":"10 feet","components":"V, S","duration":"Up to 1 hour","ritual":false,"concentration":false,"materialCost":"","description":"Perform minor magical tricks (up to three non-instantaneous effects active at once):\n- Harmless sensory effect (sparks, breeze, odor, faint sound)\n- Light or snuff a candle, torch, or small campfire\n- Clean or soil an object up to 1 cubic foot\n- Chill, warm, or flavor nonliving material for 1 hour\n- Make a small mark or symbol appear for 1 hour"}],"levels":{"1":{"slotsTotal":3,"slotsExpended":1,"spells":[{"name":"Shield","prepared":true,"school":"Abjuration","castingTime":"1 reaction","range":"Self","components":"V, S","duration":"1 round","ritual":false,"concentration":false,"materialCost":"","description":"Cast when hit by an attack or targeted by *magic missile*. Until the start of your next turn, gain a **+5 bonus to AC** (including against the triggering attack) and take **no damage from *magic missile***."},{"name":"Magic Missile","prepared":true,"school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"Create **3 glowing darts** of magical force. Each strikes a creature of your choice that you can see automatically for **`1d4 + 1` force damage**.\n\n*At Higher Levels:* +1 dart per slot level above 1st."},{"name":"Feather Fall","prepared":true,"school":"Transmutation","castingTime":"1 reaction","range":"60 feet","components":"V, M (a small feather or piece of down)","duration":"1 minute","ritual":false,"concentration":false,"materialCost":"","description":"Choose up to **5 falling creatures** within range. Their rate of descent slows to **60 feet per round** until the spell ends. If a creature lands before the spell ends, it takes no falling damage and lands on its feet."},{"name":"Find Familiar","prepared":false,"school":"Conjuration","castingTime":"1 hour","range":"10 feet","components":"V, S, M (10 gp charcoal, incense, herbs)","duration":"Instantaneous","ritual":true,"concentration":false,"materialCost":"10 gp charcoal, incense, herbs","description":"Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you."},{"name":"Detect Magic","prepared":false,"school":"Divination","castingTime":"1 action","range":"Self","components":"V, S","duration":"Concentration, up to 10 minutes","ritual":true,"concentration":true,"materialCost":"","description":"Sense the presence of magic within **30 feet**. As an action, see a faint aura around any visible creature or object bearing magic and learn its school of magic, if any.\n\n*Blocked by:* 1 ft of stone, 1 in of common metal, thin lead, or 3 ft of wood/dirt."}]},"2":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"3":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"4":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"5":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"6":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"7":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"8":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"9":{"slotsTotal":0,"slotsExpended":0,"spells":[]}}},"status":{"exhaustion":0,"conditions":[],"concentration":""},"resources":[{"id":"res_1","name":"Second Wind","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_2","name":"Action Surge","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_3","name":"Maneuver Dice (d8)","current":3,"max":4,"resetOn":"short","display":"pips"},{"id":"res_4","name":"Arcane Recovery","current":1,"max":1,"resetOn":"long","display":"pips"}],"companions":[{"id":"cmp_1","name":"Vesper","kind":"Familiar","creatureType":"Tiny fey (owl, CR 0)","ac":11,"hpCurrent":1,"hpMax":1,"speed":"5 ft, fly 60 ft","abilities":{"str":3,"dex":13,"con":8,"int":2,"wis":12,"cha":7},"senses":"Darkvision 120 ft, Passive Perception 13","skills":"Perception +3, Stealth +3","traits":"- **Flyby:** Does not provoke opportunity attacks when flying out of reach.\n- **Keen Hearing and Sight:** Advantage on Perception checks relying on hearing or sight.\n- **Talons:** Melee +3 to hit, reach 5 ft, **1 slashing** damage."}]},"extensions":{}}</script>
 
   <!-- =========================================================================
        APPLICATION SCRIPT (NO localStorage — VERSIONED JSON + FILE SYSTEM API)
@@ -4888,8 +5214,8 @@
          1. SCHEMA CONSTANTS & 5E REFERENCE DATA
          ----------------------------------------------------------------------- */
       const FORMAT_ID = 'dnd5e-character-sheet';
-      const SCHEMA_VERSION = 8;
-      const APP_VERSION = '1.8.0';
+      const SCHEMA_VERSION = 9;
+      const APP_VERSION = '1.9.0';
       const PUBLIC_SHARE_URL = 'https://nick-kraus.github.io/5echar/';
 
       const ABILITIES = [
@@ -5197,6 +5523,28 @@
             character: {
               ...oldChar,
               companions: Array.isArray(oldChar.companions) ? oldChar.companions : []
+            }
+          };
+        },
+        8: env => {
+          const oldChar = isPlainObject(env.character) ? env.character : {};
+          const oldSpell = isPlainObject(oldChar.spellcasting) ? oldChar.spellcasting : {};
+          const oldPact = isPlainObject(oldSpell.pactMagic) ? oldSpell.pactMagic : {};
+          return {
+            ...env,
+            schemaVersion: 9,
+            character: {
+              ...oldChar,
+              spellcasting: {
+                ...oldSpell,
+                preparedMaxOverride: oldSpell.preparedMaxOverride === undefined ? null : oldSpell.preparedMaxOverride,
+                pactMagic: {
+                  ...oldPact,
+                  slotLevel: oldPact.slotLevel === undefined ? 1 : oldPact.slotLevel,
+                  slotsTotal: oldPact.slotsTotal === undefined ? 0 : oldPact.slotsTotal,
+                  slotsExpended: oldPact.slotsExpended === undefined ? 0 : oldPact.slotsExpended
+                }
+              }
             }
           };
         }
@@ -5595,6 +5943,8 @@
           ability: 'int',
           saveDcOverride: null,
           attackBonusOverride: null,
+          preparedMaxOverride: null,
+          pactMagic: { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 },
           cantrips: [],
           levels
         };
@@ -5702,13 +6052,22 @@
         });
 
         const validSpellAb = ['int', 'wis', 'cha'].includes(srcSpell.ability) ? srcSpell.ability : 'int';
+        const srcPact = isPlainObject(srcSpell.pactMagic) ? srcSpell.pactMagic : {};
+        const pactSlotLevel = Math.min(9, Math.max(1, Math.round(toNum(srcPact.slotLevel, 1))));
+        const pactSlotsTotal = Math.min(9, Math.max(0, Math.round(toNum(srcPact.slotsTotal, 0))));
+        const pactSlotsExpended = Math.min(pactSlotsTotal, Math.max(0, Math.round(toNum(srcPact.slotsExpended, 0))));
+        const rawPrepOv = toNullableNum(srcSpell.preparedMaxOverride);
+        const preparedMaxOverride = rawPrepOv !== null ? Math.max(0, Math.round(rawPrepOv)) : null;
         const normalizeSpellDetails = entry => ({
           school: String(entry.school ?? ''),
           castingTime: String(entry.castingTime ?? ''),
           range: String(entry.range ?? ''),
           components: String(entry.components ?? ''),
           duration: String(entry.duration ?? ''),
-          description: String(entry.description ?? '')
+          description: String(entry.description ?? ''),
+          ritual: Boolean(entry.ritual),
+          concentration: Boolean(entry.concentration),
+          materialCost: String(entry.materialCost ?? '')
         });
         const cantrips = Array.isArray(srcSpell.cantrips)
           ? srcSpell.cantrips.map(sp => {
@@ -5733,7 +6092,7 @@
                 };
               })
             : [];
-          levels[key] = { slotsTotal: total, slotsExpended: expended, spells };
+          levels[key] = { ...deepClone(rawLvl), slotsTotal: total, slotsExpended: expended, spells };
         }
 
         const abilities = {};
@@ -5859,10 +6218,18 @@
             treasure: String(srcDetails.treasure ?? '')
           },
           spellcasting: {
+            ...deepClone(srcSpell),
             className: String(srcSpell.className ?? ''),
             ability: validSpellAb,
             saveDcOverride: toNullableNum(srcSpell.saveDcOverride),
             attackBonusOverride: toNullableNum(srcSpell.attackBonusOverride),
+            preparedMaxOverride,
+            pactMagic: {
+              ...deepClone(srcPact),
+              slotLevel: pactSlotLevel,
+              slotsTotal: pactSlotsTotal,
+              slotsExpended: pactSlotsExpended
+            },
             cantrips,
             levels
           },
@@ -5961,6 +6328,13 @@
         const basePers = isPlainObject(baseChar.personality) ? baseChar.personality : {};
         const baseDetails = isPlainObject(baseChar.details) ? baseChar.details : {};
         const baseSpell = isPlainObject(baseChar.spellcasting) ? baseChar.spellcasting : {};
+        const basePact = isPlainObject(baseSpell.pactMagic) ? baseSpell.pactMagic : {};
+        const curPact = isPlainObject(char.spellcasting.pactMagic) ? char.spellcasting.pactMagic : {};
+        const pactSlotLevel = Math.min(9, Math.max(1, Math.round(toNum(curPact.slotLevel, 1))));
+        const pactSlotsTotal = Math.min(9, Math.max(0, Math.round(toNum(curPact.slotsTotal, 0))));
+        const pactSlotsExpended = Math.min(pactSlotsTotal, Math.max(0, Math.round(toNum(curPact.slotsExpended, 0))));
+        const rawPrepOvSave = toNullableNum(char.spellcasting.preparedMaxOverride);
+        const mergedPrepOv = rawPrepOvSave !== null ? Math.max(0, Math.round(rawPrepOvSave)) : null;
         const baseSpellLevels = isPlainObject(baseSpell.levels) ? baseSpell.levels : {};
         const mergedSpellLevels = { ...deepClone(baseSpellLevels) };
         for (let lvl = 1; lvl <= 9; lvl++) {
@@ -5974,7 +6348,10 @@
             spells: curLvl.spells.map(sp => ({
               ...deepClone(sp),
               name: sp.name,
-              prepared: Boolean(sp.prepared)
+              prepared: Boolean(sp.prepared),
+              ritual: Boolean(sp.ritual),
+              concentration: Boolean(sp.concentration),
+              materialCost: String(sp.materialCost ?? '')
             }))
           };
         }
@@ -6045,9 +6422,20 @@
               ability: char.spellcasting.ability,
               saveDcOverride: char.spellcasting.saveDcOverride,
               attackBonusOverride: char.spellcasting.attackBonusOverride,
+              preparedMaxOverride: mergedPrepOv,
+              pactMagic: {
+                ...deepClone(basePact),
+                ...deepClone(curPact),
+                slotLevel: pactSlotLevel,
+                slotsTotal: pactSlotsTotal,
+                slotsExpended: pactSlotsExpended
+              },
               cantrips: char.spellcasting.cantrips.map(sp => ({
                 ...deepClone(sp),
-                name: sp.name
+                name: sp.name,
+                ritual: Boolean(sp.ritual),
+                concentration: Boolean(sp.concentration),
+                materialCost: String(sp.materialCost ?? '')
               })),
               levels: mergedSpellLevels
             },
@@ -6148,6 +6536,106 @@
           autoSpellAttackBonus,
           spellAttackBonus
         };
+      }
+
+      function computePreparedSummary(char, derived = null) {
+        const d = derived || computeDerived(char);
+        const sp = char?.spellcasting || createDefaultSpellcasting();
+        let count = 0;
+        for (let lvl = 1; lvl <= 9; lvl++) {
+          const list = sp.levels?.[String(lvl)]?.spells;
+          if (Array.isArray(list)) {
+            for (const entry of list) {
+              if (entry && entry.prepared) count++;
+            }
+          }
+        }
+
+        let matchedPrepCaster = false;
+        let autoSum = 0;
+        const classes = Array.isArray(char?.classes) ? char.classes : [];
+        for (const cl of classes) {
+          const name = String(cl?.name || '').trim().toLowerCase();
+          const lvl = Math.max(1, Math.round(toNum(cl?.level, 1)));
+          if (/\bwizard\b/.test(name)) {
+            matchedPrepCaster = true;
+            autoSum += Math.max(1, lvl + d.abilityMods.int);
+          } else if (/\bcleric\b|\bdruid\b/.test(name)) {
+            matchedPrepCaster = true;
+            autoSum += Math.max(1, lvl + d.abilityMods.wis);
+          } else if (/\bpaladin\b/.test(name) && lvl >= 2) {
+            matchedPrepCaster = true;
+            autoSum += Math.max(1, Math.floor(lvl / 2) + d.abilityMods.cha);
+          }
+        }
+
+        const autoMax = matchedPrepCaster ? autoSum : null;
+        const rawOv = toNullableNum(sp.preparedMaxOverride);
+        const override = rawOv !== null ? Math.max(0, Math.round(rawOv)) : null;
+        const limit = override !== null ? override : autoMax;
+
+        return {
+          count,
+          autoMax,
+          override,
+          limit,
+          isOverLimit: limit !== null && count > limit
+        };
+      }
+
+      function matchesSpellFilter(sp, lvl, filterState) {
+        const mode = filterState?.mode || 'all';
+        const query = String(filterState?.query || '').trim().toLowerCase();
+
+        if (mode === 'prepared' && !(lvl > 0 && Boolean(sp?.prepared))) return false;
+        if (mode === 'ritual' && !Boolean(sp?.ritual)) return false;
+        if (mode === 'concentration' && !Boolean(sp?.concentration)) return false;
+
+        if (query) {
+          const hay = [sp?.name, sp?.school, sp?.components, sp?.materialCost]
+            .map(v => String(v ?? '').toLowerCase())
+            .join(' ');
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      }
+
+      function getAvailableCastSlots(spellcasting, minLevel) {
+        const minLvl = Math.max(0, Math.round(toNum(minLevel, 0)));
+        if (minLvl === 0 || !spellcasting) return [];
+
+        const options = [];
+        for (let lvl = minLvl; lvl <= 9; lvl++) {
+          const entry = spellcasting.levels?.[String(lvl)];
+          const total = Math.max(0, Math.round(toNum(entry?.slotsTotal, 0)));
+          const expended = Math.min(total, Math.max(0, Math.round(toNum(entry?.slotsExpended, 0))));
+          if (total > 0) {
+            const remaining = total - expended;
+            options.push({
+              kind: 'standard',
+              level: lvl,
+              remaining,
+              total,
+              label: `Lv ${lvl}${lvl > minLvl ? ' (upcast)' : ''} — ${remaining}/${total}`
+            });
+          }
+        }
+
+        const pact = spellcasting.pactMagic;
+        const pactLvl = Math.min(9, Math.max(1, Math.round(toNum(pact?.slotLevel, 1))));
+        const pactTotal = Math.max(0, Math.round(toNum(pact?.slotsTotal, 0)));
+        const pactExpended = Math.min(pactTotal, Math.max(0, Math.round(toNum(pact?.slotsExpended, 0))));
+        if (pactTotal > 0 && pactLvl >= minLvl) {
+          const remaining = pactTotal - pactExpended;
+          options.push({
+            kind: 'pact',
+            level: pactLvl,
+            remaining,
+            total: pactTotal,
+            label: `Pact Lv ${pactLvl} — ${remaining}/${pactTotal}`
+          });
+        }
+        return options;
       }
 
       /* -----------------------------------------------------------------------
@@ -8308,6 +8796,8 @@
           const totalSpent = [...restPendingSpend.values()].reduce((a, b) => a + b, 0);
           const nextHp = Math.min(hpMax > 0 ? hpMax : hpCur + restPendingHealed, hpCur + restPendingHealed);
           const shortRes = (character.resources || []).filter(r => r.resetOn === 'short' && r.current < r.max);
+          const pact = character.spellcasting.pactMagic || { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 };
+          const hasPactToRestore = pact.slotsTotal > 0 && pact.slotsExpended > 0;
           const hasWizard = character.classes.some(cl => /wizard/i.test(cl.name || ''));
           const hasWarlock = character.classes.some(cl => /warlock/i.test(cl.name || ''));
 
@@ -8338,17 +8828,20 @@
           } else {
             summaryLines.push(`<li><strong>Hit Points:</strong> ${hpCur}${hpMax > 0 ? ` / ${hpMax}` : ''} <em>(spend Hit Dice above to heal)</em></li>`);
           }
+          if (hasPactToRestore) {
+            summaryLines.push(`<li><strong>Pact Magic (Lv ${pact.slotLevel}):</strong> restore <strong>${pact.slotsExpended}</strong> expended slot${pact.slotsExpended === 1 ? '' : 's'}</li>`);
+          }
           if (shortRes.length > 0) {
             shortRes.forEach(r => {
               summaryLines.push(`<li><strong>${escHtml(r.name)}:</strong> ${r.current}/${r.max} → <strong>${r.max}/${r.max}</strong></li>`);
             });
-          } else {
+          } else if (!hasPactToRestore) {
             summaryLines.push('<li><strong>Short-Rest Resources:</strong> All already full (or none tracked).</li>');
           }
 
           const notes = [];
           if (hasWizard) notes.push('Wizard reminder: You may use <strong>Arcane Recovery</strong> once per day to recover expended spell slots.');
-          if (hasWarlock) notes.push('Warlock reminder: Restore your <strong>Pact Magic</strong> spell slots on a Short Rest.');
+          if (hasWarlock && pact.slotsTotal === 0) notes.push('Warlock reminder: Restore your <strong>Pact Magic</strong> spell slots on a Short Rest.');
           if (fx.hpMaxHint === 'half') notes.push('Exhaustion level 4+: Effective HP maximum is halved until Exhaustion drops below 4.');
 
           body.innerHTML = `
@@ -8373,6 +8866,8 @@
           for (let lvl = 1; lvl <= 9; lvl++) {
             expendedSlots += character.spellcasting.levels[String(lvl)]?.slotsExpended || 0;
           }
+          const pactLong = character.spellcasting.pactMagic || { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 };
+          if (pactLong.slotsTotal > 0) expendedSlots += pactLong.slotsExpended || 0;
           const longRes = (character.resources || []).filter(
             r => (r.resetOn === 'short' || r.resetOn === 'long') && r.current < r.max
           );
@@ -8438,6 +8933,12 @@
             character.combat.hitDiceCurrent = formatHitDicePool(remainingPool) || '0';
           }
         }
+        let pactRestored = 0;
+        const pact = character.spellcasting.pactMagic;
+        if (pact && pact.slotsTotal > 0 && pact.slotsExpended > 0) {
+          pactRestored = pact.slotsExpended;
+          pact.slotsExpended = 0;
+        }
         const resCount = resetResourcesForRest(character, 'short');
         closeRestModal();
         populateSheetInputs();
@@ -8445,6 +8946,7 @@
         showNotice(
           `Short Rest applied: HP ${beforeHp} → ${character.combat.hpCurrent}` +
           (totalSpent ? `, spent ${totalSpent} Hit Die/Dice` : '') +
+          (pactRestored ? `, restored ${pactRestored} Pact slot${pactRestored === 1 ? '' : 's'}` : '') +
           (resCount ? `, restored ${resCount} resource${resCount === 1 ? '' : 's'}` : '') +
           '. (Undo available)',
           'info'
@@ -8469,6 +8971,11 @@
             slotsRestored += entry.slotsExpended;
             entry.slotsExpended = 0;
           }
+        }
+        const pactLong = character.spellcasting.pactMagic;
+        if (pactLong && pactLong.slotsTotal > 0 && pactLong.slotsExpended > 0) {
+          slotsRestored += pactLong.slotsExpended;
+          pactLong.slotsExpended = 0;
         }
         character.combat.deathSaves.successes = 0;
         character.combat.deathSaves.failures = 0;
@@ -8557,6 +9064,160 @@
       }
 
       const expandedSpells = new Set();
+      const spellFilterState = { query: '', mode: 'all' };
+      let showPactBarEmpty = false;
+
+      function updatePreparedSummaryUI() {
+        if (!character) return;
+        const sum = computePreparedSummary(character);
+        const btn = $('spellPrepSummary');
+        if (!btn) return;
+        btn.textContent = sum.limit !== null
+          ? `Prepared: ${sum.count} / ${sum.limit}`
+          : `Prepared: ${sum.count}`;
+        btn.classList.toggle('overridden', sum.override !== null);
+        btn.classList.toggle('over-limit', sum.isOverLimit);
+        btn.title = sum.override !== null
+          ? `Manual limit (auto: ${sum.autoMax !== null ? sum.autoMax : 'none'}) — click to edit or reset`
+          : sum.autoMax !== null
+            ? `Auto-calculated prepared limit (${sum.autoMax}) — click to override`
+            : 'Click to set a prepared spell limit';
+        const inp = $('fieldPrepMaxOverride');
+        if (inp && document.activeElement !== inp) {
+          inp.value = sum.override !== null ? sum.override : '';
+        }
+      }
+
+      function updateSpellFilterUI() {
+        if (!character) return;
+        const q = spellFilterState.query.trim();
+        const isFiltering = q.length > 0 || spellFilterState.mode !== 'all';
+        const clearBtn = $('btnClearSpellSearch');
+        if (clearBtn) clearBtn.classList.toggle('hidden', q.length === 0);
+        document.querySelectorAll('[data-spell-filter]').forEach(chip => {
+          chip.classList.toggle('active', chip.dataset.spellFilter === spellFilterState.mode);
+        });
+        const countEl = $('spellFilterCount');
+        if (!countEl) return;
+        if (!isFiltering) {
+          countEl.classList.add('hidden');
+          countEl.textContent = '';
+          return;
+        }
+        let total = character.spellcasting.cantrips.length;
+        let shown = character.spellcasting.cantrips.filter(sp => matchesSpellFilter(sp, 0, spellFilterState)).length;
+        for (let lvl = 1; lvl <= 9; lvl++) {
+          const list = character.spellcasting.levels[String(lvl)]?.spells || [];
+          total += list.length;
+          shown += list.filter(sp => matchesSpellFilter(sp, lvl, spellFilterState)).length;
+        }
+        countEl.textContent = `${shown} / ${total} shown`;
+        countEl.classList.remove('hidden');
+      }
+
+      function renderPactMagicBar() {
+        if (!character) return;
+        if (!isPlainObject(character.spellcasting.pactMagic)) {
+          character.spellcasting.pactMagic = { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 };
+        }
+        const pact = character.spellcasting.pactMagic;
+        const hasSlots = pact.slotsTotal > 0;
+        const bar = $('pactMagicBar');
+        const addBtn = $('btnShowPactMagic');
+        if (!bar || !addBtn) return;
+
+        const visible = hasSlots || showPactBarEmpty;
+        bar.classList.toggle('hidden', !visible);
+        bar.classList.toggle('is-empty', !hasSlots);
+        addBtn.classList.toggle('hidden', visible);
+
+        const lvlInp = $('fieldPactSlotLevel');
+        const totInp = $('fieldPactSlotsTotal');
+        if (lvlInp && document.activeElement !== lvlInp) lvlInp.value = pact.slotLevel;
+        if (totInp && document.activeElement !== totInp) totInp.value = pact.slotsTotal;
+
+        const printSum = $('pactPrintSummary');
+        if (printSum) {
+          printSum.textContent = hasSlots
+            ? `Lv ${pact.slotLevel} Slots (${pact.slotsTotal - pact.slotsExpended}/${pact.slotsTotal} available)`
+            : '';
+        }
+
+        const pips = $('pactSlotPips');
+        if (pips) {
+          pips.innerHTML = '';
+          for (let i = 1; i <= pact.slotsTotal; i++) {
+            const pip = document.createElement('button');
+            pip.type = 'button';
+            pip.className = `slot-pip${i <= pact.slotsExpended ? ' expended' : ''}`;
+            pip.textContent = i <= pact.slotsExpended ? '×' : '';
+            pip.title = `Pact slot ${i} (${i <= pact.slotsExpended ? 'expended' : 'available'})`;
+            pip.setAttribute('aria-label', `Pact Magic slot ${i}`);
+            pip.addEventListener('click', () => {
+              pact.slotsExpended = pact.slotsExpended === i ? i - 1 : i;
+              renderPactMagicBar();
+              setDirty(true, undefined, { immediate: true });
+            });
+            pips.appendChild(pip);
+          }
+        }
+      }
+
+      function castSpellAction(sp, lvl, choice) {
+        if (!character || !sp) return;
+        const spellName = String(sp.name || '').trim() || (lvl === 0 ? 'Cantrip' : `Level ${lvl} spell`);
+        const notes = [];
+        let spentLabel = '';
+
+        if (choice && choice.kind === 'ritual') {
+          spentLabel = 'as Ritual (no slot spent)';
+        } else if (choice && choice.kind === 'pact') {
+          const pact = character.spellcasting.pactMagic;
+          if (!pact || pact.slotsExpended >= pact.slotsTotal) {
+            showNotice(`No Pact Magic slots left to cast ${spellName}.`, 'error');
+            return;
+          }
+          pact.slotsExpended += 1;
+          spentLabel = `using Pact Lv ${pact.slotLevel} slot`;
+        } else if (choice && choice.kind === 'standard') {
+          const entry = character.spellcasting.levels[String(choice.level)];
+          if (!entry || entry.slotsExpended >= entry.slotsTotal) {
+            showNotice(`No Level ${choice.level} slots left to cast ${spellName}.`, 'error');
+            return;
+          }
+          entry.slotsExpended += 1;
+          spentLabel = `using Lv ${choice.level} slot`;
+        } else if (lvl === 0) {
+          spentLabel = 'at will';
+        }
+
+        if (sp.concentration) {
+          const prev = String(character.status?.concentration || '').trim();
+          if (prev && prev.toLowerCase() !== spellName.toLowerCase()) {
+            character.status.concentration = spellName;
+            notes.push(`Concentration: ${prev} → ${spellName}`);
+          } else if (!prev) {
+            character.status.concentration = spellName;
+            notes.push(`Concentrating on ${spellName}`);
+          } else {
+            notes.push(`Still concentrating on ${spellName}`);
+          }
+        }
+
+        if (choice && choice.kind === 'standard') renderSpellLevel(choice.level);
+        if (choice && choice.kind === 'pact') renderPactMagicBar();
+        if (choice && (choice.kind === 'standard' || choice.kind === 'pact') && lvl !== choice.level) {
+          renderSpellLevel(lvl);
+        }
+        renderStatusUI();
+        setDirty(true, undefined, { immediate: true });
+        showNotice(
+          `Cast ${spellName}${spentLabel ? ` ${spentLabel}` : ''}.` +
+          (notes.length ? ` ${notes.join('. ')}.` : '') +
+          ' (Undo available)',
+          'info'
+        );
+      }
 
       function renderSpellLevel(lvl, focusNewIdx = null) {
         const list = lvl === 0
@@ -8574,9 +9235,10 @@
         list.forEach((sp, idx) => {
           const rowKey = `${lvl}:${idx}`;
           const isExpanded = expandedSpells.has(rowKey);
+          const isMatch = matchesSpellFilter(sp, lvl, spellFilterState);
 
           const row = document.createElement('div');
-          row.className = 'spell-row';
+          row.className = `spell-row${isMatch ? '' : ' is-filtered-out'}`;
 
           if (lvl > 0) {
             const prep = document.createElement('button');
@@ -8589,6 +9251,12 @@
               sp.prepared = !sp.prepared;
               prep.classList.toggle('prepared', sp.prepared);
               prep.textContent = sp.prepared ? '●' : '';
+              updatePreparedSummaryUI();
+              if (spellFilterState.mode === 'prepared') {
+                const nowMatch = matchesSpellFilter(sp, lvl, spellFilterState);
+                row.classList.toggle('is-filtered-out', !nowMatch);
+                updateSpellFilterUI();
+              }
               setDirty(true, undefined, { immediate: true });
             });
             row.appendChild(prep);
@@ -8608,6 +9276,36 @@
           nameBtn.addEventListener('click', toggleExpand);
           row.appendChild(nameBtn);
 
+          const badgesWrap = document.createElement('span');
+          badgesWrap.className = 'spell-badges';
+          const syncBadges = () => {
+            badgesWrap.innerHTML = '';
+            if (sp.ritual) {
+              const b = document.createElement('span');
+              b.className = 'spell-badge badge-r';
+              b.textContent = 'R';
+              b.title = 'Ritual';
+              badgesWrap.appendChild(b);
+            }
+            if (sp.concentration) {
+              const b = document.createElement('span');
+              b.className = 'spell-badge badge-c';
+              b.textContent = 'C';
+              b.title = 'Concentration';
+              badgesWrap.appendChild(b);
+            }
+            const mCost = String(sp.materialCost || '').trim();
+            if (mCost) {
+              const b = document.createElement('span');
+              b.className = 'spell-badge badge-m no-print';
+              b.textContent = '$';
+              b.title = `Material cost: ${mCost}`;
+              badgesWrap.appendChild(b);
+            }
+          };
+          syncBadges();
+          row.appendChild(badgesWrap);
+
           const chev = document.createElement('button');
           chev.type = 'button';
           chev.className = 'spell-chevron no-print';
@@ -8623,12 +9321,13 @@
           del.title = 'Remove spell';
           del.addEventListener('click', () => {
             expandedSpells.delete(rowKey);
-            // Clear expanded indices for this level to avoid shifting mismatches
             for (const k of [...expandedSpells]) {
               if (k.startsWith(`${lvl}:`)) expandedSpells.delete(k);
             }
             list.splice(idx, 1);
             renderSpellLevel(lvl);
+            updatePreparedSummaryUI();
+            updateSpellFilterUI();
             setDirty(true, undefined, { immediate: true });
           });
           row.appendChild(del);
@@ -8638,6 +9337,67 @@
           if (isExpanded) {
             const drawer = document.createElement('div');
             drawer.className = 'spell-detail-drawer no-print';
+
+            // 1-click Cast bar
+            const castBar = document.createElement('div');
+            castBar.className = 'spell-cast-bar';
+            const rebuildCastBar = () => {
+              castBar.innerHTML = '';
+              if (lvl === 0) {
+                const info = document.createElement('span');
+                info.className = 'spell-cast-empty';
+                info.textContent = sp.concentration ? 'Cantrip · Concentration' : 'Cantrip · At will';
+                const castBtn = document.createElement('button');
+                castBtn.type = 'button';
+                castBtn.className = 'btn btn-xs btn-primary';
+                castBtn.textContent = 'Cast';
+                castBtn.addEventListener('click', () => castSpellAction(sp, 0, null));
+                castBar.append(info, castBtn);
+                return;
+              }
+
+              const slotOpts = getAvailableCastSlots(character.spellcasting, lvl);
+              const firstAvailIdx = slotOpts.findIndex(o => o.remaining > 0);
+              if (slotOpts.length > 0) {
+                const sel = document.createElement('select');
+                sel.setAttribute('aria-label', 'Choose slot to cast with');
+                slotOpts.forEach((opt, oi) => {
+                  const o = document.createElement('option');
+                  o.value = String(oi);
+                  o.textContent = opt.label;
+                  if (opt.remaining <= 0) o.disabled = true;
+                  sel.appendChild(o);
+                });
+                if (firstAvailIdx >= 0) sel.value = String(firstAvailIdx);
+
+                const castBtn = document.createElement('button');
+                castBtn.type = 'button';
+                castBtn.className = 'btn btn-xs btn-primary';
+                castBtn.textContent = 'Cast';
+                castBtn.disabled = firstAvailIdx < 0;
+                castBtn.addEventListener('click', () => {
+                  const picked = slotOpts[Number(sel.value)];
+                  if (picked) castSpellAction(sp, lvl, picked);
+                });
+                castBar.append(sel, castBtn);
+              } else {
+                const noneMsg = document.createElement('span');
+                noneMsg.className = 'spell-cast-empty';
+                noneMsg.textContent = `No Lv ${lvl}+ slots set`;
+                castBar.appendChild(noneMsg);
+              }
+
+              if (sp.ritual) {
+                const ritBtn = document.createElement('button');
+                ritBtn.type = 'button';
+                ritBtn.className = 'btn btn-xs';
+                ritBtn.textContent = 'Cast as Ritual';
+                ritBtn.title = 'Cast without expending a spell slot';
+                ritBtn.addEventListener('click', () => castSpellAction(sp, lvl, { kind: 'ritual' }));
+                castBar.appendChild(ritBtn);
+              }
+            };
+            rebuildCastBar();
 
             const grid = document.createElement('div');
             grid.className = 'spell-detail-grid';
@@ -8657,6 +9417,9 @@
                   nameBtn.textContent = sp.name || (lvl === 0 ? 'Unnamed cantrip' : 'Unnamed spell');
                   nameBtn.classList.toggle('empty', !sp.name);
                 }
+                if (key === 'materialCost') {
+                  syncBadges();
+                }
                 setDirty(true);
               });
               wrap.append(lbl, inp);
@@ -8669,7 +9432,30 @@
             const rangeField = makeField('Range', 'range', 'Self');
             const compField = makeField('Components', 'components', 'V, S');
             const durField = makeField('Duration', 'duration', '1 round', true);
-            grid.append(nameField.wrap, schoolField.wrap, timeField.wrap, rangeField.wrap, compField.wrap, durField.wrap);
+            const costField = makeField('Material Cost', 'materialCost', 'e.g. 10 gp charcoal, incense', true);
+            grid.append(nameField.wrap, schoolField.wrap, timeField.wrap, rangeField.wrap, compField.wrap, durField.wrap, costField.wrap);
+
+            const flagsRow = document.createElement('div');
+            flagsRow.className = 'spell-drawer-flags';
+            const makeFlag = (labelText, key) => {
+              const lbl = document.createElement('label');
+              lbl.className = 'spell-flag-check';
+              const cb = document.createElement('input');
+              cb.type = 'checkbox';
+              cb.checked = Boolean(sp[key]);
+              cb.addEventListener('change', () => {
+                sp[key] = cb.checked;
+                syncBadges();
+                rebuildCastBar();
+                updateSpellFilterUI();
+                setDirty(true, undefined, { immediate: true });
+              });
+              const span = document.createElement('span');
+              span.textContent = labelText;
+              lbl.append(cb, span);
+              return lbl;
+            };
+            flagsRow.append(makeFlag('Ritual (R)', 'ritual'), makeFlag('Concentration (C)', 'concentration'));
 
             const descWrap = document.createElement('div');
             descWrap.className = 'spell-detail-field';
@@ -8734,7 +9520,7 @@
             doneBtn.addEventListener('click', toggleExpand);
             foot.appendChild(doneBtn);
 
-            drawer.append(grid, descWrap, foot);
+            drawer.append(castBar, grid, flagsRow, descWrap, foot);
             container.appendChild(drawer);
 
             if (focusNewIdx === idx) {
@@ -8744,8 +9530,20 @@
         });
       }
 
+      function resetSpellUiState() {
+        expandedSpells.clear();
+        spellFilterState.query = '';
+        spellFilterState.mode = 'all';
+        showPactBarEmpty = false;
+        const searchInp = $('spellSearchInput');
+        if (searchInp) searchInp.value = '';
+      }
+
       function renderAllSpellLevels() {
         for (let lvl = 0; lvl <= 9; lvl++) renderSpellLevel(lvl);
+        updatePreparedSummaryUI();
+        updateSpellFilterUI();
+        renderPactMagicBar();
       }
 
       function updateDerivedDOM() {
@@ -8826,6 +9624,8 @@
         spAtkEl.textContent = fmtMod(d.spellAttackBonus);
         spAtkEl.classList.toggle('overridden', character.spellcasting.attackBonusOverride !== null);
 
+        updatePreparedSummaryUI();
+
         // XP next-level progress tooltip & ready-to-level badge
         const xpInfo = getXpProgress(character.xp, d.totalLevel);
         const xpInput = $('fieldXp');
@@ -8903,6 +9703,7 @@
         $('initOverrideWrap').classList.add('hidden');
         $('spellDcOverrideWrap').classList.add('hidden');
         $('spellAtkOverrideWrap').classList.add('hidden');
+        $('spellPrepOverrideWrap').classList.add('hidden');
         $('classPopover').classList.add('hidden');
 
         // Page 3 fields
@@ -9115,7 +9916,7 @@
             idbDeleteHandle(sessionTabId);
           }
           cancelHistoryTimer();
-          expandedSpells.clear();
+          resetSpellUiState();
           history.reset(character, result.migratedFrom === null);
           setDirty(false, '✓ Saved', { skipSession: true });
           showSheetView();
@@ -9742,7 +10543,7 @@
           isDirty = false;
           clearSessionState();
           cancelHistoryTimer();
-          expandedSpells.clear();
+          resetSpellUiState();
           history.clear();
           diceLog = [];
           clearRollToast();
@@ -9831,7 +10632,7 @@
           if (sessionTabId) idbDeleteHandle(sessionTabId);
           ensureSessionTabId();
           cancelHistoryTimer();
-          expandedSpells.clear();
+          resetSpellUiState();
           history.reset(character, false);
           hideNotice();
           showSheetView();
@@ -9928,11 +10729,22 @@
           const list = lvl === 0
             ? character.spellcasting.cantrips
             : character.spellcasting.levels[String(lvl)].spells;
-          const blankDetails = { school: '', castingTime: '', range: '', components: '', duration: '', description: '' };
+          const blankDetails = {
+            school: '',
+            castingTime: '',
+            range: '',
+            components: '',
+            duration: '',
+            description: '',
+            ritual: false,
+            concentration: false,
+            materialCost: ''
+          };
           list.push(lvl === 0 ? { name: '', ...blankDetails } : { name: '', prepared: false, ...blankDetails });
           const newIdx = list.length - 1;
           expandedSpells.add(`${lvl}:${newIdx}`);
           renderSpellLevel(lvl, newIdx);
+          updateSpellFilterUI();
           setDirty(true, undefined, { immediate: true });
         });
         $('spellbookGrid').addEventListener('input', e => {
@@ -9943,6 +10755,79 @@
           entry.slotsTotal = total;
           if (entry.slotsExpended > total) entry.slotsExpended = total;
           renderSpellSlotPips(Number(totalLvl));
+          setDirty(true);
+        });
+
+        // Feature F: Spell toolbar & Pact Magic listeners
+        $('spellSearchInput').addEventListener('input', e => {
+          spellFilterState.query = e.target.value;
+          renderAllSpellLevels();
+        });
+        $('btnClearSpellSearch').addEventListener('click', () => {
+          spellFilterState.query = '';
+          $('spellSearchInput').value = '';
+          renderAllSpellLevels();
+          $('spellSearchInput').focus();
+        });
+        document.querySelectorAll('[data-spell-filter]').forEach(chip => {
+          chip.addEventListener('click', () => {
+            spellFilterState.mode = chip.dataset.spellFilter || 'all';
+            renderAllSpellLevels();
+          });
+        });
+        $('spellPrepSummary').addEventListener('click', () => {
+          if (!character) return;
+          const wrap = $('spellPrepOverrideWrap');
+          wrap.classList.toggle('hidden');
+          if (!wrap.classList.contains('hidden')) {
+            $('fieldPrepMaxOverride').focus();
+          }
+        });
+        $('fieldPrepMaxOverride').addEventListener('input', e => {
+          if (!character) return;
+          const raw = toNullableNum(e.target.value);
+          character.spellcasting.preparedMaxOverride = raw !== null ? Math.max(0, Math.round(raw)) : null;
+          updatePreparedSummaryUI();
+          setDirty(true);
+        });
+        $('btnResetPrepMax').addEventListener('click', () => {
+          if (!character) return;
+          character.spellcasting.preparedMaxOverride = null;
+          $('fieldPrepMaxOverride').value = '';
+          $('spellPrepOverrideWrap').classList.add('hidden');
+          updatePreparedSummaryUI();
+          setDirty(true, undefined, { immediate: true });
+        });
+        $('btnShowPactMagic').addEventListener('click', () => {
+          if (!character) return;
+          showPactBarEmpty = true;
+          renderPactMagicBar();
+          $('fieldPactSlotsTotal').focus();
+        });
+        $('btnHidePactMagic').addEventListener('click', () => {
+          if (!character) return;
+          showPactBarEmpty = false;
+          if (character.spellcasting.pactMagic.slotsTotal > 0) {
+            character.spellcasting.pactMagic.slotsTotal = 0;
+            character.spellcasting.pactMagic.slotsExpended = 0;
+            setDirty(true, undefined, { immediate: true });
+          }
+          renderPactMagicBar();
+        });
+        $('fieldPactSlotLevel').addEventListener('input', e => {
+          if (!character) return;
+          character.spellcasting.pactMagic.slotLevel = Math.min(9, Math.max(1, Math.round(toNum(e.target.value, 1))));
+          renderPactMagicBar();
+          setDirty(true);
+        });
+        $('fieldPactSlotsTotal').addEventListener('input', e => {
+          if (!character) return;
+          const total = Math.min(9, Math.max(0, Math.round(toNum(e.target.value, 0))));
+          const pact = character.spellcasting.pactMagic;
+          pact.slotsTotal = total;
+          if (pact.slotsExpended > total) pact.slotsExpended = total;
+          showPactBarEmpty = true;
+          renderPactMagicBar();
           setDirty(true);
         });
 
