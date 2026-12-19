@@ -486,15 +486,67 @@
       border-bottom-color: var(--accent);
     }
 
-    .class-level-inputs {
-      display: grid;
-      grid-template-columns: 1fr 44px;
-      gap: 6px;
-      align-items: end;
+    .class-field-wrap { position: relative; }
+    .class-summary-btn {
+      width: 100%;
+      border: none;
+      border-bottom: 1px solid var(--border-strong);
+      border-radius: 0;
+      background: transparent;
+      padding: 1px 2px;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-height: 20px;
+      color: var(--text-main);
     }
-    .class-level-inputs input[type="number"] {
-      text-align: center;
-      font-family: var(--font-mono);
+    .class-summary-btn:hover { background: var(--bg-input); border-bottom-color: var(--accent); }
+    .class-summary-btn.empty { color: var(--text-muted); font-weight: 400; }
+
+    .class-popover {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      z-index: 60;
+      width: 280px;
+      max-width: calc(100vw - 28px);
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .class-popover-title {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .class-row {
+      display: grid;
+      grid-template-columns: 1fr 54px auto;
+      gap: 5px;
+      align-items: center;
+    }
+    .class-row input[type="number"] { text-align: center; font-family: var(--font-mono); }
+    .class-popover-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
     }
 
     /* Main Grid + Equal-Height Column Slots */
@@ -1283,11 +1335,14 @@
         padding: 0.06in 0.1in !important;
         gap: 0.04in 0.12in !important;
       }
-      .hdr-field input {
+      .hdr-field input,
+      .class-summary-btn {
         font-size: 9pt !important;
         border-bottom: 0.8pt solid #555 !important;
         padding: 1px !important;
+        color: #111 !important;
       }
+      .class-summary-btn.empty { color: transparent !important; }
       .micro-label {
         font-size: 6pt !important;
         color: #222 !important;
@@ -1615,12 +1670,20 @@
           <label class="micro-label" for="fieldName">Character Name</label>
         </div>
         <div class="header-meta-box">
-          <div class="hdr-field">
-            <div class="class-level-inputs">
-              <input type="text" id="fieldClassName" placeholder="Fighter" aria-label="Class" />
-              <input type="number" id="fieldLevel" min="1" max="20" value="1" aria-label="Level" title="Character Level (drives auto Proficiency Bonus)" />
-            </div>
+          <div class="hdr-field class-field-wrap" id="classFieldWrap">
+            <button type="button" class="class-summary-btn" id="classDisplay" title="Click to edit classes and levels"></button>
             <span class="micro-label">Class &amp; Level</span>
+            <div class="class-popover hidden no-print" id="classPopover" role="dialog" aria-label="Edit Classes and Levels">
+              <div class="class-popover-title">
+                <span>Classes &amp; Levels</span>
+                <span>Total: <strong id="classTotalLevel">1</strong></span>
+              </div>
+              <div id="classRows" style="display:flex;flex-direction:column;gap:5px;"></div>
+              <div class="class-popover-foot">
+                <button type="button" class="btn btn-xs" id="btnAddClass">+ Add Class</button>
+                <button type="button" class="btn btn-xs btn-primary" id="btnCloseClassPopover">Done</button>
+              </div>
+            </div>
           </div>
           <div class="hdr-field">
             <input type="text" id="fieldBackground" placeholder="Soldier" />
@@ -1856,8 +1919,8 @@
          1. SCHEMA CONSTANTS & 5E REFERENCE DATA
          ----------------------------------------------------------------------- */
       const FORMAT_ID = 'dnd5e-character-sheet';
-      const SCHEMA_VERSION = 1;
-      const APP_VERSION = '1.1.0';
+      const SCHEMA_VERSION = 2;
+      const APP_VERSION = '1.2.0';
 
       const ABILITIES = [
         { key: 'str', name: 'Strength', abbr: 'STR' },
@@ -1911,7 +1974,26 @@
       /* -----------------------------------------------------------------------
          2. VERSIONED JSON ENGINE (BACKWARD MIGRATIONS + FORWARD PRESERVATION)
          ----------------------------------------------------------------------- */
-      const MIGRATIONS = {};
+      // Sequential schema migrations (v1 -> v2 converts className + level to classes[])
+      const MIGRATIONS = {
+        1: env => {
+          const oldChar = isPlainObject(env.character) ? env.character : {};
+          const { className, level, ...restChar } = oldChar;
+          return {
+            ...env,
+            schemaVersion: 2,
+            character: {
+              ...restChar,
+              classes: [
+                {
+                  name: String(className ?? ''),
+                  level: Math.min(20, Math.max(1, Math.round(toNum(level, 1))))
+                }
+              ]
+            }
+          };
+        }
+      };
 
       function createDefaultCharacter() {
         const abilities = {};
@@ -1929,8 +2011,7 @@
         return {
           name: '',
           playerName: '',
-          className: '',
-          level: 1,
+          classes: [{ name: '', level: 1 }],
           background: '',
           race: '',
           alignment: '',
@@ -2001,12 +2082,22 @@
             })
           : base.attacks;
 
+        const classes = Array.isArray(src.classes) && src.classes.length > 0
+          ? src.classes.map(cl => {
+              const entry = isPlainObject(cl) ? cl : {};
+              return {
+                ...deepClone(entry),
+                name: String(entry.name ?? ''),
+                level: Math.min(20, Math.max(1, Math.round(toNum(entry.level, 1))))
+              };
+            })
+          : base.classes;
+
         return {
           ...base,
           name: String(src.name ?? ''),
           playerName: String(src.playerName ?? ''),
-          className: String(src.className ?? ''),
-          level: Math.min(20, Math.max(1, Math.round(toNum(src.level, 1)))),
+          classes,
           background: String(src.background ?? ''),
           race: String(src.race ?? ''),
           alignment: String(src.alignment ?? ''),
@@ -2127,8 +2218,11 @@
             ...baseChar,
             name: char.name,
             playerName: char.playerName,
-            className: char.className,
-            level: char.level,
+            classes: char.classes.map(cl => ({
+              ...deepClone(cl),
+              name: cl.name,
+              level: cl.level
+            })),
             background: char.background,
             race: char.race,
             alignment: char.alignment,
@@ -2181,8 +2275,19 @@
           abilityMods[a.key] = Math.floor((score - 10) / 2);
         });
 
-        const level = Math.min(20, Math.max(1, Math.round(toNum(char.level, 1))));
-        const autoPb = Math.ceil(level / 4) + 1;
+        const classes = Array.isArray(char.classes) && char.classes.length > 0 ? char.classes : [{ name: '', level: 1 }];
+        const totalLevel = Math.max(
+          1,
+          classes.reduce((sum, cl) => sum + Math.max(1, Math.round(toNum(cl.level, 1))), 0)
+        );
+        const classSummary = classes
+          .map(cl => {
+            const nm = String(cl.name || '').trim();
+            const lv = Math.max(1, Math.round(toNum(cl.level, 1)));
+            return nm ? `${nm} ${lv}` : `Level ${lv}`;
+          })
+          .join(' / ');
+        const autoPb = Math.ceil(totalLevel / 4) + 1;
         const pb = char.proficiencyBonusOverride !== null ? char.proficiencyBonusOverride : autoPb;
 
         const savingThrows = {};
@@ -2202,7 +2307,7 @@
             ? char.combat.initiativeOverride
             : abilityMods.dex;
 
-        return { abilityMods, autoPb, pb, savingThrows, skills, passivePerception, initiative };
+        return { abilityMods, totalLevel, classSummary, autoPb, pb, savingThrows, skills, passivePerception, initiative };
       }
 
       /* -----------------------------------------------------------------------
@@ -2446,9 +2551,65 @@
         });
       }
 
+      function renderClassRows() {
+        const container = $('classRows');
+        container.innerHTML = '';
+        character.classes.forEach((cl, idx) => {
+          const row = document.createElement('div');
+          row.className = 'class-row';
+
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.value = cl.name;
+          nameInput.placeholder = 'e.g. Fighter';
+          nameInput.setAttribute('aria-label', `Class ${idx + 1} name`);
+          nameInput.addEventListener('input', () => {
+            character.classes[idx].name = nameInput.value;
+            updateDerivedDOM();
+            setDirty(true);
+          });
+
+          const lvlInput = document.createElement('input');
+          lvlInput.type = 'number';
+          lvlInput.min = '1';
+          lvlInput.max = '20';
+          lvlInput.value = cl.level;
+          lvlInput.setAttribute('aria-label', `Class ${idx + 1} level`);
+          lvlInput.addEventListener('input', () => {
+            character.classes[idx].level = Math.min(20, Math.max(1, Math.round(toNum(lvlInput.value, 1))));
+            updateDerivedDOM();
+            setDirty(true);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'attack-del';
+          delBtn.textContent = '×';
+          delBtn.title = 'Remove class';
+          delBtn.disabled = character.classes.length <= 1;
+          delBtn.style.opacity = character.classes.length <= 1 ? '0.35' : '1';
+          delBtn.addEventListener('click', () => {
+            if (character.classes.length <= 1) return;
+            character.classes.splice(idx, 1);
+            renderClassRows();
+            updateDerivedDOM();
+            setDirty(true);
+          });
+
+          row.append(nameInput, lvlInput, delBtn);
+          container.appendChild(row);
+        });
+      }
+
       function updateDerivedDOM() {
         if (!character) return;
         const d = computeDerived(character);
+
+        const hasNamedClass = character.classes.some(cl => String(cl.name || '').trim().length > 0);
+        const classBtn = $('classDisplay');
+        classBtn.textContent = hasNamedClass ? d.classSummary : `Add class (${d.classSummary})`;
+        classBtn.classList.toggle('empty', !hasNamedClass);
+        $('classTotalLevel').textContent = d.totalLevel;
 
         ABILITIES.forEach(a => {
           $(`mod_${a.key}`).textContent = fmtMod(d.abilityMods[a.key]);
@@ -2493,8 +2654,6 @@
 
       function populateSheetInputs() {
         $('fieldName').value = character.name;
-        $('fieldClassName').value = character.className;
-        $('fieldLevel').value = character.level;
         $('fieldBackground').value = character.background;
         $('fieldPlayerName').value = character.playerName;
         $('fieldRace').value = character.race;
@@ -2532,7 +2691,9 @@
 
         $('pbOverrideWrap').classList.add('hidden');
         $('initOverrideWrap').classList.add('hidden');
+        $('classPopover').classList.add('hidden');
 
+        renderClassRows();
         renderAttacks();
         updateDerivedDOM();
         syncPrintMirrors();
@@ -2804,8 +2965,12 @@
           e.preventDefault();
           const c = createDefaultCharacter();
           c.name = $('newName').value.trim() || 'Unnamed Character';
-          c.className = $('newClass').value.trim();
-          c.level = Math.min(20, Math.max(1, Math.round(toNum($('newLevel').value, 1))));
+          c.classes = [
+            {
+              name: $('newClass').value.trim(),
+              level: Math.min(20, Math.max(1, Math.round(toNum($('newLevel').value, 1))))
+            }
+          ];
           c.race = $('newRace').value.trim();
           c.background = $('newBackground').value.trim();
           c.playerName = $('newPlayerName').value.trim();
@@ -2842,8 +3007,6 @@
           c.name = v;
           document.title = v ? `${v} — D&D 5e Character Sheet` : 'D&D 5e Character Sheet';
         });
-        bindInput('fieldClassName', (c, v) => { c.className = v; });
-        bindInput('fieldLevel', (c, v) => { c.level = Math.min(20, Math.max(1, Math.round(toNum(v, 1)))); }, true);
         bindInput('fieldBackground', (c, v) => { c.background = v; });
         bindInput('fieldPlayerName', (c, v) => { c.playerName = v; });
         bindInput('fieldRace', (c, v) => { c.race = v; });
@@ -2967,11 +3130,45 @@
           setDirty(true);
         });
 
-        // Keyboard shortcut: Ctrl+S / Cmd+S overwrites opened file (like draw.io)
+        // Inline Class & Level Popover (supports multiclassing)
+        $('classDisplay').addEventListener('click', () => {
+          const pop = $('classPopover');
+          const willOpen = pop.classList.contains('hidden');
+          if (willOpen) {
+            renderClassRows();
+            pop.classList.remove('hidden');
+            const firstInput = pop.querySelector('input');
+            if (firstInput) firstInput.focus();
+          } else {
+            pop.classList.add('hidden');
+          }
+        });
+        $('btnAddClass').addEventListener('click', () => {
+          if (!character) return;
+          character.classes.push({ name: '', level: 1 });
+          renderClassRows();
+          updateDerivedDOM();
+          setDirty(true);
+          const inputs = $('classRows').querySelectorAll('input[type="text"]');
+          if (inputs.length) inputs[inputs.length - 1].focus();
+        });
+        $('btnCloseClassPopover').addEventListener('click', () => {
+          $('classPopover').classList.add('hidden');
+        });
+        document.addEventListener('click', e => {
+          const pop = $('classPopover');
+          if (!pop.classList.contains('hidden') && !$('classFieldWrap').contains(e.target)) {
+            pop.classList.add('hidden');
+          }
+        });
+
+        // Keyboard shortcuts: Ctrl+S / Cmd+S saves, Escape closes popover
         document.addEventListener('keydown', e => {
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
             e.preventDefault();
             if (character) saveInPlace();
+          } else if (e.key === 'Escape') {
+            $('classPopover').classList.add('hidden');
           }
         });
 

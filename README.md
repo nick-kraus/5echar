@@ -30,29 +30,36 @@ Push `index.html` to a GitHub repository and enable **Settings → Pages** servi
 - In every layout, the **Ability Scores strip** matches the exact height from **Inspiration** down to **Skills**, and all columns align flush at the bottom.
 
 ### Sheet Auto-Calculations
+- **Classes & Levels (Multiclassing)**: Click the **Class & Level** field to open the inline popover and manage one or more `{ name, level }` entries (`Fighter 3 / Wizard 2`). Total level is always derived from the sum.
 - **Ability Modifiers**: `floor((score - 10) / 2)`
-- **Proficiency Bonus**: `ceil(level / 4) + 1` (click the badge to set/reset a manual override)
+- **Proficiency Bonus**: `ceil(totalLevel / 4) + 1` (click the badge to set/reset a manual override)
 - **Saving Throws**: Binary toggle (`○` None / `●` Proficient)
 - **Skills (all 18)**: 3-state cycle (`○` None → `●` Proficient → `★` Expertise)
 - **Passive Wisdom (Perception)**: `10 + Perception total`
 - **Initiative**: Defaults to `DEX` modifier (click the value to set/reset a manual override)
 
-## Versioned JSON Format (`schemaVersion: 1`)
+## Versioned JSON Format (`schemaVersion: 2`)
 
-Only canonical input data is stored (derived modifiers are always recalculated on load and edit):
+Only canonical input data is stored (derived modifiers and total level are always recalculated on load and edit):
 
 ```json
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 1,
-  "appVersion": "1.1.0",
-  "savedAt": "2026-12-18T20:51:40.000Z",
-  "character": { ... },
+  "schemaVersion": 2,
+  "appVersion": "1.2.0",
+  "savedAt": "2026-12-18T21:09:21.000Z",
+  "character": {
+    "classes": [
+      { "name": "Fighter", "level": 3 },
+      { "name": "Wizard", "level": 2 }
+    ],
+    ...
+  },
   "extensions": {}
 }
 ```
 
-- **Backward compatibility**: Future versions add sequential migrations to `MIGRATIONS` inside `index.html` and backfill missing fields via `normalizeCharacter()`.
+- **Backward compatibility**: `schemaVersion: 1` saves (`className` + `level`) are automatically migrated to `schemaVersion: 2` (`classes[]`) via `MIGRATIONS[1]`, and missing fields backfill via `normalizeCharacter()`.
 - **Forward compatibility**: Unrecognized keys at the root, inside `character` / nested objects, inside attack rows, and inside `extensions` are preserved across save/load round-trips. Files with a newer `schemaVersion` display a non-blocking warning and keep their original higher `schemaVersion` when re-saved.
 
 ## Automated Tests

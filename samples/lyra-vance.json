@@ -1,13 +1,21 @@
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 1,
-  "appVersion": "1.1.0",
-  "savedAt": "2026-12-18T21:03:53.000Z",
+  "schemaVersion": 2,
+  "appVersion": "1.2.0",
+  "savedAt": "2026-12-18T21:09:21.000Z",
   "character": {
     "name": "Lyra Vance",
     "playerName": "Sample Player",
-    "className": "Fighter / Wizard",
-    "level": 5,
+    "classes": [
+      {
+        "name": "Fighter",
+        "level": 3
+      },
+      {
+        "name": "Wizard",
+        "level": 2
+      }
+    ],
     "background": "Sage",
     "race": "High Elf",
     "alignment": "NG",

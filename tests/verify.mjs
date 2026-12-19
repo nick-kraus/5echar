@@ -90,10 +90,13 @@ await test('Every responsive layout mode places all 8 sections exactly once', ()
   }
 });
 
-// 3. D&D 5e (2014) math checks
-await test('Ability modifiers, proficiency bonus scaling, saves, skills, expertise, passive, initiative', () => {
+// 3. D&D 5e (2014) math checks (including multiclass total level & summary)
+await test('Ability modifiers, multiclass total level, PB scaling, saves, skills, expertise, passive, initiative', () => {
   const c = api.createDefaultCharacter();
-  c.level = 5;
+  c.classes = [
+    { name: 'Fighter', level: 3 },
+    { name: 'Wizard', level: 2 }
+  ];
   c.abilities = { str: 8, dex: 16, con: 14, int: 10, wis: 15, cha: 12 };
   c.savingThrows.dex = true;
   c.skills.perception = 2; // Expertise
@@ -101,6 +104,8 @@ await test('Ability modifiers, proficiency bonus scaling, saves, skills, experti
   c.skills.athletics = 0;  // None
 
   let d = api.computeDerived(c);
+  assert.equal(d.totalLevel, 5);
+  assert.equal(d.classSummary, 'Fighter 3 / Wizard 2');
   assert.equal(d.abilityMods.str, -1);
   assert.equal(d.abilityMods.dex, 3);
   assert.equal(d.abilityMods.wis, 2);
@@ -114,13 +119,15 @@ await test('Ability modifiers, proficiency bonus scaling, saves, skills, experti
   assert.equal(d.initiative, 3);
 
   // Level scaling 1..20
-  c.level = 1;
+  c.classes = [{ name: 'Paladin', level: 1 }];
   assert.equal(api.computeDerived(c).pb, 2);
-  c.level = 9;
+  assert.equal(api.computeDerived(c).classSummary, 'Paladin 1');
+  c.classes = [{ name: 'Paladin', level: 6 }, { name: 'Sorcerer', level: 3 }];
+  assert.equal(api.computeDerived(c).totalLevel, 9);
   assert.equal(api.computeDerived(c).pb, 4);
-  c.level = 13;
+  c.classes = [{ name: 'Paladin', level: 6 }, { name: 'Sorcerer', level: 7 }];
   assert.equal(api.computeDerived(c).pb, 5);
-  c.level = 17;
+  c.classes = [{ name: 'Paladin', level: 6 }, { name: 'Sorcerer', level: 11 }];
   assert.equal(api.computeDerived(c).pb, 6);
 
   // Explicit 0 overrides must be honored (not treated as falsy/null)
@@ -135,6 +142,7 @@ await test('Ability modifiers, proficiency bonus scaling, saves, skills, experti
 await test('Canonical JSON round-trip omits derived fields and records ISO-8601 savedAt', () => {
   const c = api.createDefaultCharacter();
   c.name = 'Theren';
+  c.classes = [{ name: 'Rogue', level: 4 }];
   c.skills.perception = 2;
   const saved = api.serializeEnvelope(c, null);
 
@@ -143,21 +151,51 @@ await test('Canonical JSON round-trip omits derived fields and records ISO-8601 
   assert.ok(!Number.isNaN(Date.parse(saved.savedAt)));
   assert.ok(!('passivePerception' in saved.character));
   assert.ok(!('abilityMods' in saved.character));
+  assert.ok(!('totalLevel' in saved.character));
 
   const reloaded = api.parseAndLoadJsonText(JSON.stringify(saved));
   assert.equal(reloaded.isFutureVersion, false);
   assert.equal(reloaded.migratedFrom, null);
   assert.equal(reloaded.character.name, 'Theren');
+  assert.deepEqual(reloaded.character.classes, [{ name: 'Rogue', level: 4 }]);
   assert.equal(reloaded.character.skills.perception, 2);
 });
 
-await test('Partial v1 JSON backfills missing defaults safely', () => {
-  const partial = api.parseAndLoadJsonText(JSON.stringify({
+await test('Backward migration: v1 (className + level) migrates cleanly to v2 (classes[])', () => {
+  const v1 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 1,
+    character: {
+      name: 'Legacy Hero',
+      className: 'Cleric',
+      level: 7,
+      abilities: { wis: 18 },
+      customLegacyField: 'keep-me'
+    }
+  }));
+  assert.equal(v1.migratedFrom, 1);
+  assert.equal(v1.isFutureVersion, false);
+  assert.deepEqual(v1.character.classes, [{ name: 'Cleric', level: 7 }]);
+  assert.equal(v1.character.abilities.wis, 18);
+  assert.equal(v1.character.abilities.dex, 10);
+  assert.equal(v1.character.attacks.length, 3);
+
+  const resaved = api.serializeEnvelope(v1.character, v1.preservedEnvelope);
+  assert.equal(resaved.schemaVersion, 2);
+  assert.deepEqual(resaved.character.classes, [{ name: 'Cleric', level: 7 }]);
+  assert.ok(!('className' in resaved.character));
+  assert.ok(!('level' in resaved.character));
+  assert.equal(resaved.character.customLegacyField, 'keep-me');
+});
+
+await test('Partial v2 JSON backfills missing defaults safely', () => {
+  const partial = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 2,
     character: { name: 'Partial Hero', abilities: { str: 18 } }
   }));
   assert.equal(partial.character.name, 'Partial Hero');
+  assert.deepEqual(partial.character.classes, [{ name: '', level: 1 }]);
   assert.equal(partial.character.abilities.str, 18);
   assert.equal(partial.character.abilities.dex, 10);
   assert.equal(partial.character.attacks.length, 3);
@@ -171,6 +209,7 @@ await test('Forward compatibility: newer schemaVersion and unknown fields surviv
     futureRootKey: { nested: [1, 2, 3] },
     character: {
       name: 'Future Hero',
+      classes: [{ name: 'Fighter', level: 3, subclass: 'Battle Master', hitDie: 10 }],
       futureCharacterField: 'keep-me',
       abilities: { str: 14, futureStat: 7 },
       combat: {
@@ -194,6 +233,8 @@ await test('Forward compatibility: newer schemaVersion and unknown fields surviv
 
   assert.equal(resaved.schemaVersion, 99);
   assert.equal(resaved.character.name, 'Future Hero Edited');
+  assert.equal(resaved.character.classes[0].subclass, 'Battle Master');
+  assert.equal(resaved.character.classes[0].hitDie, 10);
   assert.deepEqual(resaved.futureRootKey, { nested: [1, 2, 3] });
   assert.equal(resaved.character.futureCharacterField, 'keep-me');
   assert.equal(resaved.character.abilities.futureStat, 7);
@@ -258,6 +299,12 @@ await test('Sample character (samples/lyra-vance.json) loads cleanly and covers 
   assert.equal(c.combat.deathSaves.failures, 1);
 
   const d = api.computeDerived(c);
+  assert.deepEqual(c.classes, [
+    { name: 'Fighter', level: 3 },
+    { name: 'Wizard', level: 2 }
+  ]);
+  assert.equal(d.totalLevel, 5);
+  assert.equal(d.classSummary, 'Fighter 3 / Wizard 2');
   assert.equal(d.abilityMods.cha, -1, 'Negative ability modifier covered');
   assert.equal(d.pb, 3, 'Auto PB for level 5');
   assert.equal(d.skills.investigation, 9, 'Expertise covered (INT +3 + 2×PB +3)');
