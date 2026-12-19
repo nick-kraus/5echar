@@ -58,7 +58,7 @@
       "stealth": 1,
       "survival": 0
     },
-    "otherProficiencies": "Armor: Light, Medium, Heavy, Shields\nWeapons: Simple, Martial\nTools: Calligrapher's Supplies\nLanguages: Common, Elvish, Draconic, Sylvan",
+    "otherProficiencies": "**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan",
     "combat": {
       "ac": 19,
       "initiativeOverride": 6,
@@ -95,7 +95,7 @@
         "damageType": "3 × (1d4+1) force"
       }
     ],
-    "attacksNotes": "Fighting Style — Dueling: +2 damage when wielding a melee weapon in one hand.\nSpell Save DC: 14 (INT) · Spell Attack Bonus: +6\nReaction: Shield (+5 AC until start of next turn).",
+    "attacksNotes": "**Fighting Style — Dueling:** +2 damage when wielding a melee weapon in one hand.\n**Spell Save DC:** 14 (INT) · **Spell Attack:** +6\n*Reaction:* `Shield` (+5 AC until start of next turn).",
     "currency": {
       "cp": 15,
       "sp": 40,
@@ -103,14 +103,14 @@
       "gp": 125,
       "pp": 2
     },
-    "equipment": "Breastplate (AC 14 + DEX, max +2)\nShield (+2 AC)\nRapier +1 (finesse)\nLongbow & 20 Arrows\nRing of Protection (attuned)\nSpellbook & Component Pouch\nExplorer's Pack\n2× Potion of Healing",
+    "equipment": "- **Breastplate** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- **Rapier +1** (*finesse*)\n- **Longbow** & 20 Arrows\n- **Ring of Protection** (*attuned*)\n- Spellbook & Component Pouch\n- Explorer's Pack\n- 2× Potion of Healing",
     "personality": {
       "traits": "I analyze every battlefield like a chessboard before drawing my blade.",
       "ideals": "Knowledge and discipline together can protect the innocent.",
       "bonds": "My academy mentor vanished seeking an ancient Netherese vault.",
       "flaws": "I sometimes overthink simple problems and hesitate to act."
     },
-    "featuresAndTraits": "High Elf Traits\n• Darkvision (60 ft)\n• Fey Ancestry (advantage vs. charmed; immune to magical sleep)\n• Trance (4 hours of meditation)\n\nFighter (Battle Master 3)\n• Second Wind (Bonus Action, 1d10+3 HP, 1/Short Rest)\n• Action Surge (1/Short Rest)\n• Maneuvers (4d8): Riposte, Precision Attack, Trip Attack\n\nWizard (War Magic 2)\n• Arcane Recovery (recover 1 lvl of slots, 1/Long Rest)\n• Tactical Wit (+INT mod to Initiative; override +6 active)\n• Arcane Deflection (Reaction: +2 AC or +4 Save)",
+    "featuresAndTraits": "### High Elf Traits\n- **Darkvision** (60 ft)\n- **Fey Ancestry** — advantage vs. charmed; immune to magical sleep\n- **Trance** (4 hours of meditation)\n\n### Fighter (Battle Master 3)\n- **Second Wind** — Bonus Action, `1d10+3` HP (*1/Short Rest*)\n- **Action Surge** (*1/Short Rest*)\n- **Maneuvers** (`4d8`): Riposte, Precision Attack, Trip Attack\n\n### Wizard (War Magic 2)\n- **Arcane Recovery** — recover 1 lvl of slots (*1/Long Rest*)\n- **Tactical Wit** — +INT mod to Initiative *(override +6 active)*\n- **Arcane Deflection** — Reaction: `+2 AC` or `+4 Save`",
     "details": {
       "age": "118",
       "height": "5'7\"",
@@ -118,14 +118,14 @@
       "eyes": "Amber",
       "skin": "Fair",
       "hair": "Silver-blonde",
-      "appearance": "Wears a neatly tailored slate-blue surcoat over her breastplate, with her spellbook chained at her hip and an ornate silver-inlaid rapier at her side.",
+      "appearance": "Wears a neatly tailored **slate-blue surcoat** over her breastplate, with her spellbook chained at her hip and an ornate *silver-inlaid rapier* at her side.",
       "portrait": "",
-      "backstory": "Trained initially in the ceremonial bladeschools of Evereska, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\nWhen her mentor Archmage Seren vanished while charting an ancient Netherese vault, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.",
-      "allies": "Order of the Gilded Quill (academy scholars)\nCaptain Maeve Harlan — Phandalin town watch\nBarnaby — anxious owlbear-loving cartographer",
+      "backstory": "### Evereska & the Academy\nTrained initially in the ceremonial bladeschools of **Evereska**, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study battlefield abjuration.\n\n### The Missing Mentor\nWhen her mentor **Archmage Seren** vanished while charting an ancient *Netherese vault*, Lyra left the academy with only a half-deciphered ledger and a promise to bring him home.\n\n> \"Prepare the board before the first blade is drawn.\"",
+      "allies": "- **Order of the Gilded Quill** — academy scholars\n- **Captain Maeve Harlan** — Phandalin town watch\n- **Barnaby** — anxious owlbear-loving cartographer",
       "organizationName": "The Harpers",
       "organizationSymbol": "",
-      "additionalFeatures": "Researcher (Sage): When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\nDowntime Progress: Translating Netherese Ledger (14 / 30 hours).",
-      "treasure": "Signet ring of the Gilded Quill (50 gp)\nCarved jade astrolabe (120 gp)\nSealed letter of introduction from Archmage Seren\n2× blue quartz gemstones (10 gp each)"
+      "additionalFeatures": "**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)",
+      "treasure": "- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)"
     }
   },
   "extensions": {}

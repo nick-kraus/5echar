@@ -35,6 +35,17 @@ Switch between **Stats & Combat** and **Bio & Details** using the tabs in the to
 - **Mobile** (`< 640px`): Single-column stacked layout with a 3×2 ability grid.
 - In every layout, the **Ability Scores strip** matches the exact height from **Inspiration** down to **Skills**, and all columns align flush at the bottom.
 
+### Markdown Live Preview in Text Boxes
+All multi-line text boxes (Features & Traits, Equipment, Attacks Notes, Personality, Appearance, Backstory, Allies, Additional Features, and Treasure) support **Obsidian-style Live Preview Markdown**:
+- Click any line to edit it — **only the active line shows raw Markdown** while every other line stays formatted.
+- Navigate seamlessly with `ArrowUp` / `ArrowDown`, split lines with `Enter` (auto-continues `-`, `*`, `•`, numbered lists, and `>` quotes; press `Enter` on an empty item to exit), merge with `Backspace`/`Delete`, paste multi-line text, and exit preview edit with `Escape` or clicking outside.
+- **Headings**: `#`, `##`, `###`, `####`
+- **Emphasis**: `**bold**`, `*italic*`, `***bold italic***`, `~~strikethrough~~`, `` `inline code` ``
+- **Lists**: `- item`, `* item`, `• item`, and numbered `1. item`
+- **Quotes, Rules & Links**: `> quote`, `---`, `[label](https://...)`
+
+Raw Markdown is stored as plain strings inside the JSON save (XSS-escaped before rendering, no schema changes required) and renders formatted in Print / PDF.
+
 ### Sheet Auto-Calculations
 - **Classes & Levels (Multiclassing)**: Click the **Class & Level** field to open the inline popover and manage one or more `{ name, level }` entries (`Fighter 3 / Wizard 2`). Total level is always derived from the sum.
 - **Ability Modifiers**: `floor((score - 10) / 2)`

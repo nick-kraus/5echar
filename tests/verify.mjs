@@ -24,7 +24,7 @@ const htmlWithoutScript = html.replace(/<script>[\s\S]*?<\/script>/, '');
 const instrumented =
   'return ' +
   script.trim().replace(
-    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      applyLayoutMode();\n      bindEvents();\n      showStartScreen(false);',
+    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      initMarkdownFields();\n      applyLayoutMode();\n      bindEvents();\n      showStartScreen(false);',
     `return {
       FORMAT_ID,
       SCHEMA_VERSION,
@@ -34,6 +34,8 @@ const instrumented =
       parseAndLoadJsonText,
       serializeEnvelope,
       computeDerived,
+      renderMarkdown,
+      renderMarkdownLine,
       ensureReadWritePermission,
       writeToHandle
     };`
@@ -337,6 +339,53 @@ await test('Sample character (samples/lyra-vance.json) loads cleanly and covers 
   const resaved = api.serializeEnvelope(c, loaded.preservedEnvelope);
   assert.equal(resaved.schemaVersion, api.SCHEMA_VERSION);
   assert.deepEqual(resaved.character, c, 'Sample round-trips with zero drift');
+});
+
+// 7. Markdown rendering & XSS safety checks
+await test('Markdown renderer supports headings, emphasis, lists, quotes, code, links, and escapes XSS', () => {
+  const md = [
+    '### Feats',
+    '- **Alert** — +5 *initiative*, ~~old~~, ***crit***',
+    '• Legacy bullet with `1d8+*mod*` and sleight_of_hand',
+    '1. First step',
+    '2. Second step',
+    '> Wise quote',
+    '---',
+    '[Docs](https://example.com/a_b) and [Bad](javascript:alert(1))',
+    '<script>alert("xss")</script>'
+  ].join('\n');
+
+  const out = api.renderMarkdown(md);
+  assert.ok(out.includes('<h3>Feats</h3>'));
+  assert.ok(out.includes('<strong>Alert</strong>'));
+  assert.ok(out.includes('<em>initiative</em>'));
+  assert.ok(out.includes('<del>old</del>'));
+  assert.ok(out.includes('<strong><em>crit</em></strong>'));
+  assert.ok(out.includes('<code>1d8+*mod*</code>'));
+  assert.ok(out.includes('sleight_of_hand'), 'Underscores inside identifiers stay untouched');
+  assert.ok(out.includes('<ul><li>') && out.includes('Legacy bullet'));
+  assert.ok(out.includes('<ol><li>First step</li><li>Second step</li></ol>'));
+  assert.ok(out.includes('<blockquote>Wise quote</blockquote>'));
+  assert.ok(out.includes('<hr>'));
+  assert.ok(out.includes('<a href="https://example.com/a_b" target="_blank" rel="noopener noreferrer">Docs</a>'));
+  assert.ok(!out.includes('href="javascript:'), 'Blocks javascript: URLs');
+  assert.ok(!out.includes('<script>') && out.includes('&lt;script&gt;'), 'Escapes raw HTML tags');
+  assert.equal(api.renderMarkdown('   \n  '), '');
+
+  // Optional data-src-line tracking for click-to-line editing
+  const withLines = api.renderMarkdown('### Title\n- One\n- Two', true);
+  assert.ok(withLines.includes('data-src-line="0"'));
+  assert.ok(withLines.includes('data-src-line="1"'));
+  assert.ok(withLines.includes('data-src-line="2"'));
+
+  // Obsidian-style single-line Live Preview rendering
+  assert.ok(api.renderMarkdownLine('## Arcana').includes('md-l-h2'));
+  assert.ok(api.renderMarkdownLine('- **Shield**').includes('md-l-bullet') && api.renderMarkdownLine('- **Shield**').includes('<strong>Shield</strong>'));
+  assert.ok(api.renderMarkdownLine('2. Step').includes('md-l-num') && api.renderMarkdownLine('2. Step').includes('2.'));
+  assert.ok(api.renderMarkdownLine('> Quote').includes('md-l-quote'));
+  assert.equal(api.renderMarkdownLine('---'), '<hr>');
+  assert.ok(api.renderMarkdownLine('   ').includes('md-l-blank'));
+  assert.ok(!api.renderMarkdownLine('<img onerror=alert(1)>').includes('<img'));
 });
 
 console.log(`\nAll ${passed} tests passed.`);
