@@ -34,10 +34,10 @@ Served directly from the root of `main` at [https://nick-kraus.github.io/5echar/
   - In **Chrome / Edge / Brave / Opera**, opening a file with **Open Character File** links its file handle so **Save** and **`Ctrl+S`** overwrite that exact file in place (after granting permission). For a brand-new character, the first Save prompts where to save once (defaulting to `.5echar`) and links that file for all future saves.
   - In **Firefox / Safari / mobile**, Save automatically falls back to downloading a `.5echar` file.
 - **Download Copy**: Always downloads a separate `.5echar` backup copy regardless of browser or linked file.
-- **Print / PDF**: Prints **all 3 pages** (`Stats & Combat`, `Bio & Details`, `Spellcasting`) as crisp US Letter portrait sheets matching the official fillable PDF, with native-PDF Markdown rendering and equal-height columns.
+- **Print / PDF**: Prints core Pages 1–3 (`Stats & Combat`, `Bio & Details`, `Spellcasting`) as crisp US Letter portrait sheets matching the official fillable PDF, with native-PDF Markdown rendering and equal-height columns, plus optional **Companions** and **Notes** appendix pages automatically when non-empty.
 
 ### Bio & Details (Page 2)
-Switch between **Stats & Combat**, **Bio & Details**, and **Spellcasting** using the tabs in the top bar:
+Switch between **Stats & Combat**, **Bio & Details**, **Spellcasting**, **Companions**, and **Notes** using the tabs in the top bar:
 - **Header**: Synced Character Name + Age, Height, Weight, Eyes, Skin, Hair.
 - **Left Column**: Character Appearance (text + optional compressed portrait upload) and Character Backstory.
 - **Right Column**: Allies & Organizations (with inset Organization Name & optional compressed Symbol upload), Additional Features & Traits, and Treasure.

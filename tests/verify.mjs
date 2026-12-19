@@ -1358,4 +1358,77 @@ await test('Refresh session snapshot round-trips state, active tab, dirty flag, 
   assert.equal(api.parseSessionSnapshot('{}'), null);
 });
 
+await test('Static lint guards: balanced CSS comments/braces, defined CSS vars, unique IDs and function names', () => {
+  const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+  assert.ok(styleMatch, '<style> block must exist in index.html');
+  const style = styleMatch[1];
+
+  // 1. Balanced CSS comments (no stray */ or unclosed /*)
+  let inComment = false;
+  const badComments = [];
+  style.split('\n').forEach((line, i) => {
+    let pos = 0;
+    while (pos < line.length) {
+      if (!inComment) {
+        const open = line.indexOf('/*', pos);
+        const close = line.indexOf('*/', pos);
+        if (close !== -1 && (open === -1 || close < open)) {
+          badComments.push(`stray */ at style line ${i + 1}`);
+          pos = close + 2;
+        } else if (open !== -1) {
+          inComment = true;
+          pos = open + 2;
+        } else {
+          break;
+        }
+      } else {
+        const close = line.indexOf('*/', pos);
+        if (close !== -1) {
+          inComment = false;
+          pos = close + 2;
+        } else {
+          break;
+        }
+      }
+    }
+  });
+  assert.equal(inComment, false, 'Unclosed CSS comment in <style>');
+  assert.deepEqual(badComments, []);
+
+  // 2. Balanced CSS braces (ignoring comments)
+  const styleNoComments = style.replace(/\/\*[\s\S]*?\*\//g, '');
+  let braceDepth = 0;
+  for (const ch of styleNoComments) {
+    if (ch === '{') braceDepth++;
+    else if (ch === '}') {
+      braceDepth--;
+      assert.ok(braceDepth >= 0, 'Unexpected closing } in <style>');
+    }
+  }
+  assert.equal(braceDepth, 0, 'Unclosed { in <style>');
+
+  // 3. All referenced CSS custom properties var(--...) are defined
+  const definedVars = new Set([...styleNoComments.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)].map(m => m[1]));
+  const usedVars = [...styleNoComments.matchAll(/var\((--[a-zA-Z0-9-]+)/g)].map(m => m[1]);
+  const undefinedVars = [...new Set(usedVars.filter(v => !definedVars.has(v)))];
+  assert.deepEqual(undefinedVars, [], `Undefined CSS variables: ${undefinedVars.join(', ')}`);
+
+  // 4. Zero duplicate HTML id attributes
+  const bodyNoStyle = htmlWithoutScript.replace(/<style>[\s\S]*?<\/style>/, '');
+  const idCounts = new Map();
+  for (const m of bodyNoStyle.matchAll(/\bid="([^"]+)"/g)) {
+    idCounts.set(m[1], (idCounts.get(m[1]) || 0) + 1);
+  }
+  const dupIds = [...idCounts.entries()].filter(([, c]) => c > 1).map(([id]) => id);
+  assert.deepEqual(dupIds, [], `Duplicate HTML IDs: ${dupIds.join(', ')}`);
+
+  // 5. Zero duplicate top-level JS function declarations
+  const fnCounts = new Map();
+  for (const m of script.matchAll(/^[ \t]{6}(?:async\s+)?function\s+([a-zA-Z0-9_$]+)\s*\(/gm)) {
+    fnCounts.set(m[1], (fnCounts.get(m[1]) || 0) + 1);
+  }
+  const dupFns = [...fnCounts.entries()].filter(([, c]) => c > 1).map(([name]) => name);
+  assert.deepEqual(dupFns, [], `Duplicate top-level JS functions: ${dupFns.join(', ')}`);
+});
+
 console.log(`\nAll ${passed} tests passed.`);

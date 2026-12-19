@@ -1098,7 +1098,7 @@
       gap: 7px;
     }
 
-    /* Hide browser number spinners inside framed stat boxes for crisp centering */
+    /* Hide browser number spinners inside framed stat boxes & compact numeric inputs */
     .big-input,
     .hp-main-input,
     .hd-current-input,
@@ -1106,19 +1106,54 @@
     .ability-score-oval input,
     .coin-box input,
     .hp-max-line input {
-      -moz-appearance: textfield;
-      appearance: textfield;
       border: none !important;
       background: transparent !important;
+    }
+    .big-input,
+    .hp-main-input,
+    .hd-current-input,
+    .hd-total-line input,
+    .ability-score-oval input,
+    .coin-box input,
+    .hp-max-line input,
+    .spell-slots-total input,
+    .spell-prep-override-wrap input,
+    .pact-magic-field input,
+    .prof-override input,
+    .hp-helper-row input,
+    .comp-hp-row input,
+    .comp-ab input {
+      -moz-appearance: textfield;
+      appearance: textfield;
     }
     .big-input::-webkit-inner-spin-button,
     .big-input::-webkit-outer-spin-button,
     .hp-main-input::-webkit-inner-spin-button,
     .hp-main-input::-webkit-outer-spin-button,
+    .hd-current-input::-webkit-inner-spin-button,
+    .hd-current-input::-webkit-outer-spin-button,
+    .hd-total-line input::-webkit-inner-spin-button,
+    .hd-total-line input::-webkit-outer-spin-button,
     .ability-score-oval input::-webkit-inner-spin-button,
     .ability-score-oval input::-webkit-outer-spin-button,
     .coin-box input::-webkit-inner-spin-button,
-    .coin-box input::-webkit-outer-spin-button {
+    .coin-box input::-webkit-outer-spin-button,
+    .hp-max-line input::-webkit-inner-spin-button,
+    .hp-max-line input::-webkit-outer-spin-button,
+    .spell-slots-total input::-webkit-inner-spin-button,
+    .spell-slots-total input::-webkit-outer-spin-button,
+    .spell-prep-override-wrap input::-webkit-inner-spin-button,
+    .spell-prep-override-wrap input::-webkit-outer-spin-button,
+    .pact-magic-field input::-webkit-inner-spin-button,
+    .pact-magic-field input::-webkit-outer-spin-button,
+    .prof-override input::-webkit-inner-spin-button,
+    .prof-override input::-webkit-outer-spin-button,
+    .hp-helper-row input::-webkit-inner-spin-button,
+    .hp-helper-row input::-webkit-outer-spin-button,
+    .comp-hp-row input::-webkit-inner-spin-button,
+    .comp-hp-row input::-webkit-outer-spin-button,
+    .comp-ab input::-webkit-inner-spin-button,
+    .comp-ab input::-webkit-outer-spin-button {
       -webkit-appearance: none;
       margin: 0;
     }
@@ -1632,13 +1667,6 @@
       font-weight: 700;
       font-size: 11px;
       padding: 1px 2px;
-      -moz-appearance: textfield;
-      appearance: textfield;
-    }
-    .spell-slots-total input::-webkit-inner-spin-button,
-    .spell-slots-total input::-webkit-outer-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
     }
     .spell-slot-pips {
       display: flex;
@@ -1914,13 +1942,6 @@
       padding: 2px 4px;
       font-size: 10.5px;
       text-align: center;
-      appearance: textfield;
-      -moz-appearance: textfield;
-    }
-    .spell-prep-override-wrap input::-webkit-outer-spin-button,
-    .spell-prep-override-wrap input::-webkit-inner-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
     }
     .pact-magic-bar {
       display: flex;
@@ -1975,13 +1996,6 @@
       text-align: center;
       font-size: 11px;
       font-weight: 700;
-      appearance: textfield;
-      -moz-appearance: textfield;
-    }
-    .pact-magic-field input::-webkit-outer-spin-button,
-    .pact-magic-field input::-webkit-inner-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
     }
     .pact-magic-pips {
       display: inline-flex;
@@ -2134,7 +2148,7 @@
     }
 
     /* =========================================================================
-       8. PRINT / PDF STYLESHEET (EXACT 2-PAGE US LETTER CLASSIC 5E LAYOUT)
+       8. PRINT / PDF STYLESHEET (US LETTER CLASSIC 5E LAYOUT + SMART APPENDICES)
        ========================================================================= */
     @media print {
       @page { size: letter portrait; margin: 0.25in; }
@@ -2874,13 +2888,6 @@
       font-size: 10.5px;
       padding: 0 3px;
       height: 18px;
-      -moz-appearance: textfield;
-      appearance: textfield;
-    }
-    .prof-override input::-webkit-outer-spin-button,
-    .prof-override input::-webkit-inner-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
     }
     .prof-override .btn-xs {
       padding: 0 3px;
@@ -4026,13 +4033,6 @@
       padding: 3px 5px;
       text-align: center;
       background: var(--bg-input);
-      -moz-appearance: textfield;
-      appearance: textfield;
-    }
-    .hp-helper-row input::-webkit-outer-spin-button,
-    .hp-helper-row input::-webkit-inner-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
     }
     .hp-helper-btn-act {
       flex: 1 1 0;
@@ -4652,13 +4652,6 @@
       width: 42px;
       text-align: center;
       padding: 2px 2px;
-      -moz-appearance: textfield;
-      appearance: textfield;
-    }
-    .comp-hp-row input::-webkit-outer-spin-button,
-    .comp-hp-row input::-webkit-inner-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
     }
     .comp-hp-step {
       width: 18px;
@@ -4718,13 +4711,6 @@
       font-size: 10.5px;
       padding: 1px 2px;
       background: var(--bg-input);
-      -moz-appearance: textfield;
-      appearance: textfield;
-    }
-    .comp-ab input::-webkit-outer-spin-button,
-    .comp-ab input::-webkit-inner-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
     }
     .comp-meta-grid {
       display: flex;
