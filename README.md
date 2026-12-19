@@ -12,6 +12,12 @@ Fillable PDF character sheets are fragile, viewers handle form updates inconsist
 
 Open `index.html` in a browser, or use the hosted page above. From the hosted page, use Menu -> **Download Offline App** to save a standalone `5echar.html` copy. Click **Load Sample Character (Lyra Vance)** on the start screen to try every feature against an SRD 5.1 character (`samples/lyra-vance.5echar`).
 
+Run a local dev server on `http://localhost:8000/` (needed for testing Dropbox sign-in locally):
+
+```sh
+node scripts/dev-server.mjs
+```
+
 Run the regression suite (Node.js required; not needed for use):
 
 ```sh
@@ -25,6 +31,7 @@ node tests/verify.mjs
 - **Shortcuts**: `Ctrl+S` save, `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z`) undo/redo up to 50 steps outside text inputs, `D` toggle dice drawer, `M` toggle global modifiers, `ArrowLeft`/`ArrowRight` switch focused tabs, `Escape` close popovers and modals.
 - **Markdown**: Multi-line fields and Notes use single-line live preview (only the active line shows raw syntax). Supports headings, emphasis, lists, clickable `- [ ]` / `- [x]` checklists, `[[Note Title]]` internal links, and Menu -> **Export Notes (.zip)** to download all notes as a zipped folder of `.md` files.
 - **Sharing**: Menu -> **Share...** packs the character into a `#s=` deflate-compressed URL fragment (using the hosted GitHub Pages URL when run from `file://`) or opens the native file share sheet when supported.
+- **Dropbox sync**: Menu -> **Dropbox...** (or **Open from Dropbox** on the start screen) connects via OAuth 2.0 PKCE to your isolated `/Apps/5echar/` folder on HTTPS or `http://localhost:8000/`. Once linked, `Ctrl+S` overwrites the Dropbox file directly in any browser.
 - **Printing**: `Ctrl+P` outputs Pages 1–3 on US Letter portrait sheets and appends Companions and Notes only when non-empty.
 - **In-app guide**: Menu -> **How to Use & Guide** documents automatic calculations, dice formulas, rests, and Markdown syntax.
 - **File format (`schemaVersion: 11`)**: Canonical inputs only; derived stats and active Global Modifiers recalculate on load. Older `v1`–`v10` saves migrate forward automatically, and unrecognized keys or newer schema versions survive round-trips intact.
@@ -36,4 +43,5 @@ node tests/verify.mjs
 - **Refresh state is tab-scoped**: Refresh survival uses `sessionStorage` plus an `IndexedDB` file-handle pointer (no persistent browser database). Closing the tab drops unsaved session state, and Chromium prompts to reconnect the file handle after a browser restart.
 - **Share links drop images**: Embedded portrait and organization symbol images are stripped from `#s=` URLs to keep links manageable; use **Download Copy** or native **Share File** to keep images.
 - **Print edge cases**: Designed for US Letter portrait. Very long 3-class headers or 3-die Hit Dice strings (such as `2d10 + 5d6 + 2d8`) clip slightly inside their Page 1 boxes.
-- **Scope gaps**: Targets D&D 5e (2014) only. Cloud storage sync (Google Drive/Dropbox), structured inventory/encumbrance tracking, and guided level-up are not implemented yet.
+- **Dropbox requires HTTPS or localhost**: OAuth sign-in cannot run from `file://`. Dropbox sign-in stays remembered in this browser via `IndexedDB` until you click **Disconnect** (character sheets are never stored in browser storage).
+- **Scope gaps**: Targets D&D 5e (2014) only. Google Drive/OneDrive sync, structured inventory/encumbrance tracking, and guided level-up are not implemented yet.

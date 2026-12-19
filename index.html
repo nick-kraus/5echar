@@ -504,6 +504,13 @@
       color: var(--text-muted);
     }
 
+    .choice-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
     .create-form {
       display: flex;
       flex-direction: column;
@@ -2815,6 +2822,7 @@
       .mod-eff-display.ability-score-eff { font-size: 8.5pt !important; width: 26px !important; }
       .rest-modal-backdrop { display: none !important; }
       .share-modal-backdrop { display: none !important; }
+      .dropbox-modal-backdrop { display: none !important; }
       .hd-rest-btn { display: none !important; }
       .hp-helper-btn,
       .hp-helper-popover,
@@ -4418,6 +4426,143 @@
       flex-direction: column;
       overflow: hidden;
     }
+
+    .dropbox-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 16, 10, 0.52);
+      z-index: 72;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .dropbox-modal-backdrop.hidden { display: none; }
+    .dropbox-modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      background: var(--bg-card);
+      border: 2px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .dropbox-account-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      font-size: 12px;
+    }
+    .dropbox-account-text {
+      color: var(--text-main);
+      font-weight: 600;
+      min-width: 0;
+      word-break: break-word;
+    }
+    .dropbox-account-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .dropbox-save-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dropbox-save-row input[type="text"] {
+      flex: 1 1 200px;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 6px 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-main);
+    }
+    .dropbox-file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .dropbox-file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 9px;
+    }
+    .dropbox-file-row.is-active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .dropbox-file-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .dropbox-file-name {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      overflow-wrap: anywhere;
+    }
+    .dropbox-file-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .dropbox-status-msg {
+      font-size: 12px;
+      line-height: 1.4;
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-main);
+    }
+    .dropbox-status-msg.hidden { display: none; }
+    .dropbox-status-msg.error {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+      color: var(--error);
+    }
+    .dropbox-status-msg.warning {
+      background: var(--warning-bg);
+      border-color: var(--warning-border);
+      color: var(--warning);
+    }
+    .dropbox-section-view {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .dropbox-section-view.hidden { display: none; }
+    .dropbox-save-section {
+      border-top: 1px dashed var(--border-strong);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dropbox-save-section.hidden { display: none; }
     .share-link-row {
       display: flex;
       gap: 6px;
@@ -5378,6 +5523,7 @@
           <button type="button" class="menu-item primary" id="btnSaveJson" role="menuitem" title="Overwrite opened file in place (Ctrl+S)"><span>Save</span><span class="menu-item-hint">Ctrl+S</span></button>
           <button type="button" class="menu-item" id="btnDownloadJson" role="menuitem" title="Download a separate .5echar copy"><span>Download Copy</span></button>
           <button type="button" class="menu-item" id="btnOpenShare" role="menuitem" title="Create a shareable link or send the character file"><span>Share…</span></button>
+          <button type="button" class="menu-item" id="btnOpenDropbox" role="menuitem" title="Open or save character files in your Dropbox App folder"><span>Dropbox…</span></button>
           <div class="menu-divider" role="separator"></div>
           <button type="button" class="menu-item" id="btnExportNotesZip" role="menuitem" title="Download all notes as a zipped folder of Markdown files"><span>Export Notes (.zip)</span></button>
           <button type="button" class="menu-item" id="btnPrint" role="menuitem"><span>Print / PDF</span><span class="menu-item-hint">Ctrl+P</span></button>
@@ -5420,7 +5566,10 @@
               <h2>Open Character File</h2>
               <p>Open a saved <code>.5echar</code> file to pick up where you left off.</p>
             </div>
-            <button type="button" class="btn" id="btnStartLoad">Open Character File</button>
+            <div class="choice-actions">
+              <button type="button" class="btn" id="btnStartLoad">Open Character File</button>
+              <button type="button" class="btn" id="btnStartDropbox">Open from Dropbox</button>
+            </div>
           </div>
         </div>
         <div class="start-sample-bar">
@@ -6091,6 +6240,7 @@
           <li><strong>Download Copy:</strong> Saves a separate <code>.5echar</code> file without changing which file you have linked.</li>
           <li><strong>Refresh safety:</strong> Reloading the tab keeps your character, active page, and unsaved edits. Closing the tab drops unsaved work. After a browser restart, Chrome asks once to reconnect your linked file before writing to it.</li>
           <li><strong>Share Links (Menu → Share…):</strong> Packs a snapshot of your character into a clickable link. Future edits won't update old links. Links omit uploaded portraits and faction emblems to stay short, so use <strong>Download Copy</strong> or native <strong>Share File</strong> when you want images included.</li>
+          <li><strong>Dropbox Sync (Menu → Dropbox…):</strong> Connects to your own isolated <code>/Apps/5echar/</code> folder in Dropbox when using the hosted site or <code>http://localhost:8000/</code>. Once signed in, this browser remembers your Dropbox connection until you click Disconnect, and <code>Ctrl+S</code> overwrites the linked file directly in every browser.</li>
           <li><strong>Offline Copy (Menu → Download Offline App):</strong> Saves a standalone <code>5echar.html</code> file to your computer. Double-click it anytime to run the full sheet with no internet connection.</li>
           <li><strong>Printing (<code>Ctrl+P</code>):</strong> Formats Stats &amp; Combat, Bio &amp; Details, and Spellcasting onto US Letter portrait pages. Companions and Notes only print when they have entries.</li>
           <li><strong>Notes Backup (Menu → Export Notes (.zip)):</strong> Downloads a zipped folder with one <code>.md</code> file per note, including title, tag, and date headers at the top.</li>
@@ -6509,6 +6659,58 @@
     </div>
   </div>
 
+  <!-- Dropbox App Folder Sync Modal (OAuth 2.0 PKCE, screen only) -->
+  <div class="dropbox-modal-backdrop hidden no-print" id="dropboxModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="dropboxModalTitle">
+    <div class="dropbox-modal">
+      <div class="status-modal-head">
+        <h2 id="dropboxModalTitle">Dropbox Sync</h2>
+        <button type="button" class="btn btn-xs" id="btnCloseDropboxModal" aria-label="Close Dropbox modal">×</button>
+      </div>
+      <div class="status-modal-body">
+        <div class="dropbox-status-msg hidden" id="dropboxModalStatus" role="status"></div>
+
+        <div id="dropboxUnsupportedView" class="hidden">
+          <div class="dropbox-status-msg warning">
+            Dropbox sign-in requires the hosted site (<code>https://nick-kraus.github.io/5echar/</code>) or the local dev server (<code>http://localhost:8000/</code>). OAuth cannot run from a <code>file://</code> page.
+          </div>
+        </div>
+
+        <div id="dropboxDisconnectedView" class="dropbox-section-view hidden">
+          <p class="share-meta" style="margin:0;">
+            Connects only to your isolated <code>/Apps/5echar/</code> folder in Dropbox. Your other Dropbox files stay private.
+          </p>
+          <div>
+            <button type="button" class="btn btn-sm btn-primary" id="btnDropboxConnect">Connect Dropbox</button>
+          </div>
+        </div>
+
+        <div id="dropboxConnectedView" class="dropbox-section-view hidden" style="gap:12px;">
+          <div class="dropbox-account-bar">
+            <span class="dropbox-account-text" id="dropboxAccountText">Connected to Dropbox</span>
+            <div class="dropbox-account-actions">
+              <button type="button" class="btn btn-xs" id="btnDropboxRefresh">Refresh</button>
+              <button type="button" class="btn btn-xs btn-ghost" id="btnDropboxDisconnect" style="color:var(--accent);">Disconnect</button>
+            </div>
+          </div>
+
+          <div id="dropboxSaveSection" class="dropbox-save-section">
+            <div class="status-section-title"><span>Save Current Character</span></div>
+            <div class="dropbox-save-row">
+              <input type="text" id="dropboxSaveNameInput" placeholder="character.5echar" aria-label="Dropbox filename" />
+              <button type="button" class="btn btn-sm btn-primary" id="btnDropboxSaveCurrent">Save to Dropbox</button>
+            </div>
+            <div class="share-meta" id="dropboxLinkedHint">Saves a <code>.5echar</code> file into your Dropbox App folder.</div>
+          </div>
+
+          <div style="border-top:1px dashed var(--border-strong);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+            <div class="status-section-title"><span>Saved Characters in Dropbox</span></div>
+            <div class="dropbox-file-list" id="dropboxFilesList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script type="application/json" id="embeddedSampleData">{"format":"dnd5e-character-sheet","schemaVersion":11,"appVersion":"1.11.0","savedAt":"2026-12-19T10:30:00.000Z","character":{"name":"Lyra Vance","playerName":"Sample Player","classes":[{"name":"Fighter","level":2},{"name":"Wizard","level":5},{"name":"Warlock","level":2}],"background":"Sage","race":"High Elf","alignment":"NG","xp":64500,"inspiration":true,"proficiencyBonusOverride":null,"abilities":{"str":8,"dex":16,"con":14,"int":18,"wis":12,"cha":14},"savingThrows":{"str":true,"dex":false,"con":true,"int":false,"wis":false,"cha":false},"savingThrowOverrides":{},"skills":{"acrobatics":1,"animal_handling":0,"arcana":1,"athletics":0,"deception":0,"history":1,"insight":0,"intimidation":0,"investigation":2,"medicine":0,"nature":0,"perception":1,"performance":0,"persuasion":0,"religion":0,"sleight_of_hand":0,"stealth":1,"survival":0},"skillOverrides":{"perception":6},"otherProficiencies":"**Armor:** Light, Medium, Heavy, Shields\n**Weapons:** Simple, Martial\n**Tools:** Calligrapher's Supplies\n**Languages:** Common, Elvish, Draconic, Sylvan","combat":{"ac":18,"initiativeOverride":5,"speed":"30 ft","hpMax":62,"hpCurrent":48,"hpTemp":6,"hitDiceTotal":"2d10 + 5d6 + 2d8","hitDiceCurrent":"1d10 + 4d6 + 2d8","deathSaves":{"successes":2,"failures":1}},"attacks":[{"name":"Rapier +1","atkBonus":"+8","damageType":"1d8+4 piercing"},{"name":"Longbow","atkBonus":"+7","damageType":"1d8+3 piercing"},{"name":"Fire Bolt","atkBonus":"+9","damageType":"2d10 fire"},{"name":"Eldritch Blast","atkBonus":"+7","damageType":"2 × (1d10) force"},{"name":"Magic Missile","atkBonus":"Auto","damageType":"3 × (1d4+1) force"}],"attacksNotes":"**Dueling:** +2 melee damage (one-handed).\n**Wand of the War Mage +1:** +1 spell attacks *(INT override +9)*.\n*Reaction:* `Shield` (+5 AC) · `Counterspell` (60 ft).","currency":{"cp":15,"sp":40,"ep":5,"gp":125,"pp":2},"equipment":"- **Breastplate** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- **Rapier +1** (*finesse*)\n- **Wand of the War Mage +1** (*attuned*)\n- **Wand of Magic Missiles** (`5/7` chg)\n- **Ring of Protection** (*attuned*)\n- Spellbook & Component Pouch\n- 2× Potion of Healing","personality":{"traits":"I analyze every battlefield like a chessboard before drawing my blade.","ideals":"Knowledge and discipline together can protect the innocent.","bonds":"My academy mentor vanished seeking an ancient Netherese vault.","flaws":"I sometimes overthink simple problems and hesitate to act."},"featuresAndTraits":"### High Elf\n- **Darkvision** 60 ft · **Fey Ancestry** · **Trance** (4 hr)\n\n### Fighter 2\n- **Dueling** (+2 melee dmg, 1-hand)\n- **Second Wind** (`1d10+2`, SR) · **Action Surge** (SR)\n\n### Wizard 5 (Evocation)\n- **Arcane Recovery** (3 lvls, LR)\n- **Sculpt Spells** — spare allies in Evocation AoEs\n\n### Warlock 2 (The Fiend)\n- **Pact Magic** — 2× Lv 1 slots (SR)\n- **Dark One's Blessing** — +4 temp HP on kill\n- **Invocations:** *Agonizing Blast*, *Detect Magic* sight","details":{"age":"118","height":"5'7\"","weight":"132 lb","eyes":"Amber","skin":"Fair","hair":"Silver-blonde","appearance":"Wears a neatly tailored **slate-blue surcoat** over her breastplate, with her spellbook chained at her hip, a silver-inlaid rapier on one side, and a glowing obsidian wand at her belt.","portrait":"data:image/jpeg;base64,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","backstory":"### Evereska & the Academy\nTrained initially in the ceremonial bladeschools of **Evereska**, Lyra grew impatient with purely defensive drills and enrolled at a cosmopolitan arcane college to study evocation and battlefield control.\n\n### The Missing Mentor\nWhen her mentor **Archmage Seren** vanished while charting an ancient *Netherese vault*, Lyra struck a desperate fiendish bargain for the power to trace his last steps and bring him home.\n\n> \"Prepare the board before the first blade is drawn.\"","allies":"- **Order of the Gilded Quill** — academy scholars\n- **Captain Maeve Harlan** — Phandalin town watch\n- **Barnaby** — anxious owlbear-loving cartographer","organizationName":"The Harpers","organizationSymbol":"data:image/jpeg;base64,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","additionalFeatures":"**Researcher (Sage):** When you attempt to learn or recall lore, if you do not know that information, you often know where and from whom you can obtain it.\n\n---\n\n- **Downtime Progress:** Translating Netherese Ledger (`14 / 30` hours)\n- **Attunement (2 / 3):** *Ring of Protection*, *Wand of the War Mage +1*","treasure":"- **Signet ring** of the Gilded Quill (50 gp)\n- **Carved jade astrolabe** (120 gp)\n- Sealed letter of introduction from Archmage Seren\n- 2× blue quartz gemstones (10 gp each)\n- 25 gp pouch of gold dust (*Arcane Lock*)"},"spellcasting":{"className":"Wizard / Warlock","ability":"int","saveDcOverride":null,"attackBonusOverride":null,"preparedMaxOverride":null,"pactMagic":{"slotLevel":1,"slotsTotal":2,"slotsExpended":1},"cantrips":[{"name":"Fire Bolt","school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"Make a ranged spell attack at a creature or object within range. On a hit, the target takes **1d10 fire damage** (flammable unattended objects ignite).\n\n- **5th level:** `2d10` · **11th:** `3d10` · **17th:** `4d10`"},{"name":"Ray of Frost","school":"Evocation","castingTime":"1 action","range":"60 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"A frigid beam strikes toward a creature in range. Make a ranged spell attack; on a hit, it takes **1d8 cold damage** and its speed drops by **10 feet** until the start of your next turn.\n\n- **5th level:** `2d8` · **11th:** `3d8` · **17th:** `4d8`"},{"name":"Mage Hand","school":"Conjuration","castingTime":"1 action","range":"30 feet","components":"V, S","duration":"1 minute","ritual":false,"concentration":false,"materialCost":"","description":"Create a floating spectral hand that lasts until dismissed or moved more than 30 feet from you. As an action, move it up to 30 feet to manipulate objects, open unlocked containers, or pour out a vial (max **10 pounds**). It cannot attack, activate magic items, or carry more than 10 lb."},{"name":"Eldritch Blast","school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"A beam of crackling energy streaks toward a creature within range. Make a ranged spell attack for **`1d10` force damage**.\n\n- **5th level:** 2 beams · **11th:** 3 beams · **17th:** 4 beams"}],"levels":{"1":{"slotsTotal":4,"slotsExpended":1,"spells":[{"name":"Shield","prepared":true,"school":"Abjuration","castingTime":"1 reaction","range":"Self","components":"V, S","duration":"1 round","ritual":false,"concentration":false,"materialCost":"","description":"Cast when hit by an attack or targeted by *magic missile*. Until the start of your next turn, gain a **+5 bonus to AC** (including against the triggering attack) and take **no damage from *magic missile***."},{"name":"Magic Missile","prepared":true,"school":"Evocation","castingTime":"1 action","range":"120 feet","components":"V, S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"Create **3 glowing darts** of magical force. Each strikes a creature of your choice that you can see automatically for **`1d4 + 1` force damage**.\n\n*At Higher Levels:* +1 dart per slot level above 1st."},{"name":"Feather Fall","prepared":true,"school":"Transmutation","castingTime":"1 reaction","range":"60 feet","components":"V, M (a small feather or piece of down)","duration":"1 minute","ritual":false,"concentration":false,"materialCost":"","description":"Choose up to **5 falling creatures** within range. Their rate of descent slows to **60 feet per round** until the spell ends. If a creature lands before the spell ends, it takes no falling damage and lands on its feet."},{"name":"Find Familiar","prepared":false,"school":"Conjuration","castingTime":"1 hour","range":"10 feet","components":"V, S, M (10 gp charcoal, incense, herbs)","duration":"Instantaneous","ritual":true,"concentration":false,"materialCost":"10 gp charcoal, incense, herbs","description":"Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you. See [[Session 1 — Road to Phandalin]]."},{"name":"Detect Magic","prepared":false,"school":"Divination","castingTime":"1 action","range":"Self","components":"V, S","duration":"Concentration, up to 10 minutes","ritual":true,"concentration":true,"materialCost":"","description":"Sense the presence of magic within **30 feet**. As an action, see a faint aura around any visible creature or object bearing magic and learn its school of magic, if any.\n\n*Blocked by:* 1 ft of stone, 1 in of common metal, thin lead, or 3 ft of wood/dirt."}]},"2":{"slotsTotal":3,"slotsExpended":1,"spells":[{"name":"Misty Step","prepared":true,"school":"Conjuration","castingTime":"1 bonus action","range":"Self","components":"V","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"Briefly surrounded by silvery mist, you teleport up to **30 feet** to an unoccupied space that you can see."},{"name":"Web","prepared":true,"school":"Conjuration","castingTime":"1 action","range":"60 feet","components":"V, S, M (a bit of spiderweb)","duration":"Concentration, up to 1 hour","ritual":false,"concentration":true,"materialCost":"","description":"Fill a **20-foot cube** with sticky webs (difficult terrain, lightly obscured). Creatures starting or entering must make a **DEX save** or become **restrained** (STR check to break free). Webs are flammable (`2d4 fire`)."},{"name":"Invisibility","prepared":true,"school":"Illusion","castingTime":"1 action","range":"Touch","components":"V, S, M (eyelash encased in gum arabic)","duration":"Concentration, up to 1 hour","ritual":false,"concentration":true,"materialCost":"","description":"A creature you touch becomes **invisible** until the spell ends (anything it wears or carries is invisible as well). Ends early if the target attacks or casts a spell.\n\n*At Higher Levels:* +1 target per slot level above 2nd."},{"name":"Arcane Lock","prepared":false,"school":"Abjuration","castingTime":"1 action","range":"Touch","components":"V, S, M (25 gp gold dust, consumed)","duration":"Until dispelled","ritual":false,"concentration":false,"materialCost":"25 gp gold dust","description":"Touch a closed door, window, gate, chest, or entryway to lock it magically. You and designated creatures can open it normally; the **DC** to break or pick it increases by **10**."}]},"3":{"slotsTotal":2,"slotsExpended":0,"spells":[{"name":"Fireball","prepared":true,"school":"Evocation","castingTime":"1 action","range":"150 feet","components":"V, S, M (bat guano and sulfur)","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"Each creature in a **20-foot-radius sphere** makes a **DEX save**: **`8d6` fire damage** on a failure, or half as much on a success. Ignites flammable unattended objects.\n\n*At Higher Levels:* `+1d6` per slot level above 3rd."},{"name":"Counterspell","prepared":true,"school":"Abjuration","castingTime":"1 reaction","range":"60 feet","components":"S","duration":"Instantaneous","ritual":false,"concentration":false,"materialCost":"","description":"Interrupt a creature you see casting a spell within 60 feet. Spells of **3rd level or lower** fail automatically. For higher-level spells, make an ability check (`DC 10 + spell's level`)."},{"name":"Fly","prepared":true,"school":"Transmutation","castingTime":"1 action","range":"Touch","components":"V, S, M (wing feather from any bird)","duration":"Concentration, up to 10 minutes","ritual":false,"concentration":true,"materialCost":"","description":"Touch a willing creature to grant a **flying speed of 60 feet** for the duration. When the spell ends, the target falls if still aloft unless it can stop the fall.\n\n*At Higher Levels:* +1 target per slot level above 3rd."},{"name":"Tiny Hut","prepared":false,"school":"Evocation","castingTime":"1 minute","range":"Self (10-foot-radius hemisphere)","components":"V, S, M (a small crystal bead)","duration":"8 hours","ritual":true,"concentration":false,"materialCost":"","description":"Create an immobile **10-foot-radius dome** of force around and above you. Up to 9 Medium or smaller creatures fit inside comfortably. Spells, attacks, and outside weather cannot pass through; ends if you leave the dome."}]},"4":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"5":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"6":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"7":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"8":{"slotsTotal":0,"slotsExpended":0,"spells":[]},"9":{"slotsTotal":0,"slotsExpended":0,"spells":[]}}},"status":{"exhaustion":1,"conditions":["poisoned"],"concentration":"Fly"},"resources":[{"id":"res_1","name":"Second Wind","current":1,"max":1,"resetOn":"short","display":"pips"},{"id":"res_2","name":"Action Surge","current":0,"max":1,"resetOn":"short","display":"pips"},{"id":"res_3","name":"Arcane Recovery","current":0,"max":1,"resetOn":"long","display":"pips"},{"id":"res_4","name":"Wand of Magic Missiles","current":5,"max":7,"resetOn":"dawn","display":"counter"}],"companions":[{"id":"cmp_1","name":"Vesper","kind":"Familiar","creatureType":"Tiny fey (owl, CR 0)","ac":11,"hpCurrent":1,"hpMax":1,"speed":"5 ft, fly 60 ft","abilities":{"str":3,"dex":13,"con":8,"int":2,"wis":12,"cha":7},"senses":"Darkvision 120 ft, Passive Perception 13","skills":"Perception +3, Stealth +3","traits":"- **Flyby:** Does not provoke opportunity attacks when flying out of reach.\n- **Keen Hearing and Sight:** Advantage on Perception checks relying on hearing or sight.\n- **Talons:** Melee +3 to hit, reach 5 ft, **1 slashing** damage.\n- [ ] Scout northern ridge before nightfall"},{"id":"cmp_2","name":"Bramble","kind":"Mount","creatureType":"Large beast (riding horse, CR 1/4)","ac":10,"hpCurrent":11,"hpMax":13,"speed":"60 ft","abilities":{"str":16,"dex":10,"con":12,"int":2,"wis":11,"cha":7},"senses":"Passive Perception 10","skills":"","traits":"- **Hooves:** Melee +5 to hit, reach 5 ft, **2d4+3 bludgeoning** damage.\n- **Saddlebags:** Carries extra rations, bedroll, and spare torches.\n- Stabled in [[Phandalin]]"}],"notes":[{"id":"note_1","title":"Session 1 — Road to Phandalin","tag":"Session","date":"2026-12-19","body":"### Summary\nEscorted a supply wagon into [[Phandalin]] and checked in with [[Captain Maeve Harlan]] at the town watch post.\n\n- **Vesper** spotted fresh tracks near the eastern treeline before dusk.\n- Stabled **Bramble** and stocked dry rations plus ink for copying scrolls.\n- Follow up on [[Archmage Seren's Ledger]]."},{"id":"note_2","title":"Archmage Seren's Ledger","tag":"Quest","date":"Ongoing","body":"### Clues Translated (`14 / 30` hours)\n- [x] Decode the outer seal of the **Netherese vault**\n- [ ] Ask **Barnaby** to cross-check older survey maps in [[Phandalin]]\n- [ ] Inspect the northern ridge with *Detect Magic*\n\n> \"When the ink fades, read the margins.\""},{"id":"note_3","title":"Captain Maeve Harlan","tag":"NPC","date":"2026-12-19","body":"**Role:** Town watch captain in [[Phandalin]]\n**Disposition:** Friendly, cautious\n\n- Briefed the party after [[Session 1 — Road to Phandalin]].\n- Offered reward coin for clearing bandits along the northern ridge."},{"id":"note_4","title":"Phandalin","tag":"Location","date":"2026-12-19","body":"Small frontier mining town surrounded by low pine ridges.\n\n- **Key Contact:** [[Captain Maeve Harlan]]\n- **Stables:** Bramble boarded for `5 sp / day`\n- [x] Deliver supply wagon\n- [ ] Resupply potions of healing"}],"modifiers":[{"id":"mod_1","label":"Ring of Protection","enabled":true,"target":"ac","mode":"add","value":1},{"id":"mod_2","label":"Ring of Protection","enabled":true,"target":"allSaves","mode":"add","value":1},{"id":"mod_3","label":"Wand of the War Mage +1","enabled":true,"target":"spellAtk","mode":"add","value":1},{"id":"mod_4","label":"Shield (Spell)","enabled":false,"target":"ac","mode":"add","value":5}]},"extensions":{}}</script>
 
   <!-- =========================================================================
@@ -6531,6 +6733,12 @@
       const APP_VERSION = '1.11.0';
       const PUBLIC_SHARE_URL = 'https://nick-kraus.github.io/5echar/';
       const OFFLINE_APP_FILENAME = '5echar.html';
+      const DROPBOX_APP_KEY = '6w86mlx0ik1le1k';
+      const DROPBOX_TOKEN_KEY = '5echar:dropbox:token:v1';
+      const DROPBOX_OAUTH_KEY = '5echar:dropbox:oauth:v1';
+      const DROPBOX_AUTH_DB_NAME = '5echar-dropbox-v1';
+      const DROPBOX_AUTH_STORE = 'auth';
+      const DROPBOX_AUTH_RECORD_KEY = 'current';
 
       const ABILITIES = [
         { key: 'str', name: 'Strength', abbr: 'STR' },
@@ -8788,6 +8996,7 @@
       let preservedEnvelope = null;
       let currentFileHandle = null;
       let currentFileName = '';
+      let currentDropboxPath = '';
       let currentFileLastModified = 0;
       let sessionTabId = '';
       let isDirty = false;
@@ -9433,7 +9642,8 @@
           activePage: [1, 2, 3, 4, 5].includes(state.activePage) ? state.activePage : 1,
           fileName: String(state.fileName || ''),
           hasHandle: Boolean(state.hasHandle),
-          fileLastModified: Number(state.fileLastModified) || 0
+          fileLastModified: Number(state.fileLastModified) || 0,
+          dropboxPath: String(state.dropboxPath || '')
         };
       }
 
@@ -9449,7 +9659,8 @@
             activePage: [1, 2, 3, 4, 5].includes(obj.activePage) ? obj.activePage : 1,
             fileName: String(obj.fileName || ''),
             hasHandle: Boolean(obj.hasHandle),
-            fileLastModified: Number(obj.fileLastModified) || 0
+            fileLastModified: Number(obj.fileLastModified) || 0,
+            dropboxPath: String(obj.dropboxPath || '')
           };
         } catch {
           return null;
@@ -9479,7 +9690,8 @@
             activePage,
             fileName: currentFileName,
             hasHandle: Boolean(currentFileHandle),
-            fileLastModified: currentFileLastModified
+            fileLastModified: currentFileLastModified,
+            dropboxPath: currentDropboxPath
           });
           if (snap) {
             sessionStorage.setItem(SESSION_KEY, JSON.stringify(snap));
@@ -9503,6 +9715,7 @@
         const prevTabId = sessionTabId;
         sessionTabId = '';
         currentFileLastModified = 0;
+        currentDropboxPath = '';
         try {
           if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(SESSION_KEY);
         } catch { /* ignore */ }
@@ -9637,7 +9850,10 @@
           if (!saved) return false;
 
           sessionTabId = saved.tabId || ensureSessionTabId();
-          applyLoadedJson(saved.rawEnvelope, null, saved.fileName, saved.fileLastModified, { preserveStoredHandle: true });
+          applyLoadedJson(saved.rawEnvelope, null, saved.fileName, saved.fileLastModified, {
+            preserveStoredHandle: true,
+            dropboxPath: saved.dropboxPath || ''
+          });
           if (!character) return false;
 
           setActivePage(saved.activePage);
@@ -9766,7 +9982,10 @@
           return;
         }
         badge.classList.remove('hidden');
-        if (currentFileHandle && currentFileName) {
+        if (currentDropboxPath && currentFileName) {
+          badge.textContent = `Dropbox: ${currentFileName}`;
+          badge.title = `Save (Ctrl+S) will overwrite "${currentDropboxPath}" in your Dropbox App folder`;
+        } else if (currentFileHandle && currentFileName) {
           badge.textContent = currentFileName;
           badge.title = `Save (Ctrl+S) will overwrite "${currentFileName}" in place`;
         } else if (currentFileName) {
@@ -12649,6 +12868,7 @@
         closeStatBreakdown();
         closeRestModal();
         closeShareModal();
+        closeDropboxModal();
         updateUndoRedoButtons();
         $('startChoiceView').classList.toggle('hidden', openCreateForm);
         $('createCharacterForm').classList.toggle('hidden', !openCreateForm);
@@ -12766,6 +12986,12 @@
         if (!character) return;
         const { envelope, jsonText, suggestedName } = buildSerializedJson();
 
+        // 0. Overwrite linked Dropbox file directly (works in every browser on HTTPS / localhost)
+        if (currentDropboxPath) {
+          await saveCurrentCharacterToDropbox(currentDropboxPath);
+          return;
+        }
+
         // 1. Overwrite existing opened file handle directly (like draw.io in Chromium)
         if (currentFileHandle) {
           try {
@@ -12846,6 +13072,7 @@
           preservedEnvelope = result.preservedEnvelope;
           currentFileHandle = handle || null;
           currentFileName = fileName || '';
+          currentDropboxPath = opts.dropboxPath ? String(opts.dropboxPath) : '';
           currentFileLastModified = Number(lastModified) || 0;
           if (currentFileHandle) {
             idbPutHandle(ensureSessionTabId(), currentFileHandle);
@@ -13085,6 +13312,647 @@
 
       function closeShareModal() {
         restoreModalFocus($('shareModalBackdrop'));
+      }
+
+      /* -----------------------------------------------------------------------
+         DROPBOX APP FOLDER SYNC (OAuth 2.0 PKCE, zero external SDK)
+         ----------------------------------------------------------------------- */
+      let dropboxAuthCache = null;
+      let dropboxAuthHydrated = false;
+      let dropboxFilesCache = [];
+      let dropboxBusy = false;
+
+      function encodeDropboxApiArg(argObj) {
+        return JSON.stringify(argObj).replace(/[\u007F-\uFFFF]/g, ch =>
+          '\\u' + ('0000' + ch.charCodeAt(0).toString(16)).slice(-4)
+        );
+      }
+
+      function normalizeDropboxPath(rawName, fallbackBase = 'character') {
+        const cleaned = String(rawName ?? '')
+          .trim()
+          .replace(/^[\\/]+/, '')
+          .replace(/[\\/]+/g, '-')
+          .replace(/[\u0000-\u001F\u007F]/g, '')
+          .trim();
+        let file = cleaned || slugify(fallbackBase);
+        if (!/\.(?:5echar|json)$/i.test(file)) file += '.5echar';
+        return `/${file}`;
+      }
+
+      function isDropboxSupportedOrigin(loc = typeof window !== 'undefined' ? window.location : null) {
+        if (!loc || typeof loc.protocol !== 'string') return false;
+        if (loc.protocol === 'https:') return true;
+        if (loc.protocol === 'http:' && (loc.hostname === 'localhost' || loc.hostname === '127.0.0.1')) return true;
+        return false;
+      }
+
+      function getDropboxRedirectUri(loc = typeof window !== 'undefined' ? window.location : null) {
+        if (!loc || !loc.origin || loc.origin === 'null') return '';
+        const cleanPath = String(loc.pathname || '/').replace(/\/index\.html$/i, '/');
+        return `${loc.origin}${cleanPath}`;
+      }
+
+      function buildDropboxAuthorizeUrl({ clientId = DROPBOX_APP_KEY, redirectUri, codeChallenge, state }) {
+        const params = new URLSearchParams({
+          client_id: clientId,
+          response_type: 'code',
+          redirect_uri: redirectUri,
+          code_challenge: codeChallenge,
+          code_challenge_method: 'S256',
+          token_access_type: 'offline',
+          state
+        });
+        return `https://www.dropbox.com/oauth2/authorize?${params.toString()}`;
+      }
+
+      function parseDropboxAuthStorage(raw) {
+        try {
+          if (!raw) return null;
+          const obj = JSON.parse(raw);
+          if (!isPlainObject(obj)) return null;
+          const accessToken = typeof obj.accessToken === 'string' ? obj.accessToken : '';
+          const refreshToken = typeof obj.refreshToken === 'string' ? obj.refreshToken : '';
+          if (!accessToken && !refreshToken) return null;
+          return {
+            accessToken,
+            refreshToken,
+            expiresAt: Number(obj.expiresAt) || 0,
+            accountName: String(obj.accountName || ''),
+            accountEmail: String(obj.accountEmail || '')
+          };
+        } catch {
+          return null;
+        }
+      }
+
+      function getDropboxAuth() {
+        if (dropboxAuthCache) return dropboxAuthCache;
+        try {
+          if (typeof sessionStorage !== 'undefined') {
+            dropboxAuthCache = parseDropboxAuthStorage(sessionStorage.getItem(DROPBOX_TOKEN_KEY));
+          }
+        } catch { /* ignore */ }
+        return dropboxAuthCache;
+      }
+
+      function idbOpenDropboxAuthDb() {
+        return new Promise((resolve, reject) => {
+          if (typeof indexedDB === 'undefined') {
+            reject(new Error('IndexedDB unavailable'));
+            return;
+          }
+          const req = indexedDB.open(DROPBOX_AUTH_DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(DROPBOX_AUTH_STORE)) {
+              db.createObjectStore(DROPBOX_AUTH_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+        });
+      }
+
+      async function idbPutDropboxAuth(auth) {
+        if (!auth) return;
+        try {
+          const db = await idbOpenDropboxAuthDb();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(DROPBOX_AUTH_STORE, 'readwrite');
+            tx.objectStore(DROPBOX_AUTH_STORE).put(auth, DROPBOX_AUTH_RECORD_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          db.close();
+        } catch {
+          // Restricted/private mode fallback: sessionStorage/memory only
+        }
+      }
+
+      async function idbGetDropboxAuth() {
+        try {
+          const db = await idbOpenDropboxAuthDb();
+          const val = await new Promise((resolve, reject) => {
+            const tx = db.transaction(DROPBOX_AUTH_STORE, 'readonly');
+            const req = tx.objectStore(DROPBOX_AUTH_STORE).get(DROPBOX_AUTH_RECORD_KEY);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+          db.close();
+          return val;
+        } catch {
+          return null;
+        }
+      }
+
+      async function idbDeleteDropboxAuth() {
+        try {
+          const db = await idbOpenDropboxAuthDb();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(DROPBOX_AUTH_STORE, 'readwrite');
+            tx.objectStore(DROPBOX_AUTH_STORE).delete(DROPBOX_AUTH_RECORD_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          db.close();
+        } catch { /* ignore */ }
+      }
+
+      async function hydrateDropboxAuth() {
+        if (!isDropboxSupportedOrigin()) {
+          dropboxAuthHydrated = true;
+          return null;
+        }
+        const existing = getDropboxAuth();
+        if (existing) {
+          dropboxAuthHydrated = true;
+          idbPutDropboxAuth(existing);
+          return existing;
+        }
+        const fromDb = await idbGetDropboxAuth();
+        const parsed = fromDb ? parseDropboxAuthStorage(JSON.stringify(fromDb)) : null;
+        dropboxAuthHydrated = true;
+        if (parsed) {
+          dropboxAuthCache = parsed;
+          try {
+            if (typeof sessionStorage !== 'undefined') {
+              sessionStorage.setItem(DROPBOX_TOKEN_KEY, JSON.stringify(parsed));
+            }
+          } catch { /* ignore */ }
+        }
+        return parsed;
+      }
+
+      function saveDropboxAuth(auth) {
+        dropboxAuthHydrated = true;
+        dropboxAuthCache = auth ? { ...auth } : null;
+        try {
+          if (typeof sessionStorage !== 'undefined') {
+            if (dropboxAuthCache) sessionStorage.setItem(DROPBOX_TOKEN_KEY, JSON.stringify(dropboxAuthCache));
+            else sessionStorage.removeItem(DROPBOX_TOKEN_KEY);
+          }
+        } catch { /* ignore */ }
+        if (dropboxAuthCache) idbPutDropboxAuth(dropboxAuthCache);
+        else idbDeleteDropboxAuth();
+      }
+
+      function clearDropboxAuth() {
+        saveDropboxAuth(null);
+        dropboxFilesCache = [];
+      }
+
+      function generatePkceVerifier() {
+        const bytes = new Uint8Array(48);
+        crypto.getRandomValues(bytes);
+        return bytesToBase64Url(bytes);
+      }
+
+      async function computePkceChallenge(verifier) {
+        const data = new TextEncoder().encode(verifier);
+        const digest = await crypto.subtle.digest('SHA-256', data);
+        return bytesToBase64Url(new Uint8Array(digest));
+      }
+
+      async function exchangeDropboxCode({ code, codeVerifier, redirectUri }) {
+        const body = new URLSearchParams({
+          code,
+          grant_type: 'authorization_code',
+          client_id: DROPBOX_APP_KEY,
+          redirect_uri: redirectUri,
+          code_verifier: codeVerifier
+        });
+        const res = await fetch('https://api.dropboxapi.com/oauth2/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString()
+        });
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error(`Dropbox sign-in failed (${res.status}): ${text}`);
+        }
+        const data = await res.json();
+        return {
+          accessToken: String(data.access_token || ''),
+          refreshToken: String(data.refresh_token || ''),
+          expiresAt: Date.now() + Math.max(0, Number(data.expires_in) || 14400) * 1000,
+          accountName: '',
+          accountEmail: ''
+        };
+      }
+
+      async function refreshDropboxToken(refreshToken) {
+        const body = new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: refreshToken,
+          client_id: DROPBOX_APP_KEY
+        });
+        const res = await fetch('https://api.dropboxapi.com/oauth2/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString()
+        });
+        if (!res.ok) {
+          throw new Error('Dropbox session expired. Please connect again.');
+        }
+        const data = await res.json();
+        const prev = getDropboxAuth() || {};
+        const next = {
+          accessToken: String(data.access_token || ''),
+          refreshToken: String(data.refresh_token || refreshToken),
+          expiresAt: Date.now() + Math.max(0, Number(data.expires_in) || 14400) * 1000,
+          accountName: prev.accountName || '',
+          accountEmail: prev.accountEmail || ''
+        };
+        saveDropboxAuth(next);
+        return next.accessToken;
+      }
+
+      async function ensureDropboxAccessToken() {
+        if (!dropboxAuthHydrated) await hydrateDropboxAuth();
+        const auth = getDropboxAuth();
+        if (!auth) throw new Error('Not connected to Dropbox.');
+        if (auth.accessToken && (!auth.expiresAt || Date.now() < auth.expiresAt - 60000)) {
+          return auth.accessToken;
+        }
+        if (auth.refreshToken) {
+          return refreshDropboxToken(auth.refreshToken);
+        }
+        clearDropboxAuth();
+        throw new Error('Dropbox session expired. Please connect again.');
+      }
+
+      async function dropboxFetchAccount(token) {
+        const res = await fetch('https://api.dropboxapi.com/2/users/get_current_account', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        return {
+          accountName: String(data?.name?.display_name || ''),
+          accountEmail: String(data?.email || '')
+        };
+      }
+
+      async function dropboxListCharacters(token) {
+        const entries = [];
+        let res = await fetch('https://api.dropboxapi.com/2/files/list_folder', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ path: '' })
+        });
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error(`Could not list Dropbox files (${res.status}): ${text}`);
+        }
+        let data = await res.json();
+        if (Array.isArray(data.entries)) entries.push(...data.entries);
+        while (data.has_more && data.cursor) {
+          res = await fetch('https://api.dropboxapi.com/2/files/list_folder/continue', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ cursor: data.cursor })
+          });
+          if (!res.ok) break;
+          data = await res.json();
+          if (Array.isArray(data.entries)) entries.push(...data.entries);
+        }
+        return entries
+          .filter(e => e && e['.tag'] === 'file' && /\.(?:5echar|json)$/i.test(String(e.name || '')))
+          .sort((a, b) => String(b.server_modified || '').localeCompare(String(a.server_modified || '')));
+      }
+
+      async function dropboxDownloadFile(token, pathLowerOrDisplay) {
+        const res = await fetch('https://content.dropboxapi.com/2/files/download', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Dropbox-API-Arg': encodeDropboxApiArg({ path: pathLowerOrDisplay })
+          }
+        });
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error(`Dropbox download failed (${res.status}): ${text}`);
+        }
+        const metaHeader = res.headers.get('Dropbox-API-Result');
+        let metadata = {};
+        if (metaHeader) {
+          try { metadata = JSON.parse(metaHeader); } catch { /* ignore */ }
+        }
+        const text = await res.text();
+        return { text, metadata };
+      }
+
+      async function dropboxUploadFile(token, dropboxPath, jsonText) {
+        const res = await fetch('https://content.dropboxapi.com/2/files/upload', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/octet-stream',
+            'Dropbox-API-Arg': encodeDropboxApiArg({
+              path: dropboxPath,
+              mode: 'overwrite',
+              autorename: false,
+              mute: true
+            })
+          },
+          body: new Blob([jsonText], { type: 'application/octet-stream' })
+        });
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error(`Dropbox save failed (${res.status}): ${text}`);
+        }
+        return res.json();
+      }
+
+      function setDropboxModalStatus(message, type = 'info') {
+        const el = $('dropboxModalStatus');
+        if (!el) return;
+        if (!message) {
+          el.textContent = '';
+          el.className = 'dropbox-status-msg hidden';
+          return;
+        }
+        el.textContent = message;
+        el.className = `dropbox-status-msg${type === 'error' ? ' error' : type === 'warning' ? ' warning' : ''}`;
+      }
+
+      function renderDropboxFilesList() {
+        const listEl = $('dropboxFilesList');
+        if (!listEl) return;
+        if (!dropboxFilesCache.length) {
+          listEl.innerHTML = '<div class="status-effects-empty">No saved character files in <code>/Apps/5echar/</code> yet.</div>';
+          return;
+        }
+        listEl.innerHTML = dropboxFilesCache.map((f, idx) => {
+          const fPath = String(f.path_display || `/${f.name}`);
+          const isActive = Boolean(currentDropboxPath && currentDropboxPath.toLowerCase() === fPath.toLowerCase());
+          const sizeKb = f.size ? `${Math.max(1, Math.round(Number(f.size) / 1024))} KB` : '';
+          let dateStr = '';
+          if (f.server_modified) {
+            const dt = new Date(f.server_modified);
+            if (!Number.isNaN(dt.getTime())) {
+              dateStr = dt.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            }
+          }
+          const metaParts = [dateStr, sizeKb].filter(Boolean);
+          if (isActive) metaParts.unshift('Currently linked');
+          return `
+            <div class="dropbox-file-row${isActive ? ' is-active' : ''}">
+              <div class="dropbox-file-info">
+                <span class="dropbox-file-name">${escHtml(f.name || fPath)}</span>
+                <span class="dropbox-file-meta">${escHtml(metaParts.join(' · '))}</span>
+              </div>
+              <button type="button" class="btn btn-xs btn-primary" data-dropbox-open-idx="${idx}">${isActive ? 'Reload' : 'Open'}</button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderDropboxModal() {
+        const supported = isDropboxSupportedOrigin();
+        const auth = supported ? getDropboxAuth() : null;
+        $('dropboxUnsupportedView').classList.toggle('hidden', supported);
+        $('dropboxDisconnectedView').classList.toggle('hidden', !supported || Boolean(auth));
+        $('dropboxConnectedView').classList.toggle('hidden', !supported || !auth);
+        if (!supported || !auth) return;
+
+        const who = auth.accountName && auth.accountEmail
+          ? `${auth.accountName} (${auth.accountEmail})`
+          : auth.accountName || auth.accountEmail || 'Connected to Dropbox';
+        $('dropboxAccountText').textContent = who;
+
+        const saveSection = $('dropboxSaveSection');
+        saveSection.classList.toggle('hidden', !character);
+        if (character) {
+          const inp = $('dropboxSaveNameInput');
+          if (document.activeElement !== inp) {
+            const defaultName = currentDropboxPath
+              ? currentDropboxPath.replace(/^\//, '')
+              : (currentFileName || `${slugify(character.name)}.5echar`);
+            inp.value = defaultName;
+          }
+          $('dropboxLinkedHint').textContent = currentDropboxPath
+            ? `Linked to "${currentDropboxPath}". Save (Ctrl+S) overwrites it directly.`
+            : 'Saves a .5echar file into your Dropbox App folder and links it to Ctrl+S.';
+        }
+        renderDropboxFilesList();
+      }
+
+      async function refreshDropboxFilesList({ quiet = false } = {}) {
+        if (dropboxBusy) return;
+        dropboxBusy = true;
+        const refreshBtn = $('btnDropboxRefresh');
+        if (refreshBtn) refreshBtn.disabled = true;
+        if (!quiet) setDropboxModalStatus('Loading files from Dropbox…', 'info');
+        try {
+          const token = await ensureDropboxAccessToken();
+          dropboxFilesCache = await dropboxListCharacters(token);
+          renderDropboxFilesList();
+          if (!quiet) setDropboxModalStatus('', 'info');
+        } catch (err) {
+          if (/expired|not connected/i.test(err.message || '')) {
+            clearDropboxAuth();
+            renderDropboxModal();
+          }
+          setDropboxModalStatus(err.message || 'Could not load Dropbox files.', 'error');
+        } finally {
+          dropboxBusy = false;
+          if (refreshBtn) refreshBtn.disabled = false;
+        }
+      }
+
+      async function saveCurrentCharacterToDropbox(rawPathOrName, { fromModal = false } = {}) {
+        if (!character) return false;
+        const targetPath = normalizeDropboxPath(rawPathOrName, character.name);
+        const { envelope, jsonText } = buildSerializedJson();
+        try {
+          if (fromModal) setDropboxModalStatus(`Saving "${targetPath.slice(1)}" to Dropbox…`, 'info');
+          const token = await ensureDropboxAccessToken();
+          const meta = await dropboxUploadFile(token, targetPath, jsonText);
+          currentFileHandle = null;
+          if (sessionTabId) idbDeleteHandle(sessionTabId);
+          currentDropboxPath = String(meta.path_display || targetPath);
+          currentFileName = String(meta.name || targetPath.slice(1));
+          currentFileLastModified = meta.server_modified ? Date.parse(meta.server_modified) || Date.now() : Date.now();
+          preservedEnvelope = envelope;
+          updateFileBadge();
+          flushHistoryCommit();
+          history.markSaved(character);
+          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          setDirty(false, `✓ Saved to Dropbox ${t}`);
+          hideNotice();
+          if (fromModal) {
+            setDropboxModalStatus(`Saved "${currentFileName}" to your Dropbox App folder.`, 'info');
+            await refreshDropboxFilesList({ quiet: true });
+            renderDropboxModal();
+          }
+          return true;
+        } catch (err) {
+          if (/expired|not connected/i.test(err.message || '')) {
+            clearDropboxAuth();
+            openDropboxModal({ statusMessage: err.message || 'Dropbox session expired. Reconnect to save.', statusType: 'warning' });
+          } else if (fromModal) {
+            setDropboxModalStatus(err.message || 'Dropbox save failed.', 'error');
+          } else {
+            showNotice(`Could not save to Dropbox: ${err.message}`, 'error');
+          }
+          return false;
+        }
+      }
+
+      async function openDropboxFileByEntry(entry) {
+        if (!entry) return;
+        if (character && isDirty && !confirm('You have unsaved changes. Replace the current character with this Dropbox file?')) {
+          return;
+        }
+        const targetPath = String(entry.path_display || `/${entry.name}`);
+        try {
+          setDropboxModalStatus(`Opening "${entry.name}"…`, 'info');
+          const token = await ensureDropboxAccessToken();
+          const { text, metadata } = await dropboxDownloadFile(token, targetPath);
+          const finalPath = String(metadata.path_display || targetPath);
+          const finalName = String(metadata.name || entry.name);
+          const modMs = metadata.server_modified ? Date.parse(metadata.server_modified) || 0 : 0;
+          closeDropboxModal();
+          applyLoadedJson(text, null, finalName, modMs, { dropboxPath: finalPath });
+          if (character) {
+            showNotice(`Opened "${finalName}" from Dropbox. Save (Ctrl+S) updates it directly.`, 'info');
+          }
+        } catch (err) {
+          if (/expired|not connected/i.test(err.message || '')) {
+            clearDropboxAuth();
+            renderDropboxModal();
+          }
+          setDropboxModalStatus(err.message || 'Could not open file from Dropbox.', 'error');
+        }
+      }
+
+      async function startDropboxOAuth() {
+        if (!isDropboxSupportedOrigin()) {
+          setDropboxModalStatus('Dropbox sign-in requires HTTPS or http://localhost:8000/.', 'warning');
+          return;
+        }
+        if (typeof crypto === 'undefined' || !crypto.subtle) {
+          setDropboxModalStatus('Your browser does not support secure PKCE sign-in.', 'error');
+          return;
+        }
+        try {
+          if (character) persistSessionNow();
+          const codeVerifier = generatePkceVerifier();
+          const codeChallenge = await computePkceChallenge(codeVerifier);
+          const state = generatePkceVerifier().slice(0, 24);
+          const redirectUri = getDropboxRedirectUri();
+          sessionStorage.setItem(DROPBOX_OAUTH_KEY, JSON.stringify({ codeVerifier, state, redirectUri }));
+          window.location.assign(buildDropboxAuthorizeUrl({ redirectUri, codeChallenge, state }));
+        } catch (err) {
+          setDropboxModalStatus(`Could not start Dropbox sign-in: ${err.message}`, 'error');
+        }
+      }
+
+      async function disconnectDropbox() {
+        const auth = getDropboxAuth();
+        if (auth && auth.accessToken) {
+          try {
+            await fetch('https://api.dropboxapi.com/2/auth/token/revoke', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${auth.accessToken}` }
+            });
+          } catch { /* ignore best-effort revoke */ }
+        }
+        clearDropboxAuth();
+        if (currentDropboxPath) {
+          currentDropboxPath = '';
+          updateFileBadge();
+          if (character) persistSessionNow();
+        }
+        setDropboxModalStatus('Disconnected from Dropbox.', 'info');
+        renderDropboxModal();
+      }
+
+      async function openDropboxModal({ statusMessage = '', statusType = 'info' } = {}) {
+        const backdrop = $('dropboxModalBackdrop');
+        if (!backdrop) return;
+        backdrop.classList.remove('hidden');
+        setDropboxModalStatus(statusMessage, statusType);
+        renderDropboxModal();
+        rememberAndFocusModal(backdrop, $('btnCloseDropboxModal'));
+        if (isDropboxSupportedOrigin() && !dropboxAuthHydrated) {
+          await hydrateDropboxAuth();
+          if (backdrop.classList.contains('hidden')) return;
+          renderDropboxModal();
+        }
+        if (isDropboxSupportedOrigin() && getDropboxAuth()) {
+          refreshDropboxFilesList({ quiet: Boolean(statusMessage) });
+        }
+      }
+
+      function closeDropboxModal() {
+        restoreModalFocus($('dropboxModalBackdrop'));
+      }
+
+      async function maybeHandleDropboxCallback() {
+        if (typeof window === 'undefined' || !window.location || !window.location.search) return false;
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('code');
+        const oauthErr = params.get('error');
+        if (!code && !oauthErr) return false;
+
+        try {
+          window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
+        } catch { /* ignore */ }
+
+        let stored = null;
+        try {
+          const raw = sessionStorage.getItem(DROPBOX_OAUTH_KEY);
+          sessionStorage.removeItem(DROPBOX_OAUTH_KEY);
+          if (raw) stored = JSON.parse(raw);
+        } catch { /* ignore */ }
+
+        await maybeRestoreSession();
+
+        if (oauthErr) {
+          showNotice('Dropbox sign-in was canceled.', 'info');
+          return true;
+        }
+        const returnedState = params.get('state') || '';
+        if (!stored || !stored.codeVerifier || !stored.redirectUri || returnedState !== stored.state) {
+          showNotice('Dropbox sign-in could not be verified. Please try connecting again.', 'warning');
+          return true;
+        }
+
+        try {
+          const auth = await exchangeDropboxCode({
+            code,
+            codeVerifier: stored.codeVerifier,
+            redirectUri: stored.redirectUri
+          });
+          if (auth.accessToken) {
+            const acct = await dropboxFetchAccount(auth.accessToken);
+            if (acct) {
+              auth.accountName = acct.accountName;
+              auth.accountEmail = acct.accountEmail;
+            }
+          }
+          saveDropboxAuth(auth);
+          openDropboxModal({
+            statusMessage: auth.accountName ? `Connected as ${auth.accountName}.` : 'Connected to Dropbox.',
+            statusType: 'info'
+          });
+        } catch (err) {
+          openDropboxModal({
+            statusMessage: err.message || 'Dropbox sign-in failed.',
+            statusType: 'error'
+          });
+        }
+        return true;
       }
 
       async function shareCharacterFileNative() {
@@ -13350,6 +14218,27 @@
         $('btnSaveJson').addEventListener('click', () => { setFileMenuOpen(false); saveInPlace(); });
         $('btnDownloadJson').addEventListener('click', () => { setFileMenuOpen(false); downloadJsonCopy(); });
         $('btnOpenShare').addEventListener('click', () => { setFileMenuOpen(false); openShareModal(); });
+        $('btnOpenDropbox').addEventListener('click', () => { setFileMenuOpen(false); openDropboxModal(); });
+        $('btnStartDropbox').addEventListener('click', () => openDropboxModal());
+        $('btnCloseDropboxModal').addEventListener('click', closeDropboxModal);
+        $('dropboxModalBackdrop').addEventListener('click', e => {
+          if (e.target === $('dropboxModalBackdrop')) closeDropboxModal();
+        });
+        $('btnDropboxConnect').addEventListener('click', startDropboxOAuth);
+        $('btnDropboxDisconnect').addEventListener('click', disconnectDropbox);
+        $('btnDropboxRefresh').addEventListener('click', () => refreshDropboxFilesList());
+        $('btnDropboxSaveCurrent').addEventListener('click', () => {
+          const rawName = $('dropboxSaveNameInput').value;
+          saveCurrentCharacterToDropbox(rawName, { fromModal: true });
+        });
+        $('dropboxFilesList').addEventListener('click', e => {
+          const btn = e.target.closest('[data-dropbox-open-idx]');
+          if (!btn) return;
+          const idx = Number(btn.dataset.dropboxOpenIdx);
+          if (idx >= 0 && idx < dropboxFilesCache.length) {
+            openDropboxFileByEntry(dropboxFilesCache[idx]);
+          }
+        });
         $('btnExportNotesZip').addEventListener('click', () => {
           setFileMenuOpen(false);
           if (!character || !Array.isArray(character.notes) || character.notes.length === 0) {
@@ -13531,6 +14420,7 @@
           preservedEnvelope = null;
           currentFileHandle = null;
           currentFileName = '';
+          currentDropboxPath = '';
           isDirty = false;
           clearSessionState();
           cancelHistoryTimer();
@@ -14631,6 +15521,7 @@
               !$('statBreakdownPopover').classList.contains('hidden') ||
               !$('restModalBackdrop').classList.contains('hidden') ||
               !$('shareModalBackdrop').classList.contains('hidden') ||
+              !$('dropboxModalBackdrop').classList.contains('hidden') ||
               !$('diceDrawer').classList.contains('hidden');
             closeAllInlineOverrides();
             setFileMenuOpen(false);
@@ -14639,6 +15530,7 @@
             setModifiersModalOpen(false);
             closeRestModal();
             closeShareModal();
+            closeDropboxModal();
             setDiceDrawerOpen(false);
             clearRollToast();
             if (guideOpen && !hadOverlayOpen) closeGuideView();
@@ -14679,6 +15571,9 @@
       $('siteFooter').textContent = `5echar v${APP_VERSION}`;
       applyLayoutMode();
       async function startupInit() {
+        const handledDropbox = await maybeHandleDropboxCallback();
+        if (handledDropbox) return;
+        await hydrateDropboxAuth();
         const hash = typeof window !== 'undefined' ? window.location.hash : '';
         if (hash && (hash.startsWith('#s=') || hash.startsWith('#u='))) {
           await maybeLoadFromHash();

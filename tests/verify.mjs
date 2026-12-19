@@ -24,12 +24,19 @@ const htmlWithoutScript = html.replace(/<script>[\s\S]*?<\/script>/, '');
 const instrumented =
   'return ' +
   script.trim().replace(
-    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      $(\'siteFooter\').textContent = `5echar v${APP_VERSION}`;\n      applyLayoutMode();\n      async function startupInit() {\n        const hash = typeof window !== \'undefined\' ? window.location.hash : \'\';\n        if (hash && (hash.startsWith(\'#s=\') || hash.startsWith(\'#u=\'))) {\n          await maybeLoadFromHash();\n          return;\n        }\n        await maybeRestoreSession();\n      }\n\n      bindEvents();\n      showStartScreen(false);\n      startupInit();',
+    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      $(\'siteFooter\').textContent = `5echar v${APP_VERSION}`;\n      applyLayoutMode();\n      async function startupInit() {\n        const handledDropbox = await maybeHandleDropboxCallback();\n        if (handledDropbox) return;\n        await hydrateDropboxAuth();\n        const hash = typeof window !== \'undefined\' ? window.location.hash : \'\';\n        if (hash && (hash.startsWith(\'#s=\') || hash.startsWith(\'#u=\'))) {\n          await maybeLoadFromHash();\n          return;\n        }\n        await maybeRestoreSession();\n      }\n\n      bindEvents();\n      showStartScreen(false);\n      startupInit();',
     `return {
       FORMAT_ID,
       SCHEMA_VERSION,
       PUBLIC_SHARE_URL,
       OFFLINE_APP_FILENAME,
+      DROPBOX_APP_KEY,
+      encodeDropboxApiArg,
+      normalizeDropboxPath,
+      isDropboxSupportedOrigin,
+      getDropboxRedirectUri,
+      buildDropboxAuthorizeUrl,
+      parseDropboxAuthStorage,
       isValidOfflineHtml,
       resolveOfflineAppHtml,
       LAYOUT_MAP,
@@ -1441,13 +1448,15 @@ await test('Refresh session snapshot round-trips state, active tab, dirty flag, 
     activePage: 4,
     fileName: 'refresh-hero.5echar',
     hasHandle: true,
-    fileLastModified: 1700000000000
+    fileLastModified: 1700000000000,
+    dropboxPath: '/refresh-hero.5echar'
   });
   assert.equal(snap.tabId, 'tab_test_1');
   assert.equal(snap.activePage, 4);
   assert.equal(snap.isDirty, true);
   assert.equal(snap.hasHandle, true);
   assert.equal(snap.fileLastModified, 1700000000000);
+  assert.equal(snap.dropboxPath, '/refresh-hero.5echar');
 
   const parsed = api.parseSessionSnapshot(JSON.stringify(snap));
   assert.deepEqual(parsed, snap);
@@ -1642,6 +1651,72 @@ await test('Feature H: Global Modifiers normalize, apply speed math, cascade abi
   assert.ok(htmlWithoutScript.includes('id="modifiersStrip" role="button" tabindex="0" title="Manage global modifiers (M)"'));
   assert.ok(htmlWithoutScript.includes('<kbd>M</kbd>'));
   assert.ok(script.includes("key === 'm'") && script.includes('setModifiersModalOpen(!isOpen)'));
+});
+
+await test('Dropbox PKCE helpers encode ASCII args, build valid URLs, normalize paths, and expose UI cleanly', () => {
+  assert.equal(api.DROPBOX_APP_KEY, '6w86mlx0ik1le1k');
+
+  const encoded = api.encodeDropboxApiArg({ path: '/Élodie — Hero.5echar', mode: 'overwrite' });
+  assert.ok(!/[^\x00-\x7F]/.test(encoded), 'Dropbox-API-Arg header value must be strictly ASCII');
+  assert.deepEqual(JSON.parse(encoded), { path: '/Élodie — Hero.5echar', mode: 'overwrite' });
+
+  assert.equal(api.normalizeDropboxPath('Lyra Vance'), '/Lyra Vance.5echar');
+  assert.equal(api.normalizeDropboxPath('/nested/Lyra.5echar'), '/nested-Lyra.5echar');
+  assert.equal(api.normalizeDropboxPath('legacy.json'), '/legacy.json');
+  assert.equal(api.normalizeDropboxPath('', 'Fallback Hero'), '/fallback-hero.5echar');
+
+  assert.equal(api.isDropboxSupportedOrigin({ protocol: 'https:', hostname: 'nick-kraus.github.io' }), true);
+  assert.equal(api.isDropboxSupportedOrigin({ protocol: 'http:', hostname: 'localhost' }), true);
+  assert.equal(api.isDropboxSupportedOrigin({ protocol: 'http:', hostname: '127.0.0.1' }), true);
+  assert.equal(api.isDropboxSupportedOrigin({ protocol: 'file:', hostname: '' }), false);
+  assert.equal(api.isDropboxSupportedOrigin({ protocol: 'http:', hostname: 'example.com' }), false);
+
+  assert.equal(
+    api.getDropboxRedirectUri({ origin: 'https://nick-kraus.github.io', pathname: '/5echar/index.html' }),
+    'https://nick-kraus.github.io/5echar/'
+  );
+  assert.equal(
+    api.getDropboxRedirectUri({ origin: 'http://localhost:8000', pathname: '/' }),
+    'http://localhost:8000/'
+  );
+
+  const authUrl = api.buildDropboxAuthorizeUrl({
+    redirectUri: 'http://localhost:8000/',
+    codeChallenge: 'challenge123',
+    state: 'state456'
+  });
+  const parsedUrl = new URL(authUrl);
+  assert.equal(parsedUrl.origin + parsedUrl.pathname, 'https://www.dropbox.com/oauth2/authorize');
+  assert.equal(parsedUrl.searchParams.get('client_id'), '6w86mlx0ik1le1k');
+  assert.equal(parsedUrl.searchParams.get('response_type'), 'code');
+  assert.equal(parsedUrl.searchParams.get('code_challenge_method'), 'S256');
+  assert.equal(parsedUrl.searchParams.get('code_challenge'), 'challenge123');
+  assert.equal(parsedUrl.searchParams.get('token_access_type'), 'offline');
+  assert.equal(parsedUrl.searchParams.get('state'), 'state456');
+  assert.equal(parsedUrl.searchParams.get('client_secret'), null);
+
+  const stored = api.parseDropboxAuthStorage(JSON.stringify({
+    accessToken: 'tok_a',
+    refreshToken: 'tok_r',
+    expiresAt: 12345,
+    accountName: 'Jane',
+    accountEmail: 'jane@example.com'
+  }));
+  assert.deepEqual(stored, {
+    accessToken: 'tok_a',
+    refreshToken: 'tok_r',
+    expiresAt: 12345,
+    accountName: 'Jane',
+    accountEmail: 'jane@example.com'
+  });
+  assert.equal(api.parseDropboxAuthStorage('bad json'), null);
+  assert.equal(api.parseDropboxAuthStorage('{}'), null);
+
+  assert.ok(htmlWithoutScript.includes('id="btnOpenDropbox"'));
+  assert.ok(htmlWithoutScript.includes('id="btnStartDropbox"'));
+  assert.match(htmlWithoutScript, /<div class="dropbox-modal-backdrop hidden no-print" id="dropboxModalBackdrop"/);
+  assert.ok(script.includes('DROPBOX_AUTH_DB_NAME') && script.includes('async function hydrateDropboxAuth()'));
+  assert.ok(fs.existsSync(path.resolve(__dirname, '..', 'scripts', 'dev-server.mjs')));
 });
 
 await test('Static lint guards: balanced CSS comments/braces, defined CSS vars, unique IDs and function names', () => {
