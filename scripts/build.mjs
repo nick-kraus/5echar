@@ -1,0 +1,141 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import * as esbuild from 'esbuild';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, '..');
+const srcDir = path.join(repoRoot, 'src');
+const samplesDir = path.join(repoRoot, 'samples');
+const distDir = path.join(repoRoot, 'dist');
+const assetsDir = path.join(distDir, 'assets');
+const distSamplesDir = path.join(distDir, 'samples');
+
+function shortHash(buf) {
+  return crypto.createHash('sha256').update(buf).digest('hex').slice(0, 8);
+}
+
+function escapeInlineScript(text) {
+  return String(text)
+    .replace(/<\/script/gi, '<\\/script')
+    .replace(/<!--/g, '<\\!--');
+}
+
+// Safely strips HTML comments and collapses whitespace outside raw/preformatted tags.
+function minifyHtml(html) {
+  const preserved = [];
+  const token = idx => `\u0000PRESERVE_${idx}\u0000`;
+  let out = html.replace(/<(script|style|pre|code|textarea)\b[^>]*>[\s\S]*?<\/\1>/gi, match => {
+    const idx = preserved.length;
+    preserved.push(match);
+    return token(idx);
+  });
+  out = out.replace(/<!--[\s\S]*?-->/g, '');
+  out = out.replace(/>\s+</g, '><');
+  out = out.replace(/[ \t\r\n]{2,}/g, ' ');
+  out = out.trim();
+  out = out.replace(/\u0000PRESERVE_(\d+)\u0000/g, (_, idx) => preserved[Number(idx)]);
+  return out;
+}
+
+function fmtBytes(n) {
+  return `${(n / 1024).toFixed(1)} KB`;
+}
+
+function reportFile(label, buf) {
+  const gz = zlib.gzipSync(buf, { level: 9 }).length;
+  console.log(`  ${label.padEnd(32)} ${fmtBytes(buf.length).padStart(9)} raw  | ${fmtBytes(gz).padStart(8)} gzip`);
+}
+
+async function build() {
+  fs.rmSync(distDir, { recursive: true, force: true });
+  fs.mkdirSync(assetsDir, { recursive: true });
+  fs.mkdirSync(distSamplesDir, { recursive: true });
+
+  const srcHtml = fs.readFileSync(path.join(srcDir, 'index.html'), 'utf8');
+  const samplePath = path.join(samplesDir, 'lyra-vance.5echar');
+  const sampleMin = JSON.stringify(JSON.parse(fs.readFileSync(samplePath, 'utf8')));
+
+  // Bundle CSS once (shared between multi-file dist/ and single-file dist/5echar.html)
+  const cssRes = await esbuild.build({
+    entryPoints: [path.join(srcDir, 'styles', 'main.css')],
+    bundle: true,
+    minify: true,
+    write: false,
+    logLevel: 'silent'
+  });
+  const cssBytes = Buffer.from(cssRes.outputFiles[0].contents);
+  const cssHash = shortHash(cssBytes);
+  const cssFileName = `styles.${cssHash}.css`;
+  fs.writeFileSync(path.join(assetsDir, cssFileName), cssBytes);
+
+  // Target 1: Multi-file ESM JS for GitHub Pages
+  const jsEsmRes = await esbuild.build({
+    entryPoints: [path.join(srcDir, 'js', 'main.js')],
+    bundle: true,
+    minify: true,
+    format: 'esm',
+    target: ['es2020'],
+    write: false,
+    logLevel: 'silent'
+  });
+  const jsEsmBytes = Buffer.from(jsEsmRes.outputFiles[0].contents);
+  const jsHash = shortHash(jsEsmBytes);
+  const jsFileName = `app.${jsHash}.js`;
+  fs.writeFileSync(path.join(assetsDir, jsFileName), jsEsmBytes);
+
+  const sampleBytes = Buffer.from(sampleMin, 'utf8');
+  fs.writeFileSync(path.join(distSamplesDir, 'lyra-vance.5echar'), sampleBytes);
+
+  const cssLinkRe = /<link\s+rel="stylesheet"\s+href="\.\/styles\/main\.css"\s*\/?>/;
+  const jsTagRe = /<script\s+type="module"\s+src="\.\/js\/main\.js"><\/script>/;
+  if (!cssLinkRe.test(srcHtml) || !jsTagRe.test(srcHtml)) {
+    throw new Error('src/index.html is missing expected stylesheet or module script tags');
+  }
+
+  const distIndexHtml = minifyHtml(
+    srcHtml
+      .replace('./styles/main.css', `./assets/${cssFileName}`)
+      .replace('./js/main.js', `./assets/${jsFileName}`)
+  );
+  const distIndexBytes = Buffer.from(distIndexHtml, 'utf8');
+  fs.writeFileSync(path.join(distDir, 'index.html'), distIndexBytes);
+
+  // Target 2: Standalone single-file offline HTML (IIFE so file:// works in every browser)
+  const jsIifeRes = await esbuild.build({
+    entryPoints: [path.join(srcDir, 'js', 'main.js')],
+    bundle: true,
+    minify: true,
+    format: 'iife',
+    target: ['es2020'],
+    write: false,
+    logLevel: 'silent'
+  });
+  const safeCss = cssBytes.toString('utf8').replace(/<\/style/gi, '<\\/style');
+  const safeSample = escapeInlineScript(sampleMin);
+  const safeJsIife = escapeInlineScript(Buffer.from(jsIifeRes.outputFiles[0].contents).toString('utf8'));
+
+  let offlineHtml = minifyHtml(srcHtml);
+  offlineHtml = offlineHtml.replace('<html lang="en">', '<html lang="en" data-offline-bundle="1">');
+  offlineHtml = offlineHtml.replace(cssLinkRe, () => `<style>${safeCss}</style>`);
+  offlineHtml = offlineHtml.replace(
+    jsTagRe,
+    () => `<script type="application/json" id="embeddedSampleData">${safeSample}</script><script>${safeJsIife}</script>`
+  );
+  const offlineBytes = Buffer.from(offlineHtml, 'utf8');
+  fs.writeFileSync(path.join(distDir, '5echar.html'), offlineBytes);
+
+  console.log('Build complete:');
+  reportFile('dist/index.html', distIndexBytes);
+  reportFile(`dist/assets/${cssFileName}`, cssBytes);
+  reportFile(`dist/assets/${jsFileName}`, jsEsmBytes);
+  reportFile('dist/samples/lyra-vance.5echar', sampleBytes);
+  reportFile('dist/5echar.html (offline)', offlineBytes);
+}
+
+build().catch(err => {
+  console.error(err);
+  process.exit(1);
+});
