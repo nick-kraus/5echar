@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 32 32'%3E%3Cpolygon points='16%2C2 29%2C9.5 29%2C22.5 16%2C30 3%2C22.5 3%2C9.5' fill='%238c1d18' stroke='%23f8f1e3' stroke-width='2'/%3E%3Ctext x='16' y='20.5' text-anchor='middle' font-family='Georgia%2Cserif' font-weight='700' font-size='12' fill='%23f8f1e3'%3E20%3C/text%3E%3C/svg%3E" />
+  <title>D&amp;D 5e Character Sheet</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <!-- Inline monochrome vector sprite (zero external assets) -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <symbol id="ico-d20" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">
+        <polygon points="12 2 21 7 21 17 12 22 3 17 3 7"/>
+        <polygon points="12 7 17.2 16 6.8 16"/>
+        <line x1="12" y1="2" x2="12" y2="7"/>
+        <line x1="21" y1="7" x2="12" y2="7"/>
+        <line x1="3" y1="7" x2="12" y2="7"/>
+        <line x1="21" y1="7" x2="17.2" y2="16"/>
+        <line x1="3" y1="7" x2="6.8" y2="16"/>
+        <line x1="21" y1="17" x2="17.2" y2="16"/>
+        <line x1="3" y1="17" x2="6.8" y2="16"/>
+        <line x1="12" y1="22" x2="17.2" y2="16"/>
+        <line x1="12" y1="22" x2="6.8" y2="16"/>
+      </g>
+    </symbol>
+    <symbol id="ico-gear" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">
+        <circle cx="12" cy="12" r="3.2"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74-.02-1.25.4-1.51 1z"/>
+      </g>
+    </symbol>
+    <symbol id="ico-bed" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M2 7v11"/>
+        <path d="M2 15h20"/>
+        <path d="M22 18v-5a3 3 0 0 0-3-3h-8v5"/>
+        <circle cx="6.5" cy="11.5" r="2"/>
+      </g>
+    </symbol>
+  </svg>
+
+  <!-- Fallback Hidden File Input (used when File System Access API is unavailable) -->
+  <input type="file" id="jsonFileInput" accept=".5echar,.json,application/json,text/plain" class="hidden" />
+
+  <!-- =========================================================================
+       TOP UTILITY BAR (HIDDEN IN PRINT)
+       ========================================================================= -->
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <div class="brand">
+        <span>D&amp;D 5e Character Sheet</span>
+      </div>
+      <div class="page-tabs hidden" id="pageTabs" role="tablist" aria-label="Sheet Sections">
+        <button type="button" class="page-tab-btn active" role="tab" data-page="1" aria-selected="true">Stats &amp; Combat</button>
+        <button type="button" class="page-tab-btn" role="tab" data-page="2" aria-selected="false">Bio &amp; Details</button>
+        <button type="button" class="page-tab-btn" role="tab" data-page="3" aria-selected="false">Spellcasting</button>
+        <button type="button" class="page-tab-btn" role="tab" data-page="4" aria-selected="false">Companions</button>
+        <button type="button" class="page-tab-btn" role="tab" data-page="5" aria-selected="false">Notes</button>
+      </div>
+      <span class="file-badge hidden" id="fileBadge" title="Active file linked for in-place Save">Not linked</span>
+      <span class="save-status hidden" id="saveStatus">Saved</span>
+      <button type="button" class="conc-header-pill hidden" id="concHeaderBadge" title="Active concentration — click to manage status"></button>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="btn btn-sm btn-icon hidden" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
+      <button type="button" class="btn btn-sm btn-icon hidden" id="btnRedo" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
+      <button type="button" class="btn btn-sm hidden" id="btnDiceDrawer" title="Toggle Dice Roller (D)" aria-expanded="false"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg><span>Dice</span></button>
+      <button type="button" class="btn btn-sm hidden" id="btnRestModal" title="Take a Short or Long Rest" aria-label="Take a Rest"><svg class="ico-bed" aria-hidden="true"><use href="#ico-bed"/></svg></button>
+      <button type="button" class="btn btn-sm" id="btnStartTopLoad">Open File</button>
+      <div class="menu-wrap" id="fileMenuWrap">
+        <button type="button" class="btn btn-sm" id="btnFileMenu" title="File &amp; Sheet Menu" aria-label="Open menu" aria-haspopup="menu" aria-expanded="false">
+          <svg class="ico-gear" aria-hidden="true"><use href="#ico-gear"/></svg>
+        </button>
+        <div class="topbar-menu hidden" id="fileMenu" role="menu" aria-label="Sheet Menu">
+          <div class="menu-section-label">File</div>
+          <button type="button" class="menu-item" id="btnNewCharacter" role="menuitem"><span>New Character</span></button>
+          <button type="button" class="menu-item" id="btnLoadJson" role="menuitem"><span>Open Character…</span></button>
+          <button type="button" class="menu-item primary" id="btnSaveJson" role="menuitem" title="Overwrite opened file in place (Ctrl+S)"><span>Save</span><span class="menu-item-hint">Ctrl+S</span></button>
+          <button type="button" class="menu-item" id="btnDownloadJson" role="menuitem" title="Download a separate .5echar copy"><span>Download Copy</span></button>
+          <button type="button" class="menu-item" id="btnOpenShare" role="menuitem" title="Create a shareable link or send the character file"><span>Share…</span></button>
+          <button type="button" class="menu-item" id="btnOpenDropbox" role="menuitem" title="Open or save character files in your Dropbox App folder"><span>Dropbox…</span></button>
+          <button type="button" class="menu-item" id="btnOpenGDrive" role="menuitem" title="Open or save character files in your Google Drive 5echar folder"><span>Google Drive…</span></button>
+          <div class="menu-divider" role="separator"></div>
+          <button type="button" class="menu-item" id="btnExportNotesZip" role="menuitem" title="Download all notes as a zipped folder of Markdown files"><span>Export Notes (.zip)</span></button>
+          <button type="button" class="menu-item" id="btnPrint" role="menuitem"><span>Print / PDF</span><span class="menu-item-hint">Ctrl+P</span></button>
+          <div class="menu-divider" role="separator"></div>
+          <button type="button" class="menu-item" id="btnDownloadAppHtml" role="menuitem" title="Download a standalone offline copy of this character sheet (5echar.html)"><span>Download Offline App</span><span class="menu-item-hint">5echar.html</span></button>
+          <button type="button" class="menu-item" id="btnOpenGuide" role="menuitem" title="How to use 5echar, automatic rules, and Markdown reference"><span>How to Use &amp; Guide</span></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Inline Notice Banner (Schema Warnings / Migrations / Errors / Save Info) -->
+  <div class="notice-bar hidden no-print" id="noticeBar">
+    <div class="notice-box" id="noticeBox" role="alert">
+      <span id="noticeText"></span>
+      <button type="button" class="notice-close" id="noticeClose" aria-label="Dismiss">×</button>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       START SCREEN (NO CHARACTER LOADED)
+       ========================================================================= -->
+  <main class="start-screen no-print" id="startScreen">
+    <div class="start-card">
+      <div id="startChoiceView">
+        <h1>D&amp;D 5e Character Sheet</h1>
+        <p class="start-subtitle">
+          Single-page offline &amp; static-site sheet. Characters save directly as <code>.5echar</code> files.
+        </p>
+        <div class="start-choices">
+          <div class="choice-box">
+            <div>
+              <h2>Create New Character</h2>
+              <p>Enter the basics to start a fresh Page 1 sheet with auto-calculated modifiers.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="btnStartCreate">Create New</button>
+          </div>
+          <div class="choice-box">
+            <div>
+              <h2>Open Character File</h2>
+              <p>Open a saved <code>.5echar</code> file to pick up where you left off.</p>
+            </div>
+            <div class="choice-actions">
+              <button type="button" class="btn" id="btnStartLoad">Open Character File</button>
+              <button type="button" class="btn" id="btnStartDropbox">Open from Dropbox</button>
+              <button type="button" class="btn" id="btnStartGDrive">Open from Google Drive</button>
+            </div>
+          </div>
+        </div>
+        <div class="start-sample-bar">
+          <span>Want to explore everything right away?</span>
+          <button type="button" class="btn btn-sm" id="btnStartSample">Load Sample Character (Lyra Vance)</button>
+        </div>
+      </div>
+
+      <form id="createCharacterForm" class="create-form hidden">
+        <h2>New Character</h2>
+        <div class="create-grid">
+          <div class="field-group span-2">
+            <label for="newName">Character Name</label>
+            <input type="text" id="newName" placeholder="e.g. Lyra Vance" required />
+          </div>
+          <div class="field-group">
+            <label for="newClass">Class</label>
+            <input type="text" id="newClass" placeholder="e.g. Fighter" />
+          </div>
+          <div class="field-group">
+            <label for="newLevel">Level</label>
+            <input type="number" id="newLevel" min="1" max="20" value="1" />
+          </div>
+          <div class="field-group">
+            <label for="newRace">Race</label>
+            <input type="text" id="newRace" placeholder="e.g. Human" />
+          </div>
+          <div class="field-group">
+            <label for="newBackground">Background</label>
+            <input type="text" id="newBackground" placeholder="e.g. Soldier" />
+          </div>
+          <div class="field-group">
+            <label for="newPlayerName">Player Name</label>
+            <input type="text" id="newPlayerName" placeholder="Optional" />
+          </div>
+          <div class="field-group">
+            <label for="newAlignment">Alignment</label>
+            <input type="text" id="newAlignment" placeholder="e.g. NG" />
+          </div>
+          <div class="field-group">
+            <label for="newHpMax">Hit Point Maximum</label>
+            <input type="number" id="newHpMax" min="0" value="10" />
+          </div>
+          <div class="field-group">
+            <label for="newSpeed">Speed</label>
+            <input type="text" id="newSpeed" value="30 ft" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Starting Ability Scores</label>
+          <div class="create-abilities" id="createAbilitiesGrid"></div>
+        </div>
+
+        <div class="create-actions">
+          <button type="button" class="btn" id="btnCancelCreate">Back</button>
+          <button type="submit" class="btn btn-primary">Create Sheet</button>
+        </div>
+      </form>
+
+      <div class="start-error hidden" id="startError" role="alert"></div>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       PAGE 1 CHARACTER SHEET
+       ========================================================================= -->
+  <main class="sheet-container hidden" id="sheetContainer">
+    <div class="sheet-frame">
+      <!-- ==================== PAGE 1 ==================== -->
+      <div class="sheet-page" id="page1View">
+      <!-- Header Banner -->
+      <section class="sheet-header">
+        <div class="name-plate">
+          <input type="text" id="fieldName" placeholder="Character Name" />
+          <label class="micro-label" for="fieldName">Character Name</label>
+        </div>
+        <div class="header-meta-box">
+          <div class="hdr-field class-field-wrap" id="classFieldWrap">
+            <button type="button" class="class-summary-btn" id="classDisplay" title="Click to edit classes and levels"></button>
+            <span class="micro-label">Class &amp; Level</span>
+            <div class="class-popover hidden no-print" id="classPopover" role="dialog" aria-label="Edit Classes and Levels">
+              <div class="class-popover-title">
+                <span>Classes &amp; Levels</span>
+                <span>Total: <strong id="classTotalLevel">1</strong></span>
+              </div>
+              <div id="classRows" style="display:flex;flex-direction:column;gap:5px;"></div>
+              <div class="class-popover-foot">
+                <button type="button" class="btn btn-xs" id="btnAddClass">+ Add Class</button>
+                <button type="button" class="btn btn-xs btn-primary" id="btnCloseClassPopover">Done</button>
+              </div>
+            </div>
+          </div>
+          <div class="hdr-field">
+            <input type="text" id="fieldBackground" placeholder="Soldier" />
+            <label class="micro-label" for="fieldBackground">Background</label>
+          </div>
+          <div class="hdr-field">
+            <input type="text" id="fieldPlayerName" placeholder="Player" />
+            <label class="micro-label" for="fieldPlayerName">Player Name</label>
+          </div>
+          <div class="hdr-field">
+            <input type="text" id="fieldRace" placeholder="Human" />
+            <label class="micro-label" for="fieldRace">Race</label>
+          </div>
+          <div class="hdr-field">
+            <input type="text" id="fieldAlignment" placeholder="NG" />
+            <label class="micro-label" for="fieldAlignment">Alignment</label>
+          </div>
+          <div class="hdr-field">
+            <input type="number" id="fieldXp" min="0" value="0" />
+            <label class="micro-label" for="fieldXp">Experience Points<span class="xp-next-hint hidden no-print" id="xpReadyBadge">★ LV UP</span></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Responsive Equal-Height Column Slots (populated cleanly by applyLayoutMode) -->
+      <div class="main-grid mode-wide" id="mainGrid">
+        <div class="col-slot" id="colSlot0"></div>
+        <div class="col-slot" id="colSlot1"></div>
+        <div class="col-slot" id="colSlot2"></div>
+        <div class="col-slot" id="colSlot3"></div>
+      </div>
+
+      <!-- Hidden staging pool while building; sections moved directly into colSlots -->
+      <div id="sectionPool" class="hidden">
+        <!-- SECTION: Core (Ability Strip + Inspiration + PB + Saves + Skills) -->
+        <div class="sec" id="secCore">
+          <div class="col1-split">
+            <div class="ability-strip" id="abilitiesStrip" aria-label="Ability Scores"></div>
+
+            <div class="core-right">
+              <div class="pill-row">
+                <button type="button" class="insp-toggle" id="btnInspiration" aria-pressed="false" aria-label="Toggle Inspiration"></button>
+                <span class="pill-text">Inspiration</span>
+              </div>
+
+              <div class="pill-row">
+                <button type="button" class="pb-circle" id="pbDisplay" title="Click to set or clear manual override">+2</button>
+                <span class="pill-text">Proficiency Bonus</span>
+                <div class="inline-override hidden no-print" id="pbOverrideWrap">
+                  <input type="number" id="fieldPbOverride" placeholder="Auto" aria-label="Proficiency Bonus Override" />
+                  <button type="button" class="btn btn-xs btn-ghost" id="btnResetPb" title="Reset to auto">↺</button>
+                </div>
+              </div>
+
+              <div class="box">
+                <div class="prof-list" id="savingThrowsList"></div>
+                <span class="micro-label center">Saving Throws</span>
+              </div>
+
+              <div class="box skills-box">
+                <div class="prof-list" id="skillsList"></div>
+                <div class="skill-legend no-print">○ None · ● Prof · ★ Expertise</div>
+                <span class="micro-label center">Skills</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION: Passive Wisdom (Perception) -->
+        <div class="sec" id="secPassive">
+          <div class="passive-row">
+            <button type="button" class="passive-circle" id="passivePerceptionDisplay" title="Click to view Passive Perception breakdown">10</button>
+            <span class="pill-text">Passive Wisdom (Perception)</span>
+          </div>
+        </div>
+
+        <!-- SECTION: Other Proficiencies & Languages -->
+        <div class="sec sec-grow" id="secProfs">
+          <div class="box">
+            <textarea id="fieldOtherProficiencies" class="fill-textarea" rows="5" placeholder="Armor, weapons, tools, languages..."></textarea>
+            <div class="print-mirror" data-mirror-for="fieldOtherProficiencies"></div>
+            <label class="micro-label center" for="fieldOtherProficiencies">Other Proficiencies &amp; Languages</label>
+          </div>
+        </div>
+
+        <!-- SECTION: Combat Vitals -->
+        <div class="sec" id="secCombat">
+          <div class="shaded-panel">
+            <div class="combat-top">
+              <div class="ac-shield">
+                <input type="number" id="fieldAc" class="big-input" value="10" aria-label="Armor Class" />
+                <button type="button" class="big-input mod-eff-display hidden" id="acEffectiveDisplay" aria-label="Effective Armor Class"></button>
+                <span class="micro-label center">Armor Class</span>
+              </div>
+              <div class="combat-mini-box">
+                <button type="button" class="init-display" id="initDisplay" title="Click to set or clear manual override">+0</button>
+                <div class="inline-override hidden no-print" id="initOverrideWrap" style="margin:2px auto 0;">
+                  <input type="number" id="fieldInitOverride" placeholder="Auto" aria-label="Initiative Override" />
+                  <button type="button" class="btn btn-xs btn-ghost" id="btnResetInit" title="Reset to DEX modifier">↺</button>
+                </div>
+                <span class="micro-label center label-with-roll">Initiative <button type="button" class="mini-roll-btn no-print" id="btnRollInit" title="Roll Initiative (1d20 + Initiative)" aria-label="Roll Initiative"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg></button></span>
+              </div>
+              <div class="combat-mini-box">
+                <span class="status-warn-pill hidden no-print" id="speedStatusBadge">½</span>
+                <input type="text" id="fieldSpeed" class="big-input speed-input" value="30 ft" aria-label="Speed" />
+                <button type="button" class="big-input speed-input mod-eff-display hidden" id="speedEffectiveDisplay" aria-label="Effective Speed"></button>
+                <span class="micro-label center">Speed</span>
+              </div>
+            </div>
+
+            <div class="box hp-box" id="hpCurrentBox">
+              <div class="hp-max-line">
+                <label for="fieldHpMax">Hit Point Maximum</label>
+                <span class="status-warn-pill hidden no-print" id="hpMaxStatusBadge" style="position:static;margin-left:4px;">½</span>
+                <input type="number" id="fieldHpMax" min="0" value="0" />
+                <button type="button" class="hp-max-eff-display mod-eff-display hidden" id="hpMaxEffectiveDisplay" aria-label="Effective Hit Point Maximum"></button>
+              </div>
+              <input type="number" id="fieldHpCurrent" class="hp-main-input" value="0" aria-label="Current Hit Points" />
+              <label class="micro-label center" for="fieldHpCurrent">Current Hit Points</label>
+              <button type="button" class="hp-helper-btn no-print" id="btnToggleHpHelper" title="Quick Damage, Heal, or Temp HP" aria-expanded="false">±</button>
+              <div class="hp-helper-popover hidden no-print" id="hpHelperPopover" role="region" aria-label="Quick HP Calculator">
+                <div class="hp-helper-row">
+                  <input type="number" min="0" id="hpHelperAmount" placeholder="Amt" aria-label="HP amount" />
+                  <button type="button" class="btn btn-xs hp-helper-btn-act dmg" id="btnHpDamage">Dmg</button>
+                  <button type="button" class="btn btn-xs hp-helper-btn-act heal" id="btnHpHeal">Heal</button>
+                  <button type="button" class="btn btn-xs hp-helper-btn-act" id="btnHpTemp">Temp</button>
+                </div>
+                <div class="hp-helper-feedback hidden" id="hpHelperFeedback"></div>
+              </div>
+            </div>
+
+            <div class="box">
+              <input type="number" id="fieldHpTemp" class="hp-main-input" style="font-size:18px;" min="0" value="0" aria-label="Temporary Hit Points" />
+              <label class="micro-label center" for="fieldHpTemp">Temporary Hit Points</label>
+            </div>
+
+            <div class="vitals-pair">
+              <div class="box">
+                <div class="hd-total-line">
+                  <span>Total</span>
+                  <input type="text" id="fieldHitDiceTotal" placeholder="1d10" aria-label="Total Hit Dice" />
+                  <button type="button" class="hd-rest-btn no-print" id="btnOpenRest" title="Take a Short or Long Rest">Rest</button>
+                </div>
+                <input type="text" id="fieldHitDiceCurrent" class="hd-current-input" placeholder="1d10" aria-label="Remaining Hit Dice" />
+                <label class="micro-label center" for="fieldHitDiceCurrent">Hit Dice</label>
+              </div>
+              <div class="box" style="justify-content:space-between;">
+                <div>
+                  <div class="death-saves-row">
+                    <span>Successes</span>
+                    <div class="death-pips" id="deathSuccessPips"></div>
+                  </div>
+                  <div class="death-saves-row">
+                    <span>Failures</span>
+                    <div class="death-pips" id="deathFailurePips"></div>
+                  </div>
+                </div>
+                <span class="micro-label center label-with-roll">Death Saves <button type="button" class="mini-roll-btn no-print" id="btnRollDeathSave" title="Roll Death Saving Throw (1d20)" aria-label="Roll Death Save"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg></button></span>
+              </div>
+            </div>
+
+            <!-- Compact Status Strip (Conditions / Exhaustion / Concentration; hidden in print when empty) -->
+            <div class="status-strip is-empty" id="statusStrip" role="button" tabindex="0" aria-label="Manage conditions, exhaustion, and concentration">
+              <span class="status-strip-label">Status</span>
+              <div class="status-pills" id="statusPills">
+                <span class="status-clear-text">Clear</span>
+              </div>
+              <span class="status-strip-btn no-print">Edit</span>
+            </div>
+
+            <!-- Compact Global Modifiers Strip (screen only) -->
+            <div class="modifiers-strip no-print" id="modifiersStrip" role="button" tabindex="0" title="Manage global modifiers (M)" aria-label="Manage global modifiers">
+              <div class="modifiers-strip-head">
+                <span class="modifiers-strip-label">Modifiers</span>
+                <span class="status-strip-btn">Manage</span>
+              </div>
+              <div class="status-pills" id="modifiersPills">
+                <span class="status-clear-text">None</span>
+              </div>
+            </div>
+
+            <!-- Compact Class Resources & Counters (hidden in print when empty) -->
+            <div class="resources-box is-empty" id="resourcesBox">
+              <div class="resources-head">
+                <span class="resources-head-label">Resources</span>
+                <button type="button" class="resources-head-btn no-print" id="btnManageResources">+ Manage</button>
+              </div>
+              <div id="resourcesList">
+                <span class="resources-empty-note no-print">No tracked counters yet</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION: Attacks & Spellcasting -->
+        <div class="sec" id="secAttacks">
+          <div class="box">
+            <div class="attacks-head">
+              <span>Name</span>
+              <span>Atk Bonus</span>
+              <span>Damage/Type</span>
+              <span class="no-print"></span>
+            </div>
+            <div id="attacksList"></div>
+            <div style="text-align:right;margin-bottom:4px;" class="no-print">
+              <button type="button" class="btn btn-xs" id="btnAddAttack">+ Add Row</button>
+            </div>
+            <textarea id="fieldAttacksNotes" class="fill-textarea" style="min-height:64px;" rows="4" placeholder="Attack properties, spellcasting summary, cantrips..."></textarea>
+            <div class="print-mirror" data-mirror-for="fieldAttacksNotes"></div>
+            <span class="micro-label center">Attacks &amp; Spellcasting</span>
+          </div>
+        </div>
+
+        <!-- SECTION: Equipment & Coins -->
+        <div class="sec sec-grow" id="secEquipment">
+          <div class="box">
+            <div class="equip-layout">
+              <div class="coin-stack">
+                <div class="coin-box"><span>CP</span><input type="number" id="fieldCp" min="0" value="0" aria-label="Copper Pieces" /></div>
+                <div class="coin-box"><span>SP</span><input type="number" id="fieldSp" min="0" value="0" aria-label="Silver Pieces" /></div>
+                <div class="coin-box"><span>EP</span><input type="number" id="fieldEp" min="0" value="0" aria-label="Electrum Pieces" /></div>
+                <div class="coin-box"><span>GP</span><input type="number" id="fieldGp" min="0" value="0" aria-label="Gold Pieces" /></div>
+                <div class="coin-box"><span>PP</span><input type="number" id="fieldPp" min="0" value="0" aria-label="Platinum Pieces" /></div>
+                <div class="coin-total-label no-print" id="coinTotalGp" title="Total wealth converted to GP (5e 2014 PHB)">0 gp</div>
+              </div>
+              <div style="display:flex;flex-direction:column;min-width:0;">
+                <textarea id="fieldEquipment" class="fill-textarea" rows="7" placeholder="Weapons, armor, gear, packs..."></textarea>
+                <div class="print-mirror" data-mirror-for="fieldEquipment"></div>
+              </div>
+            </div>
+            <span class="micro-label center">Equipment</span>
+          </div>
+        </div>
+
+        <!-- SECTION: Personality -->
+        <div class="sec" id="secPersonality">
+          <div class="shaded-panel">
+            <div class="personality-box">
+              <textarea id="fieldTraits" rows="2"></textarea>
+              <div class="print-mirror" data-mirror-for="fieldTraits"></div>
+              <label class="micro-label center" for="fieldTraits">Personality Traits</label>
+            </div>
+            <div class="personality-box">
+              <textarea id="fieldIdeals" rows="2"></textarea>
+              <div class="print-mirror" data-mirror-for="fieldIdeals"></div>
+              <label class="micro-label center" for="fieldIdeals">Ideals</label>
+            </div>
+            <div class="personality-box">
+              <textarea id="fieldBonds" rows="2"></textarea>
+              <div class="print-mirror" data-mirror-for="fieldBonds"></div>
+              <label class="micro-label center" for="fieldBonds">Bonds</label>
+            </div>
+            <div class="personality-box">
+              <textarea id="fieldFlaws" rows="2"></textarea>
+              <div class="print-mirror" data-mirror-for="fieldFlaws"></div>
+              <label class="micro-label center" for="fieldFlaws">Flaws</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION: Features & Traits -->
+        <div class="sec sec-grow" id="secFeatures">
+          <div class="box">
+            <textarea id="fieldFeaturesAndTraits" class="fill-textarea" rows="10" placeholder="Racial traits, class features, feats..."></textarea>
+            <div class="print-mirror" data-mirror-for="fieldFeaturesAndTraits"></div>
+            <label class="micro-label center" for="fieldFeaturesAndTraits">Features &amp; Traits</label>
+          </div>
+        </div>
+      </div>
+      </div><!-- /#page1View -->
+
+      <!-- ==================== PAGE 2 ==================== -->
+      <div class="sheet-page hidden" id="page2View">
+        <!-- Hidden Image Upload Inputs -->
+        <input type="file" id="portraitFileInput" accept="image/*" class="hidden" />
+        <input type="file" id="symbolFileInput" accept="image/*" class="hidden" />
+
+        <!-- Page 2 Header Banner -->
+        <section class="sheet-header">
+          <div class="name-plate">
+            <input type="text" id="fieldNameP2" placeholder="Character Name" />
+            <label class="micro-label" for="fieldNameP2">Character Name</label>
+          </div>
+          <div class="header-meta-box p2-meta-box">
+            <div class="hdr-field">
+              <input type="text" id="fieldAge" placeholder="—" />
+              <label class="micro-label" for="fieldAge">Age</label>
+            </div>
+            <div class="hdr-field">
+              <input type="text" id="fieldHeight" placeholder="—" />
+              <label class="micro-label" for="fieldHeight">Height</label>
+            </div>
+            <div class="hdr-field">
+              <input type="text" id="fieldWeight" placeholder="—" />
+              <label class="micro-label" for="fieldWeight">Weight</label>
+            </div>
+            <div class="hdr-field">
+              <input type="text" id="fieldEyes" placeholder="—" />
+              <label class="micro-label" for="fieldEyes">Eyes</label>
+            </div>
+            <div class="hdr-field">
+              <input type="text" id="fieldSkin" placeholder="—" />
+              <label class="micro-label" for="fieldSkin">Skin</label>
+            </div>
+            <div class="hdr-field">
+              <input type="text" id="fieldHair" placeholder="—" />
+              <label class="micro-label" for="fieldHair">Hair</label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Page 2 Main 2-Column Body (35% Left / 65% Right) -->
+        <div class="page2-grid">
+          <!-- Left Column: Character Appearance + Character Backstory -->
+          <div class="page2-col">
+            <div class="box page2-appear-box" style="flex:0 0 auto;">
+              <div class="img-box-head no-print">
+                <button type="button" class="btn btn-xs" id="btnUploadPortrait">Upload Image</button>
+                <button type="button" class="btn btn-xs btn-ghost hidden" id="btnRemovePortrait">Remove</button>
+              </div>
+              <img id="portraitImg" class="portrait-preview hidden" alt="Character portrait" />
+              <textarea id="fieldAppearance" class="fill-textarea" style="min-height:110px;" rows="7" placeholder="Describe your character's appearance or upload a portrait..."></textarea>
+              <div class="print-mirror" data-mirror-for="fieldAppearance"></div>
+              <label class="micro-label center" for="fieldAppearance">Character Appearance</label>
+            </div>
+
+            <div class="box" style="flex:1 1 auto;">
+              <textarea id="fieldBackstory" class="fill-textarea" style="min-height:180px;" rows="12" placeholder="Write your character's backstory..."></textarea>
+              <div class="print-mirror" data-mirror-for="fieldBackstory"></div>
+              <label class="micro-label center" for="fieldBackstory">Character Backstory</label>
+            </div>
+          </div>
+
+          <!-- Right Column: Allies & Organizations, Additional Features & Traits, Treasure -->
+          <div class="page2-col">
+            <div class="box page2-allies-box" style="flex:0 0 auto;">
+              <div class="allies-layout">
+                <div style="display:flex;flex-direction:column;min-width:0;">
+                  <textarea id="fieldAllies" class="fill-textarea" style="min-height:120px;" rows="8" placeholder="Allies, factions, contacts, mentors..."></textarea>
+                  <div class="print-mirror" data-mirror-for="fieldAllies"></div>
+                </div>
+                <div class="org-box">
+                  <div class="hdr-field">
+                    <span class="micro-label" style="margin:0 0 1px;">Name</span>
+                    <input type="text" id="fieldOrgName" placeholder="Organization name" aria-label="Organization name" />
+                  </div>
+                  <div class="symbol-area">
+                    <img id="symbolImg" class="symbol-preview hidden" alt="Organization symbol" />
+                    <span class="symbol-placeholder" id="symbolPlaceholder">No symbol</span>
+                    <div class="no-print" style="display:flex;gap:4px;margin-top:auto;">
+                      <button type="button" class="btn btn-xs" id="btnUploadSymbol">Upload</button>
+                      <button type="button" class="btn btn-xs btn-ghost hidden" id="btnRemoveSymbol">×</button>
+                    </div>
+                  </div>
+                  <span class="micro-label center">Symbol</span>
+                </div>
+              </div>
+              <span class="micro-label center">Allies &amp; Organizations</span>
+            </div>
+
+            <div class="box" style="flex:1 1 auto;">
+              <textarea id="fieldAdditionalFeatures" class="fill-textarea" style="min-height:110px;" rows="7" placeholder="Additional features, traits, boons, campaign notes..."></textarea>
+              <div class="print-mirror" data-mirror-for="fieldAdditionalFeatures"></div>
+              <label class="micro-label center" for="fieldAdditionalFeatures">Additional Features &amp; Traits</label>
+            </div>
+
+            <div class="box page2-treasure-box" style="flex:0.75 1 auto;">
+              <textarea id="fieldTreasure" class="fill-textarea" style="min-height:95px;" rows="6" placeholder="Gems, art objects, deeds, non-coin valuables..."></textarea>
+              <div class="print-mirror" data-mirror-for="fieldTreasure"></div>
+              <label class="micro-label center" for="fieldTreasure">Treasure</label>
+            </div>
+          </div>
+        </div>
+      </div><!-- /#page2View -->
+
+      <!-- ==================== PAGE 3: SPELLCASTING ==================== -->
+      <div class="sheet-page hidden" id="page3View">
+        <!-- Page 3 Header Banner -->
+        <section class="sheet-header">
+          <div class="name-plate">
+            <input type="text" id="fieldSpellClass" placeholder="e.g. Wizard" />
+            <label class="micro-label" for="fieldSpellClass">Spellcasting Class</label>
+          </div>
+          <div class="spell-header-stats">
+            <div class="spell-stat-box">
+              <select id="fieldSpellAbility" aria-label="Spellcasting Ability">
+                <option value="int">INT</option>
+                <option value="wis">WIS</option>
+                <option value="cha">CHA</option>
+              </select>
+              <span class="micro-label center">Spellcasting Ability</span>
+            </div>
+            <div class="spell-stat-box">
+              <button type="button" class="spell-stat-val" id="spellSaveDcDisplay" title="Click to set or clear manual override">10</button>
+              <div class="inline-override hidden no-print" id="spellDcOverrideWrap">
+                <input type="number" id="fieldSpellDcOverride" placeholder="Auto" aria-label="Spell Save DC Override" />
+                <button type="button" class="btn btn-xs btn-ghost" id="btnResetSpellDc" title="Reset to auto">↺</button>
+              </div>
+              <span class="micro-label center">Spell Save DC</span>
+            </div>
+            <div class="spell-stat-box">
+              <button type="button" class="spell-stat-val" id="spellAttackDisplay" title="Click to set or clear manual override">+2</button>
+              <div class="inline-override hidden no-print" id="spellAtkOverrideWrap">
+                <input type="number" id="fieldSpellAtkOverride" placeholder="Auto" aria-label="Spell Attack Bonus Override" />
+                <button type="button" class="btn btn-xs btn-ghost" id="btnResetSpellAtk" title="Reset to auto">↺</button>
+              </div>
+              <span class="micro-label center label-with-roll">Spell Attack Bonus <button type="button" class="mini-roll-btn no-print" id="btnRollSpellAtk" title="Roll Spell Attack (1d20 + bonus)" aria-label="Roll Spell Attack"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg></button></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Feature F: Compact Spell Search, Filter & Prepared Tracker (.no-print) -->
+        <div class="spell-toolbar no-print" id="spellToolbar">
+          <div class="spell-toolbar-left">
+            <div class="spell-search-wrap">
+              <input type="text" id="spellSearchInput" placeholder="Search name, school…" aria-label="Filter spells by name, school, or components" />
+              <button type="button" class="spell-search-clear hidden" id="btnClearSpellSearch" title="Clear search" aria-label="Clear spell search">×</button>
+            </div>
+            <div class="spell-filter-chips" role="group" aria-label="Spell filters">
+              <button type="button" class="spell-chip active" data-spell-filter="all">All</button>
+              <button type="button" class="spell-chip" data-spell-filter="prepared">Prepared</button>
+              <button type="button" class="spell-chip" data-spell-filter="ritual">Ritual</button>
+              <button type="button" class="spell-chip" data-spell-filter="concentration">Conc</button>
+            </div>
+            <span class="spell-filter-count hidden" id="spellFilterCount"></span>
+          </div>
+          <div class="spell-toolbar-right">
+            <div class="spell-prep-wrap">
+              <button type="button" class="spell-prep-summary" id="spellPrepSummary" title="Click to set or clear manual prepared spell limit">Prepared: 0</button>
+              <div class="spell-prep-override-wrap hidden" id="spellPrepOverrideWrap">
+                <input type="number" min="0" max="99" id="fieldPrepMaxOverride" placeholder="Auto" aria-label="Prepared spell maximum override" />
+                <button type="button" class="btn btn-xs btn-ghost" id="btnResetPrepMax" title="Reset prepared limit to auto">↺</button>
+              </div>
+            </div>
+            <button type="button" class="btn btn-xs" id="btnShowPactMagic">+ Pact Magic</button>
+          </div>
+        </div>
+
+        <!-- Optional Pact Magic (Warlock) Slot Bar -->
+        <div class="pact-magic-bar hidden is-empty" id="pactMagicBar">
+          <div class="pact-magic-left">
+            <span class="pact-magic-title">Pact Magic</span>
+            <span class="pact-magic-tag">SR</span>
+            <span class="pact-print-summary" id="pactPrintSummary"></span>
+            <label class="pact-magic-field no-print">
+              <span>Slot Lv</span>
+              <input type="number" min="1" max="9" value="1" id="fieldPactSlotLevel" aria-label="Pact Magic slot level" />
+            </label>
+            <label class="pact-magic-field no-print">
+              <span>Total</span>
+              <input type="number" min="0" max="9" value="0" id="fieldPactSlotsTotal" aria-label="Pact Magic total slots" />
+            </label>
+            <div class="pact-magic-pips" id="pactSlotPips" aria-label="Pact Magic expended slots"></div>
+          </div>
+          <button type="button" class="btn btn-xs btn-ghost no-print" id="btnHidePactMagic" title="Hide Pact Magic bar">×</button>
+        </div>
+
+        <!-- Classic 3-Column Spellbook (0-2 | 3-5 | 6-9) -->
+        <div class="spellbook-grid" id="spellbookGrid"></div>
+      </div><!-- /#page3View -->
+
+      <!-- =====================================================================
+           PAGE 4: COMPANIONS, FAMILIARS & WILD SHAPE (APPENDIX)
+           ===================================================================== -->
+      <div class="sheet-page hidden is-empty" id="page4View">
+        <div class="comp-print-title">Companions, Familiars &amp; Wild Shape Forms</div>
+        <div class="companions-toolbar no-print">
+          <h2 class="companions-toolbar-title">Companions, Familiars &amp; Wild Shape</h2>
+          <div class="companions-toolbar-controls">
+            <button type="button" class="btn btn-sm btn-primary" id="btnAddBlankCompanion">+ Add Companion</button>
+          </div>
+        </div>
+        <div class="companions-empty no-print" id="companionsEmpty">
+          No companions, familiars, mounts, or Wild Shape forms yet. Click <strong>+ Add Companion</strong> above to create one.
+        </div>
+        <div class="companions-grid" id="companionsGrid"></div>
+      </div><!-- /#page4View -->
+
+      <!-- =====================================================================
+           PAGE 5: CAMPAIGN & SESSION NOTES (APPENDIX)
+           ===================================================================== -->
+      <div class="sheet-page hidden is-empty" id="page5View">
+        <div class="notes-print-title">Campaign &amp; Session Notes</div>
+        <div class="notes-toolbar no-print">
+          <h2 class="notes-toolbar-title">Campaign &amp; Session Notes</h2>
+          <div class="notes-toolbar-actions">
+            <button type="button" class="btn btn-sm btn-primary" id="btnAddNote">+ New Note</button>
+          </div>
+        </div>
+        <div class="notes-empty no-print" id="notesEmpty">
+          No campaign or session notes yet. Click <strong>+ New Note</strong> above to start writing in Markdown.
+        </div>
+        <div class="notes-workspace hidden no-print" id="notesWorkspace">
+          <aside class="notes-sidebar" aria-label="Notes list">
+            <div class="notes-search-wrap">
+              <input type="text" id="notesSearchInput" placeholder="Search notes…" aria-label="Search campaign notes" />
+              <button type="button" class="spell-search-clear hidden" id="btnClearNotesSearch" title="Clear search" aria-label="Clear notes search">×</button>
+            </div>
+            <div class="notes-search-count" id="notesCount"></div>
+            <div class="notes-tag-bar hidden" id="notesTagBar" role="group" aria-label="Filter notes by tag"></div>
+            <div class="notes-list" id="notesList"></div>
+          </aside>
+          <section class="notes-editor-pane" aria-label="Note editor">
+            <div class="notes-editor-placeholder hidden" id="noteEditorPlaceholder">
+              Select a note on the left, or click <strong>+ New Note</strong> to create one.
+            </div>
+            <div id="noteEditorFields" class="notes-editor-fields hidden">
+              <div class="notes-editor-head">
+                <div class="notes-field title-field">
+                  <label for="fieldNoteTitle">Title</label>
+                  <input type="text" id="fieldNoteTitle" placeholder="Session 1 — Phandalin" />
+                </div>
+                <div class="notes-field tag-field">
+                  <label for="fieldNoteTag">Tag</label>
+                  <input type="text" id="fieldNoteTag" list="noteTagSuggestions" placeholder="Session, NPC…" />
+                  <datalist id="noteTagSuggestions">
+                    <option value="Session"></option>
+                    <option value="NPC"></option>
+                    <option value="Quest"></option>
+                    <option value="Location"></option>
+                    <option value="Lore"></option>
+                    <option value="Downtime"></option>
+                  </datalist>
+                </div>
+                <div class="notes-field date-field">
+                  <label for="fieldNoteDate">Date</label>
+                  <input type="text" id="fieldNoteDate" placeholder="e.g. 2026-12-19" />
+                </div>
+                <div class="notes-editor-actions">
+                  <button type="button" class="btn btn-xs" id="btnCopyNoteMd" title="Copy note as Markdown">Copy</button>
+                  <button type="button" class="btn btn-xs" id="btnMoveNoteUp" title="Move note up" aria-label="Move note up">↑</button>
+                  <button type="button" class="btn btn-xs" id="btnMoveNoteDown" title="Move note down" aria-label="Move note down">↓</button>
+                  <button type="button" class="btn btn-xs btn-ghost" id="btnDeleteNote" title="Delete note" aria-label="Delete note" style="color:var(--accent);">Delete</button>
+                </div>
+              </div>
+              <div class="notes-body-hint">
+                <span>Body (Markdown Live Preview)</span>
+                <span>Click any line to edit</span>
+              </div>
+              <div class="notes-body-wrap">
+                <textarea id="fieldNoteBody" placeholder="Click to start writing in Markdown (**bold**, - lists, ### headings)…"></textarea>
+                <div class="print-mirror note-body-mirror" data-mirror-for="fieldNoteBody"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="notes-print-list" id="notesPrintList"></div>
+      </div><!-- /#page5View -->
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       HOW TO USE & GUIDE VIEW (SCREEN ONLY)
+       ========================================================================= -->
+  <main class="guide-screen hidden no-print" id="guideView" aria-labelledby="guidePageTitle">
+    <div class="guide-card">
+      <div class="guide-head">
+        <div>
+          <h1 id="guidePageTitle">How to Use 5echar</h1>
+          <p class="guide-subtitle">A single-file D&amp;D 5e (2014) character sheet. Everything stays on your device.</p>
+        </div>
+        <button type="button" class="btn btn-sm" id="btnCloseGuideTop">← Back to Start</button>
+      </div>
+
+      <nav class="guide-nav" aria-label="Guide Sections">
+        <button type="button" class="guide-nav-btn" data-guide-jump="guideSecFiles">Files &amp; Saving</button>
+        <button type="button" class="guide-nav-btn" data-guide-jump="guideSecAuto">Automatic Math &amp; Rules</button>
+        <button type="button" class="guide-nav-btn" data-guide-jump="guideSecDice">Dice &amp; Attacks</button>
+        <button type="button" class="guide-nav-btn" data-guide-jump="guideSecMarkdown">Markdown Engine</button>
+        <button type="button" class="guide-nav-btn" data-guide-jump="guideSecShortcuts">Keyboard Shortcuts</button>
+      </nav>
+
+      <section class="guide-section" id="guideSecFiles">
+        <h2>Files, Saving, and Offline Use</h2>
+        <p>Your character lives in a <code>.5echar</code> file on your disk. There is no account and no server storing your sheet.</p>
+        <ul class="guide-list">
+          <li><strong>In-place Save (<code>Ctrl+S</code>):</strong> Open a <code>.5echar</code> file in Chrome or Edge, and Save overwrites that same file directly. Firefox, Safari, and most phones don't allow direct file overwrites yet, so Save downloads a fresh copy instead.</li>
+          <li><strong>Download Copy:</strong> Saves a separate <code>.5echar</code> file without changing which file you have linked.</li>
+          <li><strong>Refresh safety:</strong> Reloading the tab keeps your character, active page, and unsaved edits. Closing the tab drops unsaved work. After a browser restart, Chrome asks once to reconnect your linked file before writing to it.</li>
+          <li><strong>Share Links (Menu → Share…):</strong> Packs a snapshot of your character into a clickable link. Future edits won't update old links. Links omit uploaded portraits and faction emblems to stay short, so use <strong>Download Copy</strong> or native <strong>Share File</strong> when you want images included.</li>
+          <li><strong>Dropbox Sync (Menu → Dropbox…):</strong> Connects to your own isolated <code>/Apps/5echar/</code> folder in Dropbox when using the hosted site or <code>http://localhost:8000/</code>. Once signed in, this browser remembers your Dropbox connection until you click Disconnect, and <code>Ctrl+S</code> overwrites the linked file directly in every browser.</li>
+          <li><strong>Google Drive Sync (Menu → Google Drive…):</strong> Connects only to files created by 5echar inside a <code>5echar</code> folder in your Google Drive when using the hosted site or <code>http://localhost:8000/</code>. Once linked, <code>Ctrl+S</code> overwrites the file directly in any browser.</li>
+          <li><strong>Offline Copy (Menu → Download Offline App):</strong> Saves a standalone <code>5echar.html</code> file to your computer. Double-click it anytime to run the full sheet with no internet connection.</li>
+          <li><strong>Printing (<code>Ctrl+P</code>):</strong> Formats Stats &amp; Combat, Bio &amp; Details, and Spellcasting onto US Letter portrait pages. Companions and Notes only print when they have entries.</li>
+          <li><strong>Notes Backup (Menu → Export Notes (.zip)):</strong> Downloads a zipped folder with one <code>.md</code> file per note, including title, tag, and date headers at the top.</li>
+        </ul>
+      </section>
+
+      <section class="guide-section" id="guideSecAuto">
+        <h2>What the Sheet Handles Automatically</h2>
+        <div class="guide-grid">
+          <div class="guide-subcard">
+            <h3>Core Stats &amp; Overrides</h3>
+            <ul class="guide-list">
+              <li>Ability modifiers update live using <code>floor((score - 10) / 2)</code>.</li>
+              <li>Click the Class &amp; Level box to manage multiclass levels. Total level sets Proficiency Bonus: <code>+2</code> at 1–4, <code>+3</code> at 5–8, <code>+4</code> at 9–12, <code>+5</code> at 13–16, and <code>+6</code> at 17–20.</li>
+              <li>Saving throws and skills recalculate from ability modifiers, proficiency, and expertise. Click any skill dot to cycle None, Proficient, and Expertise. Passive Perception tracks <code>10 + Perception</code>. Initiative tracks your DEX modifier.</li>
+              <li>Need a magic-item bonus or house rule? Click the number on Proficiency Bonus, Initiative, any Saving Throw, any Skill, Spell Save DC, Spell Attack Bonus, or Prepared count to type a manual override. Click <code>↺</code> to return it to auto.</li>
+              <li>Use the <strong>Modifiers</strong> bar on Stats &amp; Combat to stack bonuses, penalties, or <code>Set</code> rules from items and spells. Click any modified stat (or Passive Perception) to see how the sheet built the final number and edit the base value.</li>
+              <li>Type your XP to see your level and points needed for the next tier. Currency (<code>CP</code>, <code>SP</code>, <code>EP</code>, <code>GP</code>, <code>PP</code>) totals itself in gold pieces automatically.</li>
+            </ul>
+          </div>
+
+          <div class="guide-subcard">
+            <h3>HP, Death Saves, and Status Effects</h3>
+            <ul class="guide-list">
+              <li>Click <code>±</code> on Current HP to apply damage or healing. Damage drains Temporary HP first, then lowers Current HP.</li>
+              <li>Taking damage while concentrating computes the Concentration save DC (<code>max(10, floor(damage / 2))</code>) and offers a one-click CON save roll.</li>
+              <li>Healing stops at your effective max HP and clears Death Saves if you were at <code>0 HP</code>. Temp HP won't stack. If you enter a lower number than your current Temp HP, the sheet keeps the higher value and lets you replace it if needed.</li>
+              <li>Death Save rolls follow 5e rules. A natural <code>1</code> adds 2 failures. A <code>10</code> or higher adds 1 success. A natural <code>20</code> clears the pips and restores <code>1 HP</code>.</li>
+              <li>Conditions and Exhaustion (Status → Edit) drive live reminders and penalties. Exhaustion <code>1+</code> flags disadvantage on ability checks. Level <code>2+</code> halves displayed speed. Level <code>3+</code> flags disadvantage on attacks and saves. Level <code>4+</code> halves effective max HP. Level <code>5+</code> drops speed to <code>0 ft</code>. Conditions like Prone, Restrained, Blinded, Poisoned, Frightened, and Invisible tag affected rolls with advantage, disadvantage, or auto-fail hints.</li>
+            </ul>
+          </div>
+
+          <div class="guide-subcard">
+            <h3>Rests &amp; Resources</h3>
+            <ul class="guide-list">
+              <li>Click the bed icon in the top bar for <strong>Short Rest</strong> or <strong>Long Rest</strong>. Every rest counts as one Undo step (<code>Ctrl+Z</code>).</li>
+              <li><strong>Short Rest</strong> lets you spend and roll Hit Dice (adding your CON modifier, minimum <code>0</code> HP per die), refills Warlock Pact Magic slots, and resets resources tagged <code>SR</code>.</li>
+              <li><strong>Long Rest</strong> restores Current HP to your effective max, recovers half your total Hit Dice (minimum <code>1</code>, favoring your largest die sizes first when multiclassing), refills standard and Pact spell slots, clears Death Saves, resets <code>SR</code> and <code>LR</code> resources, and optionally clears Temp HP, Concentration, and 1 level of Exhaustion.</li>
+              <li>Custom class resources (<code>+ Manage</code> in the Resources box) support checkbox pips or numeric counters and reset on <code>SR</code>, <code>LR</code>, <code>Dawn</code>, or <code>Manual</code>.</li>
+            </ul>
+          </div>
+
+          <div class="guide-subcard">
+            <h3>Spellcasting &amp; Search</h3>
+            <ul class="guide-list">
+              <li>Pick a Spellcasting Ability and the sheet calculates Spell Save DC (<code>8 + PB + mod</code>) and Spell Attack Bonus (<code>PB + mod</code>).</li>
+              <li>Click any spell to expand its description, badges (<code>R</code> Ritual, <code>C</code> Concentration, <code>$</code> Costly material), and a one-click <strong>Cast</strong> bar. Casting spends a standard or Pact slot, warns if you're already concentrating on another spell, and updates Concentration. Ritual spells also offer <strong>Cast as Ritual</strong> with no slot spent.</li>
+              <li>Both the Spellcasting and Notes search bars use fuzzy matching. Short typos still hit. Typing <code>phu</code> finds <code>Phandalin</code>, and pressing <code>Enter</code> in Spell search opens the first matching spell.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="guide-section" id="guideSecDice">
+        <h2>Dice Roller &amp; Attacks</h2>
+        <p>Click any d20 button on abilities, saves, skills, initiative, attacks, or death saves to roll immediately. A floating toast shows the roll, and the full history stays in the <strong>Dice</strong> drawer (<code>D</code> key).</p>
+        <p>Rolling an attack lets you roll Damage or <strong>Crit</strong> directly from the toast. Crit doubles the damage dice while leaving flat bonuses alone (<code>1d8+4</code> rolls <code>2d8+4</code>).</p>
+        <p>Toggle <strong>Normal</strong>, <strong>Adv</strong>, or <strong>Dis</strong> in the Dice drawer (applies to single <code>1d20</code> rolls), or enter custom formulas:</p>
+        <ul class="guide-list">
+          <li>Standard rolls and math: <code>1d20+5</code>, <code>2d6+3</code>, <code>1d8+1d4-1</code></li>
+          <li>Keep highest or lowest: <code>4d6kh3</code> (or <code>4d6k3</code>), <code>2d20kl1</code></li>
+          <li>Repeated damage in the Attacks table: <code>3 × (1d4+1) force</code> rolls all three darts at once</li>
+          <li>Limits: <code>1</code> to <code>100</code> dice per term, <code>d2</code> to <code>d1000</code></li>
+        </ul>
+      </section>
+
+      <section class="guide-section" id="guideSecMarkdown">
+        <h2>Markdown Engine</h2>
+        <p><strong>Where it works:</strong> Notes, Features &amp; Traits, Equipment, Attacks notes, Other Proficiencies, Personality boxes, Appearance, Backstory, Allies, Treasure, Companion traits, and Spell descriptions.</p>
+        <ul class="guide-list">
+          <li><strong>Live single-line preview:</strong> Click any formatted box to edit. Only the line holding your cursor shows raw Markdown. Every other line stays formatted.</li>
+          <li><strong>Smart Enter:</strong> Pressing <code>Enter</code> continues bullet lists, checklists (starting a new unchecked box), numbered lists (incrementing the number), and blockquotes. Press <code>Enter</code> on an empty item to exit the list. Press <code>Escape</code> to leave edit mode.</li>
+          <li><strong>Direct clicks:</strong> Click checklist boxes (<code>- [ ]</code> / <code>- [x]</code>) without entering edit mode. Click a <code>[[Note Title]]</code> link to jump straight to that note on the Notes tab (using fuzzy title matching).</li>
+        </ul>
+        <table class="guide-table">
+          <thead>
+            <tr>
+              <th>Type this</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code># Heading 1</code> through <code>#### Heading 4</code></td>
+              <td><span class="guide-demo-h1">H1</span> <span class="guide-demo-h2">H2</span> <span class="guide-demo-h3">H3</span> <span class="guide-demo-h4">H4</span> (four heading sizes)</td>
+            </tr>
+            <tr>
+              <td><code>**bold**</code> or <code>__bold__</code></td>
+              <td><strong>bold</strong></td>
+            </tr>
+            <tr>
+              <td><code>*italic*</code> or <code>_italic_</code></td>
+              <td><em>italic</em></td>
+            </tr>
+            <tr>
+              <td><code>***bold italic***</code></td>
+              <td><strong><em>bold italic</em></strong></td>
+            </tr>
+            <tr>
+              <td><code>~~strikethrough~~</code></td>
+              <td><del>strikethrough</del></td>
+            </tr>
+            <tr>
+              <td><code>`inline code`</code></td>
+              <td><code>inline code</code> (stops formatting inside backticks)</td>
+            </tr>
+            <tr>
+              <td><code>- item</code>, <code>* item</code>, or <code>• item</code></td>
+              <td>Bulleted list item</td>
+            </tr>
+            <tr>
+              <td><code>1. item</code> or <code>1) item</code></td>
+              <td>Numbered list item</td>
+            </tr>
+            <tr>
+              <td><code>- [ ] To do</code> / <code>- [x] Done</code></td>
+              <td><span class="guide-demo-task">☐ To do</span> <span class="guide-demo-task is-done">☑ Done</span> (clickable checklist)</td>
+            </tr>
+            <tr>
+              <td><code>&gt; Quoted text</code></td>
+              <td><span class="guide-demo-quote">Quoted text</span></td>
+            </tr>
+            <tr>
+              <td><code>---</code>, <code>***</code>, or <code>___</code></td>
+              <td>Horizontal rule <hr class="guide-demo-hr" /></td>
+            </tr>
+            <tr>
+              <td><code>[Label](https://...)</code></td>
+              <td><span class="guide-demo-link">Label</span> (opens in a new tab, <code>http://</code> and <code>https://</code> only)</td>
+            </tr>
+            <tr>
+              <td><code>[[Phandalin]]</code> or <code>[[Phandalin|the town]]</code></td>
+              <td><span class="guide-demo-wikilink">the town</span> (jumps to a matching note, optional display alias after <code>|</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="margin-top:10px;"><strong>Not supported:</strong> Fenced code blocks (<code>```</code>), Markdown tables, embedded Markdown images, and headings deeper than <code>####</code>. Raw HTML tags render as escaped plain text.</p>
+      </section>
+
+      <section class="guide-section" id="guideSecShortcuts">
+        <h2>Keyboard Shortcuts</h2>
+        <table class="guide-table">
+          <thead>
+            <tr>
+              <th>Shortcut</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><kbd>Ctrl+S</kbd> / <kbd>Cmd+S</kbd></td>
+              <td>Save the current character file (overwrites in place when linked, or downloads a copy)</td>
+            </tr>
+            <tr>
+              <td><kbd>Ctrl+Z</kbd></td>
+              <td>Undo the last edit (up to 50 steps, outside text inputs)</td>
+            </tr>
+            <tr>
+              <td><kbd>Ctrl+Y</kbd> or <kbd>Ctrl+Shift+Z</kbd></td>
+              <td>Redo an undone edit</td>
+            </tr>
+            <tr>
+              <td><kbd>D</kbd></td>
+              <td>Toggle the Dice drawer (outside text inputs)</td>
+            </tr>
+            <tr>
+              <td><kbd>M</kbd></td>
+              <td>Toggle the Global Modifiers modal (outside text inputs)</td>
+            </tr>
+            <tr>
+              <td><kbd>Ctrl+P</kbd> / <kbd>Cmd+P</kbd></td>
+              <td>Print or export to PDF</td>
+            </tr>
+            <tr>
+              <td><kbd>ArrowLeft</kbd> / <kbd>ArrowRight</kbd> / <kbd>Home</kbd> / <kbd>End</kbd></td>
+              <td>Switch sheet tabs while focus is on the tab bar</td>
+            </tr>
+            <tr>
+              <td><kbd>Enter</kbd> (Spell search)</td>
+              <td>Expand the first matching spell</td>
+            </tr>
+            <tr>
+              <td><kbd>Escape</kbd></td>
+              <td>Close menus, popovers, modals, live Markdown editors, or this Guide page</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <div class="guide-foot">
+        <button type="button" class="btn btn-sm" id="btnCloseGuideBottom">← Back to Start</button>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer no-print" id="siteFooter" aria-label="Application Version"></footer>
+
+  <!-- =========================================================================
+       SLIDE-OUT DICE ROLLER DRAWER (IN-MEMORY, HIDDEN IN PRINT)
+       ========================================================================= -->
+  <aside class="dice-drawer hidden no-print" id="diceDrawer" aria-label="Dice Roller">
+    <div class="dice-drawer-head">
+      <h2><svg class="ico-d20" style="width:16px;height:16px" aria-hidden="true"><use href="#ico-d20"/></svg><span>Dice Roller</span></h2>
+      <div style="display:flex;gap:5px;align-items:center;">
+        <button type="button" class="btn btn-xs" id="btnCloseDiceDrawer" aria-label="Close Dice Roller">×</button>
+      </div>
+    </div>
+    <div class="dice-drawer-body">
+      <div class="dice-mode-bar" role="group" aria-label="d20 Roll Mode">
+        <button type="button" class="dice-mode-btn" data-dice-mode="dis" aria-pressed="false">Disadv</button>
+        <button type="button" class="dice-mode-btn active" data-dice-mode="normal" aria-pressed="true">Normal</button>
+        <button type="button" class="dice-mode-btn" data-dice-mode="adv" aria-pressed="false">Adv</button>
+      </div>
+      <div class="dice-quick-grid">
+        <button type="button" class="dice-quick-btn d20" data-quick-die="1d20">d20</button>
+        <button type="button" class="dice-quick-btn" data-quick-die="1d12">d12</button>
+        <button type="button" class="dice-quick-btn" data-quick-die="1d10">d10</button>
+        <button type="button" class="dice-quick-btn" data-quick-die="1d8">d8</button>
+        <button type="button" class="dice-quick-btn" data-quick-die="1d6">d6</button>
+        <button type="button" class="dice-quick-btn" data-quick-die="1d4">d4</button>
+        <button type="button" class="dice-quick-btn" data-quick-die="1d100">d100</button>
+      </div>
+      <form class="dice-formula-form" id="diceFormulaForm" autocomplete="off">
+        <input type="text" id="diceFormulaInput" placeholder="2d6+3, 4d6kh3..." aria-label="Custom dice formula" />
+        <button type="submit" class="btn btn-sm btn-primary">Roll</button>
+      </form>
+      <div class="dice-error hidden" id="diceError" role="alert"></div>
+      <div class="dice-latest hidden" id="diceLatest">
+        <div class="dice-latest-label" id="diceLatestLabel"></div>
+        <div class="dice-latest-total" id="diceLatestTotal"></div>
+        <div class="dice-latest-detail" id="diceLatestDetail"></div>
+      </div>
+      <div class="dice-log-head">
+        <span>Session Log</span>
+        <button type="button" class="btn btn-xs btn-ghost" id="btnClearDiceLog">Clear</button>
+      </div>
+      <div class="dice-log" id="diceLog">
+        <div class="dice-log-empty">Click a die, enter a formula, or click any ability, save, skill, attack, or spell attack on the sheet.</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Semi-transparent Roll Result Popup (screen only; click to open Dice Drawer) -->
+  <div class="roll-toast-stack no-print" id="rollToastStack" aria-live="polite"></div>
+
+  <!-- Derived-Stat Breakdown Popover (screen only) -->
+  <div class="stat-breakdown-popover hidden no-print" id="statBreakdownPopover" role="region" aria-label="Stat breakdown">
+    <div class="breakdown-head">
+      <span class="breakdown-title" id="breakdownTitle">Stat</span>
+      <span class="breakdown-total" id="breakdownTotal">0</span>
+      <button type="button" class="btn btn-xs" id="btnCloseBreakdown" aria-label="Close stat breakdown">×</button>
+    </div>
+    <div class="breakdown-body">
+      <div id="breakdownList"></div>
+      <div class="breakdown-note hidden" id="breakdownNote"></div>
+      <div class="breakdown-base-row hidden" id="breakdownBaseRow">
+        <label for="breakdownBaseInput" id="breakdownBaseLabel">Base</label>
+        <input type="text" id="breakdownBaseInput" aria-label="Base stat value" />
+      </div>
+    </div>
+    <div class="breakdown-foot">
+      <button type="button" class="btn btn-xs" id="btnBreakdownOpenMods">Manage Modifiers…</button>
+    </div>
+  </div>
+
+  <!-- Conditions, Exhaustion & Concentration Modal (screen only) -->
+  <div class="status-modal-backdrop hidden no-print" id="statusModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="statusModalTitle">
+    <div class="status-modal">
+      <div class="status-modal-head">
+        <h2 id="statusModalTitle">Status, Exhaustion &amp; Concentration</h2>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button type="button" class="btn btn-xs" id="btnClearAllStatus" title="Clear exhaustion, conditions, and concentration">Clear All</button>
+          <button type="button" class="btn btn-xs" id="btnCloseStatusModal" aria-label="Close status modal">×</button>
+        </div>
+      </div>
+      <div class="status-modal-body">
+        <div>
+          <div class="status-section-title"><span>Concentration</span></div>
+          <div class="conc-row">
+            <input type="text" id="fieldConcentration" placeholder="e.g. Detect Magic, Shield of Faith…" aria-label="Concentration spell or effect" />
+            <button type="button" class="btn btn-sm" id="btnClearConcentration">Clear</button>
+          </div>
+        </div>
+        <div>
+          <div class="status-section-title">
+            <span>Exhaustion (5e 2014 — cumulative)</span>
+            <span id="exhaustionLevelLabel" style="color:var(--accent);font-weight:800;">Level 0</span>
+          </div>
+          <div class="exhaustion-bar" id="exhaustionBar"></div>
+        </div>
+        <div>
+          <div class="status-section-title"><span>Conditions (SRD 5.1)</span></div>
+          <div class="conditions-grid" id="conditionsGrid"></div>
+        </div>
+        <div class="status-effects-box" id="statusEffectsBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Class Resources & Limited-Use Counters Modal (screen only) -->
+  <div class="resources-modal-backdrop hidden no-print" id="resourcesModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="resourcesModalTitle">
+    <div class="resources-modal">
+      <div class="status-modal-head">
+        <h2 id="resourcesModalTitle">Class Resources &amp; Counters</h2>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button type="button" class="btn btn-xs" id="btnRestoreAllResources" title="Restore all counters to max">Restore All</button>
+          <button type="button" class="btn btn-xs" id="btnCloseResourcesModal" aria-label="Close resources modal">×</button>
+        </div>
+      </div>
+      <div class="status-modal-body">
+        <div>
+          <div class="res-edit-head">
+            <span>Name</span>
+            <span>Current</span>
+            <span>Max</span>
+            <span>Resets</span>
+            <span>Display</span>
+            <span></span>
+          </div>
+          <div class="res-edit-list" id="resourcesEditList"></div>
+        </div>
+        <div class="res-preset-bar">
+          <button type="button" class="btn btn-sm btn-primary" id="btnAddCustomResource">+ Add Custom</button>
+          <select id="resourcePresetSelect" aria-label="SRD 5.1 resource preset"></select>
+          <button type="button" class="btn btn-sm" id="btnAddPresetResource">+ Add Preset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Modifiers Modal (screen only) -->
+  <div class="modifiers-modal-backdrop hidden no-print" id="modifiersModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modifiersModalTitle">
+    <div class="modifiers-modal">
+      <div class="status-modal-head">
+        <h2 id="modifiersModalTitle">Global Modifiers</h2>
+        <button type="button" class="btn btn-xs" id="btnCloseModifiersModal" aria-label="Close modifiers modal">×</button>
+      </div>
+      <div class="status-modal-body">
+        <p class="mod-edit-hint">Track bonuses, penalties, and score overrides from gear, feats, or spells. <strong>Set</strong> replaces the base value before any <strong>Add</strong> bonuses stack. Manual inline overrides still take priority.</p>
+        <div>
+          <div class="mod-edit-head">
+            <span>On</span>
+            <span>Label</span>
+            <span>Target</span>
+            <span>Mode</span>
+            <span>Value</span>
+            <span></span>
+          </div>
+          <div class="mod-edit-list" id="modifiersEditList"></div>
+        </div>
+        <div class="res-preset-bar">
+          <button type="button" class="btn btn-sm btn-primary" id="btnAddModifier">+ Add Modifier</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Short Rest & Long Rest Automation Modal (screen only) -->
+  <div class="rest-modal-backdrop hidden no-print" id="restModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="restModalTitle">
+    <div class="rest-modal">
+      <div class="status-modal-head">
+        <h2 id="restModalTitle">Take a Rest</h2>
+        <button type="button" class="btn btn-xs" id="btnCloseRestModal" aria-label="Close rest modal">×</button>
+      </div>
+      <div class="rest-tabs" role="tablist" aria-label="Rest Type">
+        <button type="button" class="rest-tab-btn active" role="tab" data-rest-tab="short" aria-selected="true">Short Rest</button>
+        <button type="button" class="rest-tab-btn" role="tab" data-rest-tab="long" aria-selected="false">Long Rest</button>
+      </div>
+      <div class="status-modal-body" id="restModalBody">
+        <!-- Populated dynamically by renderRestModal() -->
+      </div>
+      <div class="rest-modal-foot">
+        <button type="button" class="btn btn-sm" id="btnCancelRest">Cancel</button>
+        <button type="button" class="btn btn-sm btn-primary" id="btnApplyRest">Apply Short Rest</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Character Modal (compressed link + OS file share, screen only) -->
+  <div class="share-modal-backdrop hidden no-print" id="shareModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="share-modal">
+      <div class="status-modal-head">
+        <h2 id="shareModalTitle">Share Character</h2>
+        <button type="button" class="btn btn-xs" id="btnCloseShareModal" aria-label="Close share modal">×</button>
+      </div>
+      <div class="status-modal-body">
+        <div>
+          <div class="status-section-title">
+            <span>Shareable Link (Snapshot)</span>
+            <span id="shareLinkSize" style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);"></span>
+          </div>
+          <div class="share-link-row">
+            <input type="text" id="shareLinkInput" readonly aria-label="Shareable character link" />
+            <button type="button" class="btn btn-sm btn-primary" id="btnCopyShareLink" title="Copies as a clickable named link">Copy Link</button>
+          </div>
+          <div class="share-actions-row" style="margin-top:6px;">
+            <button type="button" class="btn btn-xs" id="btnCopyShareMarkdown" title="Copies as Markdown [Name](url)">Copy Markdown</button>
+            <button type="button" class="btn btn-xs" id="btnCopyShareRaw" title="Copies only the raw URL text">Copy Raw URL</button>
+          </div>
+          <div class="share-meta" id="shareLinkMeta">
+            Links capture a snapshot of your character right now — future edits don't update the link.
+          </div>
+          <div class="share-meta warn hidden" id="shareLinkWarn"></div>
+        </div>
+        <div style="border-top:1px dashed var(--border-strong);padding-top:12px;">
+          <div class="status-section-title"><span>Send Full Character File (Includes Images)</span></div>
+          <div class="share-actions-row">
+            <button type="button" class="btn btn-sm btn-primary hidden" id="btnNativeShareFile">Share File…</button>
+            <button type="button" class="btn btn-sm" id="btnShareDownload">Download .5echar Copy</button>
+          </div>
+          <div class="share-meta" id="shareFileHint">
+            Send the full <code>.5echar</code> file via iCloud Drive, Google Drive, Messages, AirDrop, or email.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dropbox App Folder Sync Modal (OAuth 2.0 PKCE, screen only) -->
+  <div class="dropbox-modal-backdrop hidden no-print" id="dropboxModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="dropboxModalTitle">
+    <div class="dropbox-modal">
+      <div class="status-modal-head">
+        <h2 id="dropboxModalTitle">Dropbox Sync</h2>
+        <button type="button" class="btn btn-xs" id="btnCloseDropboxModal" aria-label="Close Dropbox modal">×</button>
+      </div>
+      <div class="status-modal-body">
+        <div class="dropbox-status-msg hidden" id="dropboxModalStatus" role="status"></div>
+
+        <div id="dropboxUnsupportedView" class="hidden">
+          <div class="dropbox-status-msg warning">
+            Dropbox sign-in requires the hosted site (<code>https://nick-kraus.github.io/5echar/</code>) or the local dev server (<code>http://localhost:8000/</code>). OAuth cannot run from a <code>file://</code> page.
+          </div>
+        </div>
+
+        <div id="dropboxDisconnectedView" class="dropbox-section-view hidden">
+          <p class="share-meta" style="margin:0;">
+            Connects only to your isolated <code>/Apps/5echar/</code> folder in Dropbox. Your other Dropbox files stay private.
+          </p>
+          <div>
+            <button type="button" class="btn btn-sm btn-primary" id="btnDropboxConnect">Connect Dropbox</button>
+          </div>
+        </div>
+
+        <div id="dropboxConnectedView" class="dropbox-section-view hidden" style="gap:12px;">
+          <div class="dropbox-account-bar">
+            <span class="dropbox-account-text" id="dropboxAccountText">Connected to Dropbox</span>
+            <div class="dropbox-account-actions">
+              <button type="button" class="btn btn-xs" id="btnDropboxRefresh">Refresh</button>
+              <button type="button" class="btn btn-xs btn-ghost" id="btnDropboxDisconnect" style="color:var(--accent);">Disconnect</button>
+            </div>
+          </div>
+
+          <div id="dropboxSaveSection" class="dropbox-save-section">
+            <div class="status-section-title"><span>Save Current Character</span></div>
+            <div class="dropbox-save-row">
+              <input type="text" id="dropboxSaveNameInput" placeholder="character.5echar" aria-label="Dropbox filename" />
+              <button type="button" class="btn btn-sm btn-primary" id="btnDropboxSaveCurrent">Save to Dropbox</button>
+            </div>
+            <div class="share-meta" id="dropboxLinkedHint">Saves a <code>.5echar</code> file into your Dropbox App folder.</div>
+          </div>
+
+          <div style="border-top:1px dashed var(--border-strong);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+            <div class="status-section-title"><span>Saved Characters in Dropbox</span></div>
+            <div class="dropbox-file-list" id="dropboxFilesList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Drive Sync Modal (GIS Token Model + Drive API v3, screen only) -->
+  <div class="dropbox-modal-backdrop hidden no-print" id="gdriveModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="gdriveModalTitle">
+    <div class="dropbox-modal">
+      <div class="status-modal-head">
+        <h2 id="gdriveModalTitle">Google Drive Sync</h2>
+        <button type="button" class="btn btn-xs" id="btnCloseGDriveModal" aria-label="Close Google Drive modal">×</button>
+      </div>
+      <div class="status-modal-body">
+        <div class="dropbox-status-msg hidden" id="gdriveModalStatus" role="status"></div>
+
+        <div id="gdriveUnsupportedView" class="hidden">
+          <div class="dropbox-status-msg warning">
+            Google Drive sign-in requires the hosted site (<code>https://nick-kraus.github.io/5echar/</code>) or the local dev server (<code>http://localhost:8000/</code>). OAuth cannot run from a <code>file://</code> page.
+          </div>
+        </div>
+
+        <div id="gdriveDisconnectedView" class="dropbox-section-view hidden">
+          <p class="share-meta" style="margin:0;">
+            Connects only to files created by 5echar inside your Google Drive <code>5echar</code> folder. Other Drive files stay private.
+          </p>
+          <div>
+            <button type="button" class="btn btn-sm btn-primary" id="btnGDriveConnect">Connect Google Drive</button>
+          </div>
+        </div>
+
+        <div id="gdriveConnectedView" class="dropbox-section-view hidden" style="gap:12px;">
+          <div class="dropbox-account-bar">
+            <span class="dropbox-account-text" id="gdriveAccountText">Connected to Google Drive</span>
+            <div class="dropbox-account-actions">
+              <button type="button" class="btn btn-xs" id="btnGDriveRefresh">Refresh</button>
+              <button type="button" class="btn btn-xs btn-ghost" id="btnGDriveDisconnect" style="color:var(--accent);">Disconnect</button>
+            </div>
+          </div>
+
+          <div id="gdriveSaveSection" class="dropbox-save-section">
+            <div class="status-section-title"><span>Save Current Character</span></div>
+            <div class="dropbox-save-row">
+              <input type="text" id="gdriveSaveNameInput" placeholder="character.5echar" aria-label="Google Drive filename" />
+              <button type="button" class="btn btn-sm btn-primary" id="btnGDriveSaveCurrent">Save to Google Drive</button>
+            </div>
+            <div class="share-meta" id="gdriveLinkedHint">Saves a <code>.5echar</code> file into your Google Drive <code>5echar</code> folder.</div>
+          </div>
+
+          <div style="border-top:1px dashed var(--border-strong);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+            <div class="status-section-title"><span>Saved Characters in Google Drive</span></div>
+            <div class="dropbox-file-list" id="gdriveFilesList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
+
