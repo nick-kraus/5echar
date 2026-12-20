@@ -4,6 +4,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
+import { FORMAT_ID } from '../src/js/constants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
@@ -124,7 +125,28 @@ async function build() {
     jsTagRe,
     () => `<script type="application/json" id="embeddedSampleData">${safeSample}</script><script>${safeJsIife}</script>`
   );
-  const offlineBytes = Buffer.from(offlineHtml, 'utf8');
+  const offlineInnerBytes = Buffer.from(offlineHtml, 'utf8');
+  const offlineGzipB64 = zlib.gzipSync(offlineInnerBytes, { level: 9 }).toString('base64');
+  const bootScript =
+    `(async()=>{try{` +
+    `const t=document.getElementById('offlinePayload').textContent.trim();` +
+    `if(typeof DecompressionStream!=='function')throw new Error('This browser does not support DecompressionStream.');` +
+    `const b=atob(t),u=new Uint8Array(b.length);` +
+    `for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);` +
+    `const h=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();` +
+    `window.__OFFLINE_BUNDLE_HTML__='<!DOCTYPE html>\\n'+document.documentElement.outerHTML;` +
+    `document.open();document.write(h);document.close();` +
+    `}catch(e){const m=document.getElementById('bootMsg');if(m)m.textContent='Unable to load offline 5echar: '+(e&&e.message||e);}})();`;
+  const offlineShellHtml =
+    `<!DOCTYPE html><html lang="en" data-offline-bundle="1" data-format="${FORMAT_ID}">` +
+    `<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>D&amp;D 5e Character Sheet</title></head>` +
+    `<body style="margin:0;background:#1a1917;color:#ede9e0;font:14px/1.4 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh">` +
+    `<noscript>Enable JavaScript to open 5echar.</noscript>` +
+    `<div id="bootMsg">Loading 5echar…</div>` +
+    `<script type="text/plain" id="offlinePayload">${offlineGzipB64}</script>` +
+    `<script>${bootScript}</script>` +
+    `</body></html>`;
+  const offlineBytes = Buffer.from(offlineShellHtml, 'utf8');
   fs.writeFileSync(path.join(distDir, '5echar.html'), offlineBytes);
 
   console.log('Build complete:');
@@ -133,6 +155,7 @@ async function build() {
   reportFile(`dist/assets/${jsFileName}`, jsEsmBytes);
   reportFile('dist/samples/lyra-vance.5echar', sampleBytes);
   reportFile('dist/5echar.html (offline)', offlineBytes);
+  console.log(`  (uncompressed inner HTML: ${fmtBytes(offlineInnerBytes.length)})`);
 }
 
 build().catch(err => {

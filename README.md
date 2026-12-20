@@ -44,7 +44,7 @@ docker run --rm -p 8000:8000 5echar npm run dev
 - `src/styles/` — Split CSS modules (`tokens.css`, `layout.css`, `sheet.css`, `print.css`, `modals.css`, `companions-notes.css`) imported in cascade order by `main.css`.
 - `src/js/` — Pure logic modules (`constants.js`, `utils.js`, `markdown.js`, `rules.js`, `notes.js`, `model.js`, `derived.js`, `storage.js`, `share.js`, `cloud-helpers.js`), shared `state.js`, and DOM modules under `src/js/ui/`.
 - `samples/lyra-vance.5echar` — SRD 5.1 sample character (lazy-fetched on the hosted site and embedded at build time in `dist/5echar.html`).
-- `scripts/build.mjs` — `esbuild` dual-target pipeline emitting content-hashed `dist/` + single-file IIFE `dist/5echar.html`.
+- `scripts/build.mjs` — `esbuild` dual-target pipeline emitting content-hashed `dist/` + self-extracting gzip single-file `dist/5echar.html`.
 - `scripts/dev-server.mjs` — Zero-dependency HTTP server serving `src/`, `/samples/`, and built `dist/5echar.html`.
 - `.github/workflows/deploy.yml` — Runs `npm test`, `npm run build`, and `npm run test:build`, then deploys `dist/` to GitHub Pages on push to `main`.
 

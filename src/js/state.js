@@ -1,9 +1,11 @@
 import { createHistoryManager } from './storage.js';
 
 export const INITIAL_DOCUMENT_HTML =
-  typeof document !== 'undefined' && document.documentElement && typeof document.documentElement.outerHTML === 'string'
-    ? '<!DOCTYPE html>\n' + document.documentElement.outerHTML
-    : '';
+  typeof window !== 'undefined' && typeof window.__OFFLINE_BUNDLE_HTML__ === 'string' && window.__OFFLINE_BUNDLE_HTML__
+    ? window.__OFFLINE_BUNDLE_HTML__
+    : (typeof document !== 'undefined' && document.documentElement && typeof document.documentElement.outerHTML === 'string'
+      ? '<!DOCTYPE html>\n' + document.documentElement.outerHTML
+      : '');
 
 export const SUPPORTS_FS_OPEN = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
 export const SUPPORTS_FS_SAVE = typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function';

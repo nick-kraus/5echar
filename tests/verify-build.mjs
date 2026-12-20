@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 import { FORMAT_ID } from '../src/js/constants.js';
@@ -44,26 +45,44 @@ test('dist/index.html references hashed assets and omits embeddedSampleData', ()
   assert.deepEqual(externalRefs, []);
 });
 
-test('dist/5echar.html is a valid, minified, self-contained single-file offline bundle', () => {
+test('dist/5echar.html is a valid, self-extracting gzip single-file offline bundle', () => {
   const offlinePath = path.join(distDir, '5echar.html');
   const offlineHtml = fs.readFileSync(offlinePath, 'utf8');
   const rawBytes = Buffer.byteLength(offlineHtml, 'utf8');
 
+  // Outer self-extracting shell checks
   assert.equal(isValidOfflineHtml(offlineHtml), true, 'dist/5echar.html failed isValidOfflineHtml');
   assert.ok(offlineHtml.includes('data-offline-bundle="1"'));
   assert.ok(offlineHtml.includes(FORMAT_ID));
-  const offlineMarkupOnly = offlineHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
-  assert.ok(!/<script\b[^>]*\bsrc\s*=/i.test(offlineMarkupOnly), 'dist/5echar.html must not contain <script src=>');
-  assert.ok(!/<link\b[^>]*rel\s*=\s*["']stylesheet["']/i.test(offlineMarkupOnly), 'dist/5echar.html must not contain <link rel="stylesheet">');
+  const outerMarkupOnly = offlineHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  assert.ok(!/<script\b[^>]*\bsrc\s*=/i.test(outerMarkupOnly), 'dist/5echar.html must not contain <script src=>');
+  assert.ok(!/<link\b[^>]*rel\s*=\s*["']stylesheet["']/i.test(outerMarkupOnly), 'dist/5echar.html must not contain <link rel="stylesheet">');
+  const outerExternalRefs = [
+    ...outerMarkupOnly.matchAll(/<(?:script|link|img|iframe|source|audio|video)\b[^>]*\b(?:src|href)="(https?:\/\/[^"]+)"/gi)
+  ].map(m => m[1]);
+  assert.deepEqual(outerExternalRefs, []);
+  assert.ok(!/\blocalStorage\b|\bdocument\.cookie\b/.test(offlineHtml), 'Forbidden persistent storage API found in dist/5echar.html shell');
+  assert.ok(rawBytes < 220 * 1024, `Expected compressed dist/5echar.html < 220 KB raw, got ${(rawBytes / 1024).toFixed(1)} KB`);
+
+  // Decompress embedded gzip+Base64 payload and verify inner single-file HTML
+  const payloadMatch = offlineHtml.match(/<script type="text\/plain" id="offlinePayload">([A-Za-z0-9+/=]+)<\/script>/);
+  assert.ok(payloadMatch, 'Missing offlinePayload gzip block in dist/5echar.html');
+  const innerHtml = zlib.gunzipSync(Buffer.from(payloadMatch[1], 'base64')).toString('utf8');
+
+  assert.equal(isValidOfflineHtml(innerHtml), true, 'Decompressed inner HTML failed isValidOfflineHtml');
+  assert.ok(innerHtml.includes('data-offline-bundle="1"'));
+  assert.ok(innerHtml.includes(FORMAT_ID));
+  const offlineMarkupOnly = innerHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  assert.ok(!/<script\b[^>]*\bsrc\s*=/i.test(offlineMarkupOnly), 'Inner HTML must not contain <script src=>');
+  assert.ok(!/<link\b[^>]*rel\s*=\s*["']stylesheet["']/i.test(offlineMarkupOnly), 'Inner HTML must not contain <link rel="stylesheet">');
   const externalRefs = [
     ...offlineMarkupOnly.matchAll(/<(?:script|link|img|iframe|source|audio|video)\b[^>]*\b(?:src|href)="(https?:\/\/[^"]+)"/gi)
   ].map(m => m[1]);
   assert.deepEqual(externalRefs, []);
-  assert.ok(!/\blocalStorage\b|\bdocument\.cookie\b/.test(offlineHtml), 'Forbidden persistent storage API found in dist/5echar.html');
-  assert.ok(rawBytes < 475 * 1024, `Expected dist/5echar.html < 475 KB raw, got ${(rawBytes / 1024).toFixed(1)} KB`);
+  assert.ok(!/\blocalStorage\b|\bdocument\.cookie\b/.test(innerHtml), 'Forbidden persistent storage API found in inner HTML');
 
-  const sampleMatch = offlineHtml.match(/<script type="application\/json" id="embeddedSampleData">([\s\S]*?)<\/script>/);
-  assert.ok(sampleMatch, 'Missing embeddedSampleData in dist/5echar.html');
+  const sampleMatch = innerHtml.match(/<script type="application\/json" id="embeddedSampleData">([\s\S]*?)<\/script>/);
+  assert.ok(sampleMatch, 'Missing embeddedSampleData in inner HTML');
   const embedded = JSON.parse(sampleMatch[1].replace(/<\\\/script/gi, '</script').replace(/<\\!--/g, '<!--'));
   const diskSample = JSON.parse(fs.readFileSync(path.join(repoRoot, 'samples', 'lyra-vance.5echar'), 'utf8'));
   assert.deepEqual(embedded, diskSample);
