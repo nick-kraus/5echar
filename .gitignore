@@ -3,3 +3,7 @@
 
 # Archived previous prototypes
 archive/
+
+# Build output and dependencies
+node_modules/
+dist/
