@@ -3,9 +3,53 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import * as constants from '../src/js/constants.js';
+import * as utils from '../src/js/utils.js';
+import * as markdown from '../src/js/markdown.js';
+import * as rules from '../src/js/rules.js';
+import * as notes from '../src/js/notes.js';
+import * as model from '../src/js/model.js';
+import * as derived from '../src/js/derived.js';
+import * as storage from '../src/js/storage.js';
+import * as share from '../src/js/share.js';
+import * as cloudHelpers from '../src/js/cloud-helpers.js';
+
+const api = {
+  ...constants,
+  ...utils,
+  ...markdown,
+  ...rules,
+  ...notes,
+  ...model,
+  ...derived,
+  ...storage,
+  ...share,
+  ...cloudHelpers
+};
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const indexPath = path.resolve(__dirname, '..', 'index.html');
-const html = fs.readFileSync(indexPath, 'utf8');
+const rootDir = path.resolve(__dirname, '..');
+const srcHtmlPath = path.join(rootDir, 'src', 'index.html');
+const html = fs.readFileSync(srcHtmlPath, 'utf8');
+const htmlWithoutScript = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+
+function listJsFiles(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listJsFiles(full));
+    else if (entry.isFile() && entry.name.endsWith('.js')) out.push(full);
+  }
+  return out.sort();
+}
+
+const jsFiles = listJsFiles(path.join(rootDir, 'src', 'js'));
+const script = jsFiles.map(f => fs.readFileSync(f, 'utf8')).join('\n');
+
+const mainCss = fs.readFileSync(path.join(rootDir, 'src', 'styles', 'main.css'), 'utf8');
+const cssImports = [...mainCss.matchAll(/@import\s+['"](.+?)['"]/g)].map(m => m[1]);
+const cssFiles = cssImports.map(rel => path.resolve(rootDir, 'src', 'styles', rel));
+const style = cssFiles.map(f => fs.readFileSync(f, 'utf8')).join('\n');
 
 let passed = 0;
 async function test(name, fn) {
@@ -14,103 +58,6 @@ async function test(name, fn) {
   passed++;
 }
 
-// Extract main script block
-const scriptMatch = html.match(/<script>\s*([\s\S]*?)<\/script>/);
-assert.ok(scriptMatch, 'Main <script> block must exist in index.html');
-const script = scriptMatch[1];
-const htmlWithoutScript = html.replace(/<script>[\s\S]*?<\/script>/, '');
-
-// Instrument pure functions without touching the DOM
-const instrumented =
-  'return ' +
-  script.trim().replace(
-    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      $(\'siteFooter\').textContent = `5echar v${APP_VERSION}`;\n      applyLayoutMode();\n      async function startupInit() {\n        const handledDropbox = await maybeHandleDropboxCallback();\n        if (handledDropbox) {\n          await hydrateGDriveAuth();\n          return;\n        }\n        await hydrateDropboxAuth();\n        await hydrateGDriveAuth();\n        const hash = typeof window !== \'undefined\' ? window.location.hash : \'\';\n        if (hash && (hash.startsWith(\'#s=\') || hash.startsWith(\'#u=\'))) {\n          const loaded = await maybeLoadFromHash();\n          if (loaded) return;\n        }\n        await maybeRestoreSession();\n      }\n\n      bindEvents();\n      showStartScreen(false);\n      startupInit();',
-    `return {
-      FORMAT_ID,
-      SCHEMA_VERSION,
-      toNum,
-      toNullableNum,
-      PUBLIC_SHARE_URL,
-      OFFLINE_APP_FILENAME,
-      DROPBOX_APP_KEY,
-      encodeDropboxApiArg,
-      normalizeDropboxPath,
-      isDropboxSupportedOrigin,
-      getDropboxRedirectUri,
-      buildDropboxAuthorizeUrl,
-      parseDropboxAuthStorage,
-      GDRIVE_CLIENT_ID,
-      GDRIVE_SCOPE,
-      normalizeGDriveFileName,
-      buildGDriveMultipartBody,
-      parseGDriveAuthStorage,
-      isGDriveTokenValid,
-      isValidOfflineHtml,
-      resolveOfflineAppHtml,
-      LAYOUT_MAP,
-      CONDITIONS,
-      RESOURCE_PRESETS,
-      MODIFIER_TARGETS,
-      normalizeModifierEntry,
-      applySpeedModifiers,
-      buildSessionSnapshot,
-      parseSessionSnapshot,
-      normalizeCompanionEntry,
-      normalizeNoteEntry,
-      makeUniqueNoteId,
-      scoreNoteMatch,
-      matchesNoteFilter,
-      findNoteByWikilink,
-      serializeNoteToMarkdown,
-      makeNoteSlug,
-      crc32Bytes,
-      buildZipBytes,
-      buildNotesZip,
-      toggleMarkdownTaskLine,
-      computeStatusEffects,
-      normalizeResourceEntry,
-      resetResourcesForRest,
-      parseHitDicePool,
-      formatHitDicePool,
-      computeLongRestHitDiceRecovery,
-      getXpProgress,
-      computeTotalGp,
-      applyDamageToHp,
-      computeEffectiveHpMax,
-      applyHealingToHp,
-      applyDeathSaveRoll,
-      doubleDamageDice,
-      getRollStatusHints,
-      stripImagesForShare,
-      bytesToBase64Url,
-      base64UrlToBytes,
-      encodeShareFragment,
-      decodeShareFragment,
-      getShareBaseUrl,
-      buildShareLinkPayloads,
-      createDefaultCharacter,
-      normalizeCharacter,
-      parseAndLoadJsonText,
-      serializeEnvelope,
-      computeDerived,
-      computePreparedSummary,
-      matchesSpellFilter,
-      getAvailableCastSlots,
-      renderMarkdown,
-      renderMarkdownLine,
-      createHistoryManager,
-      isTextEditingElement,
-      parseBonusString,
-      extractDamageFormula,
-      rollDiceFormula,
-      ensureReadWritePermission,
-      writeToHandle
-    };`
-  );
-
-const api = new Function('document', 'window', instrumented)({}, {});
-
-// 1. Single-file & zero browser storage checks
 await test('Zero external http(s) URLs (offline single-file guarantee)', () => {
   const externalRefs = [...html.matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(externalRefs, []);
@@ -129,7 +76,8 @@ await test('No persistent character database APIs used (localStorage, document.c
 await test('All static $("id") references exist in HTML markup', () => {
   const ids = new Set([...htmlWithoutScript.matchAll(/id="([^"]+)"/g)].map(m => m[1]));
   const dollarRefs = [...script.matchAll(/\$\('([^']+)'\)/g)].map(m => m[1]);
-  const missing = [...new Set(dollarRefs.filter(id => !ids.has(id)))];
+  const optionalBuildTimeIds = new Set(['embeddedSampleData']);
+  const missing = [...new Set(dollarRefs.filter(id => !ids.has(id) && !optionalBuildTimeIds.has(id)))];
   assert.deepEqual(missing, []);
 });
 
@@ -1365,12 +1313,12 @@ await test('Dice formula parser handles modifiers, multi-dice, kh/kl, adv/dis, c
   assert.equal(api.extractDamageFormula('Special'), null);
 });
 
-await test('Embedded start-screen sample matches samples/lyra-vance.5echar exactly', () => {
-  const m = html.match(/<script type="application\/json" id="embeddedSampleData">([\s\S]*?)<\/script>/);
-  assert.ok(m, 'embeddedSampleData JSON script block must exist in index.html');
-  const embedded = JSON.parse(m[1]);
-  const diskSample = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'samples', 'lyra-vance.5echar'), 'utf8'));
-  assert.deepEqual(embedded, diskSample);
+await test('Sample file samples/lyra-vance.5echar parses cleanly at current schemaVersion', () => {
+  const raw = fs.readFileSync(path.resolve(__dirname, '..', 'samples', 'lyra-vance.5echar'), 'utf8');
+  const loaded = api.parseAndLoadJsonText(raw);
+  assert.equal(loaded.originalSchemaVersion, api.SCHEMA_VERSION);
+  assert.equal(loaded.migratedFrom, null);
+  assert.equal(loaded.character.name, 'Lyra Vance');
 });
 
 await test('File pickers accept .5echar (with legacy .json fallback) and avoid user-facing JSON labels', () => {
@@ -1506,17 +1454,21 @@ await test('Refresh session snapshot round-trips state, active tab, dirty flag, 
   assert.equal(api.parseSessionSnapshot('{}'), null);
 });
 
-await test('Offline HTML download validates markup, prefers network without hash, and skips fetch on file:', async () => {
+await test('Offline HTML download validates single-file markup, fetches ./5echar.html on HTTP(S), and skips fetch offline', async () => {
   assert.equal(api.OFFLINE_APP_FILENAME, '5echar.html');
-  assert.equal(api.isValidOfflineHtml(html), true);
+  assert.equal(api.isValidOfflineHtml(html), false, 'Multi-file src/index.html should be rejected');
   assert.equal(api.isValidOfflineHtml(''), false);
   assert.equal(api.isValidOfflineHtml('<!DOCTYPE html><html></html>'), false);
   assert.equal(api.isValidOfflineHtml('Not HTML at all ' + 'x'.repeat(1200)), false);
   assert.equal(api.isValidOfflineHtml('<!DOCTYPE html><html><body>' + 'error '.repeat(300) + '</body></html>'), false);
   assert.equal(api.isValidOfflineHtml('<!DOCTYPE html><html><body>' + api.FORMAT_ID + ' ' + 'x'.repeat(1200) + '</body>'), false);
+  assert.equal(api.isValidOfflineHtml('<!DOCTYPE html><html><script src="./app.js"></script><body>' + api.FORMAT_ID + ' ' + 'x'.repeat(1200) + '</body></html>'), false);
+  assert.equal(api.isValidOfflineHtml('<!DOCTYPE html><html><link rel="stylesheet" href="./s.css"><body>' + api.FORMAT_ID + ' ' + 'x'.repeat(1200) + '</body></html>'), false);
 
   const networkHtml = '<!DOCTYPE html><html><body>' + api.FORMAT_ID + ' network ' + 'x'.repeat(1200) + '</body></html>';
   const snapshotHtml = '<!DOCTYPE html><html><body>' + api.FORMAT_ID + ' snapshot ' + 'y'.repeat(1200) + '</body></html>';
+  assert.equal(api.isValidOfflineHtml(networkHtml), true);
+
   const calls = [];
   const netResult = await api.resolveOfflineAppHtml({
     locationObj: { protocol: 'https:', href: 'https://nick-kraus.github.io/5echar/#s=abc123' },
@@ -1524,40 +1476,55 @@ await test('Offline HTML download validates markup, prefers network without hash
       calls.push({ url, opts });
       return { ok: true, text: async () => networkHtml };
     },
-    fallbackHtml: snapshotHtml
+    fallbackHtml: snapshotHtml,
+    isOfflineBundle: false
   });
-  assert.deepEqual(calls, [{ url: 'https://nick-kraus.github.io/5echar/', opts: { cache: 'no-cache' } }]);
+  assert.deepEqual(calls, [{ url: 'https://nick-kraus.github.io/5echar/5echar.html', opts: { cache: 'no-cache' } }]);
   assert.deepEqual(netResult, { html: networkHtml, source: 'network' });
 
   const rejectFallback = await api.resolveOfflineAppHtml({
     locationObj: { protocol: 'https:', href: 'https://nick-kraus.github.io/5echar/' },
     fetchFn: async () => { throw new Error('offline'); },
-    fallbackHtml: snapshotHtml
+    fallbackHtml: snapshotHtml,
+    isOfflineBundle: false
   });
   assert.deepEqual(rejectFallback, { html: snapshotHtml, source: 'snapshot' });
 
   const notOkFallback = await api.resolveOfflineAppHtml({
     locationObj: { protocol: 'https:', href: 'https://nick-kraus.github.io/5echar/' },
     fetchFn: async () => ({ ok: false, text: async () => networkHtml }),
-    fallbackHtml: snapshotHtml
+    fallbackHtml: snapshotHtml,
+    isOfflineBundle: false
   });
   assert.deepEqual(notOkFallback, { html: snapshotHtml, source: 'snapshot' });
 
   const badBodyFallback = await api.resolveOfflineAppHtml({
     locationObj: { protocol: 'https:', href: 'https://nick-kraus.github.io/5echar/' },
     fetchFn: async () => ({ ok: true, text: async () => '<html><body>404</body></html>' }),
-    fallbackHtml: snapshotHtml
+    fallbackHtml: snapshotHtml,
+    isOfflineBundle: false
   });
   assert.deepEqual(badBodyFallback, { html: snapshotHtml, source: 'snapshot' });
 
   let fileFetchCalled = false;
   const fileResult = await api.resolveOfflineAppHtml({
-    locationObj: { protocol: 'file:', href: 'file:///C:/sheet/index.html#s=ignored' },
+    locationObj: { protocol: 'file:', href: 'file:///C:/sheet/5echar.html#s=ignored' },
     fetchFn: async () => { fileFetchCalled = true; return { ok: true, text: async () => networkHtml }; },
-    fallbackHtml: snapshotHtml
+    fallbackHtml: snapshotHtml,
+    isOfflineBundle: false
   });
   assert.equal(fileFetchCalled, false);
   assert.deepEqual(fileResult, { html: snapshotHtml, source: 'snapshot' });
+
+  let bundleFetchCalled = false;
+  const bundleResult = await api.resolveOfflineAppHtml({
+    locationObj: { protocol: 'https:', href: 'https://example.com/5echar.html' },
+    fetchFn: async () => { bundleFetchCalled = true; return { ok: true, text: async () => networkHtml }; },
+    fallbackHtml: snapshotHtml,
+    isOfflineBundle: true
+  });
+  assert.equal(bundleFetchCalled, false);
+  assert.deepEqual(bundleResult, { html: snapshotHtml, source: 'snapshot' });
 
   assert.ok(htmlWithoutScript.includes('id="btnDownloadAppHtml"'));
   assert.ok(htmlWithoutScript.includes('<div class="menu-wrap" id="fileMenuWrap">'));
@@ -1805,9 +1772,8 @@ await test('Google Drive helpers build multipart bodies, normalize filenames, va
 });
 
 await test('Static lint guards: balanced CSS comments/braces, defined CSS vars, unique IDs and function names', () => {
-  const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
-  assert.ok(styleMatch, '<style> block must exist in index.html');
-  const style = styleMatch[1];
+  assert.ok(cssFiles.length >= 6, 'Expected modular CSS files under src/styles/');
+  assert.ok(style.length > 50000, 'Expected non-empty concatenated CSS');
 
   // 1. Balanced CSS comments (no stray */ or unclosed /*)
   let inComment = false;
@@ -1868,16 +1834,19 @@ await test('Static lint guards: balanced CSS comments/braces, defined CSS vars, 
   const dupIds = [...idCounts.entries()].filter(([, c]) => c > 1).map(([id]) => id);
   assert.deepEqual(dupIds, [], `Duplicate HTML IDs: ${dupIds.join(', ')}`);
 
-  // 5. Zero duplicate top-level JS function declarations
+  // 5. Zero duplicate top-level JS function declarations across src/js/**/*.js
   const fnCounts = new Map();
-  for (const m of script.matchAll(/^[ \t]{6}(?:async\s+)?function\s+([a-zA-Z0-9_$]+)\s*\(/gm)) {
-    fnCounts.set(m[1], (fnCounts.get(m[1]) || 0) + 1);
+  for (const f of jsFiles) {
+    const content = fs.readFileSync(f, 'utf8');
+    for (const m of content.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+([a-zA-Z0-9_$]+)\s*\(/gm)) {
+      fnCounts.set(m[1], (fnCounts.get(m[1]) || 0) + 1);
+    }
   }
   const dupFns = [...fnCounts.entries()].filter(([, c]) => c > 1).map(([name]) => name);
   assert.deepEqual(dupFns, [], `Duplicate top-level JS functions: ${dupFns.join(', ')}`);
 });
 
-test('Batch 1 QA regressions: PB cap, Death Save exhaustion hint, Undo notice wiring, guards', () => {
+await test('Batch 1 QA regressions: PB cap, Death Save exhaustion hint, Undo notice wiring, guards', () => {
   // Multiclass total level > 20 caps automatic Proficiency Bonus at +6
   const epic = api.createDefaultCharacter();
   epic.classes = [
@@ -1905,7 +1874,7 @@ test('Batch 1 QA regressions: PB cap, Death Save exhaustion hint, Undo notice wi
   assert.ok(createBlock && createBlock[0].includes("currentDropboxPath = '';") && createBlock[0].includes("currentGDriveFileId = '';"));
 });
 
-test('Batch 3 QA regressions: booleans, notes zip, prototype safety, share decode, cloud hardening, session exclusivity', async () => {
+await test('Batch 3 QA regressions: booleans, notes zip, prototype safety, share decode, cloud hardening, session exclusivity', async () => {
   // 1. Boolean guards
   assert.equal(api.toNullableNum(false), null);
   assert.equal(api.toNullableNum(true), null);
