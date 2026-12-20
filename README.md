@@ -42,7 +42,7 @@ docker run --rm -p 8000:8000 5echar npm run dev
 
 - `src/index.html` — HTML shell wired to modular CSS and native ES modules (no build step needed during local dev).
 - `src/styles/` — Split CSS modules (`tokens.css`, `layout.css`, `sheet.css`, `print.css`, `modals.css`, `companions-notes.css`) imported in cascade order by `main.css`.
-- `src/js/` — Pure logic modules (`constants.js`, `utils.js`, `markdown.js`, `rules.js`, `notes.js`, `model.js`, `derived.js`, `storage.js`, `share.js`, `cloud-helpers.js`), shared `state.js`, and DOM modules under `src/js/ui/`.
+- `src/js/` — Pure logic modules (`constants.js`, `utils.js`, `markdown.js`, `rules.js`, `notes.js`, `inventory.js`, `model.js`, `derived.js`, `storage.js`, `share.js`, `cloud-helpers.js`), shared `state.js`, and DOM modules under `src/js/ui/`.
 - `samples/lyra-vance.5echar` — SRD 5.1 sample character (lazy-fetched on the hosted site and embedded at build time in `dist/5echar.html`).
 - `scripts/build.mjs` — `esbuild` dual-target pipeline emitting content-hashed `dist/` + self-extracting gzip single-file `dist/5echar.html`.
 - `scripts/dev-server.mjs` — Zero-dependency HTTP server serving `src/`, `/samples/`, and built `dist/5echar.html`.
@@ -50,7 +50,8 @@ docker run --rm -p 8000:8000 5echar npm run dev
 
 ## Usage
 
-- **Tabs**: `Stats & Combat` (Page 1), `Bio & Details` (Page 2), `Spellcasting` (Page 3), `Companions` (Page 4), and `Notes` (Page 5).
+- **Tabs**: `Stats & Combat` (Page 1), `Bio & Details` (Page 2), `Spellcasting` (Page 3), `Equipment` (Page 6 appendix), `Companions` (Page 4), and `Notes` (Page 5).
+- **Equipment & optional encumbrance**: Track gear, equipped flags, magic-item attunement (warns above `3`), category/search filters, Markdown item notes, and one-click **Copy to Page 1**. Item weights are optional and stay hidden unless you enable **Track Weight** (`STR × 15 lb` capacity, optional Variant Encumbrance `×5` / `×10`, and optional `50 coins = 1 lb`).
 - **Saving**: `Ctrl+S` / `Cmd+S` overwrites the opened `.5echar` file in place when the File System Access API is available, and downloads a `.5echar` copy otherwise. Legacy `.json` exports still open.
 - **Offline copy**: Menu -> **Download Offline App** fetches the built standalone `5echar.html` from the hosted site (or re-downloads itself when already running offline from `file://`).
 - **Shortcuts**: `Ctrl+S` save, `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z`) undo/redo up to 50 steps outside text inputs, `D` toggle dice drawer, `M` toggle global modifiers, `ArrowLeft`/`ArrowRight` switch focused tabs, `Escape` close popovers and modals.
@@ -58,9 +59,9 @@ docker run --rm -p 8000:8000 5echar npm run dev
 - **Sharing**: Menu -> **Share...** packs the character into a `#s=` deflate-compressed URL fragment (using the hosted GitHub Pages URL when run from `file://`) or opens the native file share sheet when supported.
 - **Dropbox sync**: Menu -> **Dropbox...** connects via OAuth 2.0 PKCE to your isolated `/Apps/5echar/` folder on HTTPS or `http://localhost:8000/`. Once linked, `Ctrl+S` overwrites the Dropbox file directly in any browser.
 - **Google Drive sync**: Menu -> **Google Drive...** connects via Google Identity Services (`drive.file` scope) to a `5echar` folder in your Drive on HTTPS or `http://localhost:8000/`. Once linked, `Ctrl+S` overwrites the Drive file directly in any browser.
-- **Printing**: `Ctrl+P` outputs Pages 1–3 on US Letter portrait sheets and appends Companions and Notes only when non-empty.
+- **Printing**: `Ctrl+P` outputs Pages 1–3 on US Letter portrait sheets and appends Equipment, Companions, and Notes only when non-empty.
 - **In-app guide**: Menu -> **How to Use & Guide** documents automatic calculations, dice formulas, rests, and Markdown syntax.
-- **File format (`schemaVersion: 11`)**: Canonical inputs only; derived stats and active Global Modifiers recalculate on load. Older `v1`–`v10` saves migrate forward automatically, and unrecognized keys or newer schema versions survive round-trips intact.
+- **File format (`schemaVersion: 12`)**: Canonical inputs only; derived stats and active Global Modifiers recalculate on load. Older `v1`–`v11` saves migrate forward automatically, and unrecognized keys or newer schema versions survive round-trips intact.
 
 ## Known Issues / Caveats
 
@@ -68,4 +69,4 @@ docker run --rm -p 8000:8000 5echar npm run dev
 - **Refresh state is tab-scoped**: Refresh survival uses `sessionStorage` plus an `IndexedDB` file-handle pointer (no persistent browser database). Closing the tab drops unsaved session state, and Chromium prompts to reconnect the file handle after a browser restart.
 - **Share links drop images**: Embedded portrait and organization symbol images are stripped from `#s=` URLs to keep links manageable; use **Download Copy** or native **Share File** to keep images.
 - **Cloud sync requires HTTPS or localhost**: Dropbox and Google Drive sign-in cannot run from `file://`. Dropbox refresh tokens stay remembered in `IndexedDB` until you click **Disconnect**; Google Drive issues 1-hour tokens cached in `IndexedDB` (reconnect in one click after expiry). Character sheets are never stored in browser storage.
-- **Scope gaps**: Targets D&D 5e (2014) only. OneDrive sync, structured inventory/encumbrance tracking, and guided level-up are not implemented yet.
+- **Scope gaps**: Targets D&D 5e (2014) only. OneDrive sync and guided level-up are not implemented yet.

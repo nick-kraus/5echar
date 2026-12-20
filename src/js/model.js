@@ -4,6 +4,7 @@ import {
   createDefaultStatus, normalizeResourceEntry, normalizeCompanionEntry, normalizeModifierEntry
 } from './rules.js';
 import { normalizeNoteEntry, fuzzyFieldTokenScore } from './notes.js';
+import { createDefaultInventory, normalizeInventory, normalizeInventoryItem } from './inventory.js';
 import { computeDerived } from './derived.js';
 
 const MIGRATIONS = {
@@ -134,6 +135,17 @@ const MIGRATIONS = {
         modifiers: Array.isArray(oldChar.modifiers) ? oldChar.modifiers : []
       }
     };
+  },
+  11: env => {
+    const oldChar = isPlainObject(env.character) ? env.character : {};
+    return {
+      ...env,
+      schemaVersion: 12,
+      character: {
+        ...oldChar,
+        inventory: isPlainObject(oldChar.inventory) ? oldChar.inventory : {}
+      }
+    };
   }
 };
 
@@ -226,7 +238,8 @@ function createDefaultCharacter() {
     resources: [],
     companions: [],
     notes: [],
-    modifiers: []
+    modifiers: [],
+    inventory: createDefaultInventory()
   };
 }
 
@@ -458,7 +471,8 @@ function normalizeCharacter(raw) {
       : [],
     modifiers: Array.isArray(src.modifiers)
       ? src.modifiers.filter(isPlainObject).map((entry, idx) => normalizeModifierEntry(entry, idx))
-      : []
+      : [],
+    inventory: normalizeInventory(src.inventory)
   };
 }
 
@@ -672,7 +686,20 @@ function serializeEnvelope(char, preservedEnvelope) {
         : [],
       modifiers: Array.isArray(char.modifiers)
         ? char.modifiers.map((entry, idx) => normalizeModifierEntry(entry, idx))
-        : []
+        : [],
+      inventory: (() => {
+        const baseInv = isPlainObject(baseChar.inventory) ? deepClone(baseChar.inventory) : {};
+        const curInv = isPlainObject(char.inventory) ? char.inventory : {};
+        return {
+          ...baseInv,
+          trackEncumbrance: Boolean(curInv.trackEncumbrance),
+          variantEncumbrance: Boolean(curInv.variantEncumbrance),
+          countCoinWeight: Boolean(curInv.countCoinWeight),
+          items: Array.isArray(curInv.items)
+            ? curInv.items.filter(isPlainObject).map((entry, idx) => normalizeInventoryItem(entry, idx))
+            : []
+        };
+      })()
     },
     extensions: isPlainObject(baseEnv.extensions) ? baseEnv.extensions : {}
   };

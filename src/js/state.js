@@ -17,6 +17,9 @@ export const editingCompanionTraits = new Set();
 export const expandedSpells = new Set();
 export const openSpellCastUpdaters = new Map();
 export const spellFilterState = { query: '', mode: 'all' };
+export const inventoryFilterState = { query: '', category: 'all', filter: 'all' };
+export const expandedInventoryIds = new Set();
+export const editingInventoryNotes = new Set();
 
 export const state = {
   character: null,

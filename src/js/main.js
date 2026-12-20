@@ -14,11 +14,12 @@ import {
   createDefaultStatus, normalizeCompanionEntry, makeUniqueCompanionId
 } from './rules.js';
 import { makeUniqueNoteId, normalizeNoteEntry, serializeNoteToMarkdown, buildNotesZip } from './notes.js';
+import { makeUniqueItemId, formatInventorySummaryLines } from './inventory.js';
 import { idbDeleteHandle, fetchTextWithRetry } from './storage.js';
 import { normalizeGDriveFileName } from './cloud-helpers.js';
 import {
   state, history, closeLiveEditors, expandedSpells, openSpellCastUpdaters, spellFilterState,
-  noteFilterState, editingCompanionTraits
+  noteFilterState, editingCompanionTraits, inventoryFilterState, expandedInventoryIds, editingInventoryNotes
 } from './state.js';
 import {
   performUndo, performRedo, setDirty, showNotice, hideNotice, showStartError,
@@ -36,6 +37,9 @@ import {
 } from './ui/sheet.js';
 import { renderCompanions } from './ui/companions.js';
 import { renderNotes, renderNotesPrintList, resetNotesUiState } from './ui/notes-ui.js';
+import {
+  ensureInventoryState, resetInventoryUiState, renderInventory, renderInventorySummary, renderInventoryPrintView
+} from './ui/inventory-ui.js';
 import {
   setDiceDrawerOpen, setDiceMode, renderDiceLog, showDiceError, executeRoll, rollD20Check,
   showRollToast, clearRollToast,
@@ -666,6 +670,7 @@ function bindEvents() {
     ensureSessionTabId();
     cancelHistoryTimer();
     resetSpellUiState();
+    resetInventoryUiState();
     history.reset(state.character, false);
     hideNotice();
     showSheetView();
@@ -1268,6 +1273,95 @@ function bindEvents() {
     renderNotes({ forceCloseLive: true });
     setDirty(true, undefined, { immediate: true });
     showNotice(`Deleted "${deletedTitle}". (Undo available)`, 'info');
+  });
+  // Structured Equipment & Inventory tab (Page 6)
+  $('btnAddInventoryItem').addEventListener('click', () => {
+    if (!state.character) return;
+    const inv = ensureInventoryState();
+    const newItem = {
+      id: makeUniqueItemId(inv.items),
+      name: '',
+      quantity: 1,
+      weight: null,
+      category: 'Gear',
+      equipped: false,
+      attuned: false,
+      value: '',
+      notes: ''
+    };
+    inv.items.push(newItem);
+    // Clear active filters so the newly added row is immediately visible
+    if (inventoryFilterState.query || inventoryFilterState.category !== 'all' || inventoryFilterState.filter !== 'all') {
+      inventoryFilterState.query = '';
+      inventoryFilterState.category = 'all';
+      inventoryFilterState.filter = 'all';
+      const searchInp = $('inventorySearchInput');
+      if (searchInp) searchInp.value = '';
+    }
+    renderInventory({ focusItemId: newItem.id });
+    setDirty(true, undefined, { immediate: true });
+  });
+  $('toggleTrackEncumbrance').addEventListener('change', e => {
+    if (!state.character) return;
+    const inv = ensureInventoryState();
+    inv.trackEncumbrance = Boolean(e.target.checked);
+    renderInventorySummary();
+    renderInventoryPrintView();
+    $('page6View')?.classList.toggle('is-empty', !(
+      inv.items.length > 0 || inv.trackEncumbrance || inv.variantEncumbrance || inv.countCoinWeight
+    ));
+    setDirty(true, undefined, { immediate: true });
+  });
+  $('toggleVariantEncumbrance').addEventListener('change', e => {
+    if (!state.character) return;
+    const inv = ensureInventoryState();
+    inv.variantEncumbrance = Boolean(e.target.checked);
+    renderInventorySummary();
+    renderInventoryPrintView();
+    setDirty(true, undefined, { immediate: true });
+  });
+  $('toggleCoinWeight').addEventListener('change', e => {
+    if (!state.character) return;
+    const inv = ensureInventoryState();
+    inv.countCoinWeight = Boolean(e.target.checked);
+    renderInventorySummary();
+    renderInventoryPrintView();
+    setDirty(true, undefined, { immediate: true });
+  });
+  $('btnSyncEquipmentP1').addEventListener('click', () => {
+    if (!state.character) return;
+    const inv = ensureInventoryState();
+    const summary = formatInventorySummaryLines(inv.items);
+    if (!summary) {
+      showNotice('Add a named item before copying to Page 1.', 'warning');
+      return;
+    }
+    state.character.equipment = summary;
+    $('fieldEquipment').value = summary;
+    const mirror = document.querySelector('.print-mirror[data-mirror-for="fieldEquipment"]');
+    if (mirror) renderMirrorDiv(mirror);
+    setDirty(true, undefined, { immediate: true });
+    showNotice('Copied item summary to Page 1 Equipment box. (Undo available)', 'info');
+  });
+  $('inventorySearchInput').addEventListener('input', e => {
+    inventoryFilterState.query = e.target.value;
+    renderInventory();
+  });
+  $('btnClearInventorySearch').addEventListener('click', () => {
+    inventoryFilterState.query = '';
+    $('inventorySearchInput').value = '';
+    renderInventory();
+    $('inventorySearchInput').focus();
+  });
+  $('inventoryCategoryFilter').addEventListener('change', e => {
+    inventoryFilterState.category = e.target.value;
+    renderInventory();
+  });
+  document.querySelectorAll('[data-inv-filter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      inventoryFilterState.filter = btn.dataset.invFilter || 'all';
+      renderInventory();
+    });
   });
   $('btnRestoreAllResources').addEventListener('click', () => {
     if (!state.character) return;

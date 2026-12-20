@@ -212,12 +212,13 @@ function closeGuideView({ restoreFocus = true } = {}) {
 
 function setActivePage(pageNum) {
   if (state.guideOpen) closeGuideView({ restoreFocus: false });
-  state.activePage = [1, 2, 3, 4, 5].includes(pageNum) ? pageNum : 1;
+  state.activePage = [1, 2, 3, 4, 5, 6].includes(pageNum) ? pageNum : 1;
   $('page1View').classList.toggle('hidden', state.activePage !== 1);
   $('page2View').classList.toggle('hidden', state.activePage !== 2);
   $('page3View').classList.toggle('hidden', state.activePage !== 3);
   $('page4View').classList.toggle('hidden', state.activePage !== 4);
   $('page5View').classList.toggle('hidden', state.activePage !== 5);
+  $('page6View').classList.toggle('hidden', state.activePage !== 6);
   document.querySelectorAll('.page-tab-btn').forEach(btn => {
     const isMatch = Number(btn.dataset.page) === state.activePage;
     btn.classList.toggle('active', isMatch);

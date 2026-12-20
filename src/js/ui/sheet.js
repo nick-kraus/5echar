@@ -25,6 +25,7 @@ import {
 import { closeDropboxModal, closeGDriveModal } from './cloud.js';
 import { renderCompanions } from './companions.js';
 import { renderNotes, renderNotesPrintList, openNoteByWikilink, resetNotesUiState } from './notes-ui.js';
+import { renderInventory, renderInventorySummary, renderInventoryPrintView } from './inventory-ui.js';
 
 function buildStaticSheetLists() {
   const d20Hint = '<svg class="ico-d20 roll-hint-ico no-print" aria-hidden="true"><use href="#ico-d20"/></svg>';
@@ -93,6 +94,7 @@ function syncPrintMirrors() {
   closeLiveEditors.forEach(fn => fn());
   document.querySelectorAll('.print-mirror[data-mirror-for]').forEach(renderMirrorDiv);
   renderNotesPrintList();
+  renderInventoryPrintView();
 }
 
 function autoSizeLineInput(inp) {
@@ -1240,6 +1242,7 @@ function updateDerivedDOM() {
     const gpTotal = computeTotalGp(state.character.currency);
     coinTotalEl.textContent = `${gpTotal % 1 === 0 ? gpTotal : gpTotal.toFixed(2)} gp`;
   }
+  renderInventorySummary();
 }
 
 function closeAllProfOverrides() {
@@ -1338,6 +1341,7 @@ function populateSheetInputs() {
   renderResources();
   renderCompanions();
   renderNotes({ forceCloseLive: true });
+  renderInventory();
   renderModifiersStrip();
   if (!$('resourcesModalBackdrop').classList.contains('hidden')) renderResourcesEditor();
   if (!$('modifiersModalBackdrop').classList.contains('hidden')) renderModifiersEditor();

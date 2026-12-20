@@ -65,6 +65,7 @@
         <button type="button" class="page-tab-btn active" role="tab" data-page="1" aria-selected="true">Stats &amp; Combat</button>
         <button type="button" class="page-tab-btn" role="tab" data-page="2" aria-selected="false">Bio &amp; Details</button>
         <button type="button" class="page-tab-btn" role="tab" data-page="3" aria-selected="false">Spellcasting</button>
+        <button type="button" class="page-tab-btn" role="tab" data-page="6" aria-selected="false">Equipment</button>
         <button type="button" class="page-tab-btn" role="tab" data-page="4" aria-selected="false">Companions</button>
         <button type="button" class="page-tab-btn" role="tab" data-page="5" aria-selected="false">Notes</button>
       </div>
@@ -785,6 +786,91 @@
         </div>
         <div class="notes-print-list" id="notesPrintList"></div>
       </div><!-- /#page5View -->
+
+      <!-- =====================================================================
+           PAGE 6: STRUCTURED EQUIPMENT, ATTUNEMENT & OPTIONAL ENCUMBRANCE
+           ===================================================================== -->
+      <div class="sheet-page hidden is-empty" id="page6View">
+        <div class="inv-toolbar no-print">
+          <div class="inv-toolbar-left">
+            <h2 class="inv-toolbar-title">Equipment &amp; Inventory</h2>
+            <span class="inv-meta-badge" id="invCountBadge">0 items</span>
+            <span class="inv-meta-badge inv-attune-badge hidden" id="invAttuneBadge">Attuned: 0 / 3</span>
+          </div>
+          <div class="inv-toolbar-actions">
+            <label class="inv-toggle-chip" title="Show optional item weights and carrying capacity tracking">
+              <input type="checkbox" id="toggleTrackEncumbrance" />
+              <span>Track Weight</span>
+            </label>
+            <button type="button" class="btn btn-sm" id="btnSyncEquipmentP1" title="Replace Page 1's Equipment summary box with a bulleted list of these items" disabled>Copy to Page 1</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnAddInventoryItem">+ Add Item</button>
+          </div>
+        </div>
+
+        <div class="inv-encumbrance hidden no-print" id="encumbrancePanel">
+          <div class="inv-enc-head">
+            <div class="inv-enc-stats">
+              <span class="inv-carry-text" id="invCarryText">0 / 150 lb</span>
+              <span class="inv-unweighted-hint hidden" id="invUnweightedHint"></span>
+              <span class="inv-enc-badge hidden" id="invEncumbranceBadge"></span>
+            </div>
+            <span class="inv-push-drag" id="invPushDragText">Push/Drag/Lift: 300 lb</span>
+          </div>
+          <div class="inv-bar-track" aria-hidden="true">
+            <div class="inv-bar-fill" id="invEncumbranceFill"></div>
+            <div class="inv-variant-markers hidden" id="invVariantMarkers">
+              <span class="inv-bar-marker m-enc" title="Encumbered (STR × 5)"></span>
+              <span class="inv-bar-marker m-heavy" title="Heavily Encumbered (STR × 10)"></span>
+            </div>
+          </div>
+          <div class="inv-enc-options">
+            <label class="inv-toggle-inline" title="Flag Encumbered at STR × 5 lb and Heavily Encumbered at STR × 10 lb">
+              <input type="checkbox" id="toggleVariantEncumbrance" />
+              <span>Variant Encumbrance (×5 / ×10)</span>
+            </label>
+            <label class="inv-toggle-inline" title="Count 50 coins of any denomination as 1 lb">
+              <input type="checkbox" id="toggleCoinWeight" />
+              <span>Coin Weight (50 coins = 1 lb)</span>
+              <span class="inv-coin-hint" id="invCoinWeightHint"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="inv-filter-bar hidden no-print" id="inventoryFilterBar">
+          <div class="inv-search-wrap">
+            <input type="text" id="inventorySearchInput" placeholder="Search items…" aria-label="Search equipment" />
+            <button type="button" class="spell-search-clear hidden" id="btnClearInventorySearch" title="Clear search" aria-label="Clear equipment search">×</button>
+          </div>
+          <select id="inventoryCategoryFilter" class="inv-cat-filter" aria-label="Filter by category">
+            <option value="all">All categories</option>
+          </select>
+          <div class="inv-filter-chips" role="group" aria-label="Filter equipment">
+            <button type="button" class="inv-filter-chip active" data-inv-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="inv-filter-chip" data-inv-filter="equipped" aria-pressed="false">Equipped</button>
+            <button type="button" class="inv-filter-chip" data-inv-filter="attuned" aria-pressed="false">Attuned</button>
+          </div>
+          <span class="inv-filter-count" id="inventoryFilterCount"></span>
+        </div>
+
+        <div class="inv-empty no-print" id="inventoryEmpty">
+          No structured items yet. Click <strong>+ Add Item</strong> above to track gear, magic items, or attunement. Weights are completely optional and stay hidden unless you turn on <strong>Track Weight</strong>.
+        </div>
+
+        <div class="inv-table-wrap hidden no-print is-weight-hidden" id="inventoryTableWrap">
+          <div class="inv-head" aria-hidden="true">
+            <div class="inv-col inv-col-eq" title="Equipped">Eq</div>
+            <div class="inv-col inv-col-name">Item</div>
+            <div class="inv-col inv-col-qty">Qty</div>
+            <div class="inv-col inv-col-wt">Wt (lb)</div>
+            <div class="inv-col inv-col-cat">Category</div>
+            <div class="inv-col inv-col-val">Value</div>
+            <div class="inv-col inv-col-act">Actions</div>
+          </div>
+          <div class="inv-list" id="inventoryList"></div>
+        </div>
+
+        <div class="inv-print-view" id="inventoryPrintView"></div>
+      </div><!-- /#page6View -->
     </div>
   </main>
 
@@ -820,7 +906,7 @@
           <li><strong>Dropbox Sync (Menu → Dropbox…):</strong> Connects to your own isolated <code>/Apps/5echar/</code> folder in Dropbox when using the hosted site or <code>http://localhost:8000/</code>. Once signed in, this browser remembers your Dropbox connection until you click Disconnect, and <code>Ctrl+S</code> overwrites the linked file directly in every browser.</li>
           <li><strong>Google Drive Sync (Menu → Google Drive…):</strong> Connects only to files created by 5echar inside a <code>5echar</code> folder in your Google Drive when using the hosted site or <code>http://localhost:8000/</code>. Once linked, <code>Ctrl+S</code> overwrites the file directly in any browser.</li>
           <li><strong>Offline Copy (Menu → Download Offline App):</strong> Saves a standalone <code>5echar.html</code> file to your computer. Double-click it anytime to run the full sheet with no internet connection.</li>
-          <li><strong>Printing (<code>Ctrl+P</code>):</strong> Formats Stats &amp; Combat, Bio &amp; Details, and Spellcasting onto US Letter portrait pages. Companions and Notes only print when they have entries.</li>
+          <li><strong>Printing (<code>Ctrl+P</code>):</strong> Formats Stats &amp; Combat, Bio &amp; Details, and Spellcasting onto US Letter portrait pages. Equipment, Companions, and Notes only print when they have entries.</li>
           <li><strong>Notes Backup (Menu → Export Notes (.zip)):</strong> Downloads a zipped folder with one <code>.md</code> file per note, including title, tag, and date headers at the top.</li>
         </ul>
       </section>
@@ -837,6 +923,7 @@
               <li>Need a magic-item bonus or house rule? Click the number on Proficiency Bonus, Initiative, any Saving Throw, any Skill, Spell Save DC, Spell Attack Bonus, or Prepared count to type a manual override. Click <code>↺</code> to return it to auto.</li>
               <li>Use the <strong>Modifiers</strong> bar on Stats &amp; Combat to stack bonuses, penalties, or <code>Set</code> rules from items and spells. Click any modified stat (or Passive Perception) to see how the sheet built the final number and edit the base value.</li>
               <li>Type your XP to see your level and points needed for the next tier. Currency (<code>CP</code>, <code>SP</code>, <code>EP</code>, <code>GP</code>, <code>PP</code>) totals itself in gold pieces automatically.</li>
+              <li>Use the <strong>Equipment</strong> tab for structured gear, magic items, and attunement (warns if you go over 3 attuned items). Weights are optional and stay hidden unless you turn on <strong>Track Weight</strong>, which adds carrying capacity (<code>STR × 15 lb</code>), optional Variant Encumbrance (<code>×5</code> / <code>×10</code>), and optional coin weight (<code>50 coins = 1 lb</code>).</li>
             </ul>
           </div>
 
@@ -887,7 +974,7 @@
 
       <section class="guide-section" id="guideSecMarkdown">
         <h2>Markdown Engine</h2>
-        <p><strong>Where it works:</strong> Notes, Features &amp; Traits, Equipment, Attacks notes, Other Proficiencies, Personality boxes, Appearance, Backstory, Allies, Treasure, Companion traits, and Spell descriptions.</p>
+        <p><strong>Where it works:</strong> Notes, Features &amp; Traits, Equipment, Equipment item notes, Attacks notes, Other Proficiencies, Personality boxes, Appearance, Backstory, Allies, Treasure, Companion traits, and Spell descriptions.</p>
         <ul class="guide-list">
           <li><strong>Live single-line preview:</strong> Click any formatted box to edit. Only the line holding your cursor shows raw Markdown. Every other line stays formatted.</li>
           <li><strong>Smart Enter:</strong> Pressing <code>Enter</code> continues bullet lists, checklists (starting a new unchecked box), numbered lists (incrementing the number), and blockquotes. Press <code>Enter</code> on an empty item to exit the list. Press <code>Escape</code> to leave edit mode.</li>

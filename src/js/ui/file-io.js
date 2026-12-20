@@ -17,6 +17,7 @@ import {
   ensureSessionTabId
 } from './core.js';
 import { showSheetView, showStartScreen, resetSpellUiState } from './sheet.js';
+import { resetInventoryUiState } from './inventory-ui.js';
 import { saveCurrentCharacterToDropbox, saveCurrentCharacterToGDrive } from './cloud.js';
 
 async function checkHandleForUpdates(handle, savedLastMod, wasDirty, allowPrompt = false) {
@@ -287,6 +288,7 @@ function applyLoadedJson(rawText, handle, fileName, lastModified = 0, opts = {})
     }
     cancelHistoryTimer();
     resetSpellUiState();
+    resetInventoryUiState();
     history.reset(state.character, result.migratedFrom === null);
     setDirty(false, '✓ Saved', { skipSession: true });
     showSheetView(Boolean(opts.preserveActivePage));

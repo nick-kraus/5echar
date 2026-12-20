@@ -86,6 +86,97 @@
     height: auto !important;
     overflow: visible !important;
   }
+  #page6View.is-empty,
+  #page6View.hidden.is-empty {
+    display: none !important;
+  }
+  #page6View:not(.is-empty),
+  #page6View.hidden:not(.is-empty) {
+    display: block !important;
+    page-break-before: always !important;
+    break-before: page !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .inv-toolbar,
+  .inv-encumbrance,
+  .inv-filter-bar,
+  .inv-empty,
+  .inv-table-wrap { display: none !important; }
+  .inv-print-view {
+    display: block !important;
+    color: #111 !important;
+  }
+  .inv-print-title {
+    font-family: var(--font-serif) !important;
+    font-size: 13pt !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+    border-bottom: 1.5pt solid #111 !important;
+    padding-bottom: 3px !important;
+    margin-bottom: 4px !important;
+    color: #111 !important;
+  }
+  .inv-print-meta {
+    font-size: 8pt !important;
+    font-weight: 600 !important;
+    color: #333 !important;
+    margin-bottom: 8px !important;
+  }
+  .inv-print-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 8pt !important;
+    color: #111 !important;
+  }
+  .inv-print-table th {
+    text-align: left !important;
+    font-size: 7pt !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+    border-bottom: 1.2pt solid #111 !important;
+    padding: 3px 5px !important;
+    color: #111 !important;
+  }
+  .inv-print-table td {
+    border-bottom: 0.6pt solid #bbb !important;
+    padding: 3.5px 5px !important;
+    vertical-align: top !important;
+  }
+  .inv-print-num {
+    text-align: right !important;
+    white-space: nowrap !important;
+  }
+  .inv-print-flag {
+    display: inline-block !important;
+    font-size: 6.5pt !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    border: 0.6pt solid #555 !important;
+    border-radius: 2px !important;
+    padding: 0 3px !important;
+    margin-left: 3px !important;
+    color: #222 !important;
+  }
+  .inv-print-notes-row td {
+    border-bottom: 0.6pt solid #999 !important;
+    padding: 1px 5px 4px 16px !important;
+    background: #fff !important;
+  }
+  .inv-print-notes {
+    font-size: 7.4pt !important;
+    color: #222 !important;
+    line-height: 1.3 !important;
+  }
+  .inv-print-notes p { margin: 0 0 2px !important; }
+  .inv-print-notes ul,
+  .inv-print-notes ol { margin: 1px 0 2px !important; padding-left: 14px !important; }
+  .inv-print-empty {
+    font-size: 8.5pt !important;
+    color: #444 !important;
+    font-style: italic !important;
+  }
   .notes-toolbar,
   .notes-workspace { display: none !important; }
   .notes-print-title {

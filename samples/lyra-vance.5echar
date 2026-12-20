@@ -1,7 +1,7 @@
 {
   "format": "dnd5e-character-sheet",
-  "schemaVersion": 11,
-  "appVersion": "1.11.0",
+  "schemaVersion": 12,
+  "appVersion": "1.12.0",
   "savedAt": "2026-12-19T10:30:00.000Z",
   "character": {
     "name": "Lyra Vance",
@@ -569,7 +569,113 @@
         "mode": "add",
         "value": 5
       }
-    ]
+    ],
+    "inventory": {
+      "trackEncumbrance": false,
+      "variantEncumbrance": false,
+      "countCoinWeight": false,
+      "items": [
+        {
+          "id": "item_1",
+          "name": "Breastplate",
+          "quantity": 1,
+          "weight": 20,
+          "category": "Armor",
+          "equipped": true,
+          "attuned": false,
+          "value": "400 gp",
+          "notes": "AC 14 + DEX (max +2); no stealth disadvantage."
+        },
+        {
+          "id": "item_2",
+          "name": "Shield",
+          "quantity": 1,
+          "weight": 6,
+          "category": "Armor",
+          "equipped": true,
+          "attuned": false,
+          "value": "10 gp",
+          "notes": "+2 AC when wielded."
+        },
+        {
+          "id": "item_3",
+          "name": "Rapier +1",
+          "quantity": 1,
+          "weight": 2,
+          "category": "Weapon",
+          "equipped": true,
+          "attuned": false,
+          "value": "—",
+          "notes": "Finesse; +1 to attack and damage rolls."
+        },
+        {
+          "id": "item_4",
+          "name": "Wand of the War Mage +1",
+          "quantity": 1,
+          "weight": null,
+          "category": "Magic Item",
+          "equipped": true,
+          "attuned": true,
+          "value": "Uncommon",
+          "notes": "+1 bonus to spell attack rolls; ignores half cover."
+        },
+        {
+          "id": "item_5",
+          "name": "Wand of Magic Missiles",
+          "quantity": 1,
+          "weight": null,
+          "category": "Magic Item",
+          "equipped": true,
+          "attuned": false,
+          "value": "Uncommon",
+          "notes": "**Charges:** `5/7` — regains `1d6+1` at dawn."
+        },
+        {
+          "id": "item_6",
+          "name": "Ring of Protection",
+          "quantity": 1,
+          "weight": null,
+          "category": "Magic Item",
+          "equipped": true,
+          "attuned": true,
+          "value": "Rare",
+          "notes": "+1 bonus to AC and all saving throws while attuned."
+        },
+        {
+          "id": "item_7",
+          "name": "Spellbook",
+          "quantity": 1,
+          "weight": 3,
+          "category": "Gear",
+          "equipped": false,
+          "attuned": false,
+          "value": "50 gp",
+          "notes": "Leather-bound tome chained to belt.\n- [x] Back up ritual pages in [[Phandalin]]"
+        },
+        {
+          "id": "item_8",
+          "name": "Component Pouch",
+          "quantity": 1,
+          "weight": 2,
+          "category": "Gear",
+          "equipped": true,
+          "attuned": false,
+          "value": "25 gp",
+          "notes": ""
+        },
+        {
+          "id": "item_9",
+          "name": "Potion of Healing",
+          "quantity": 2,
+          "weight": 0.5,
+          "category": "Consumable",
+          "equipped": false,
+          "attuned": false,
+          "value": "50 gp",
+          "notes": "Action: regain `2d4+2` HP."
+        }
+      ]
+    }
   },
   "extensions": {}
 }

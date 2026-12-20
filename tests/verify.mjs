@@ -8,6 +8,7 @@ import * as utils from '../src/js/utils.js';
 import * as markdown from '../src/js/markdown.js';
 import * as rules from '../src/js/rules.js';
 import * as notes from '../src/js/notes.js';
+import * as inventory from '../src/js/inventory.js';
 import * as model from '../src/js/model.js';
 import * as derived from '../src/js/derived.js';
 import * as storage from '../src/js/storage.js';
@@ -20,6 +21,7 @@ const api = {
   ...markdown,
   ...rules,
   ...notes,
+  ...inventory,
   ...model,
   ...derived,
   ...storage,
@@ -202,7 +204,7 @@ await test('Canonical JSON round-trip omits derived fields and records ISO-8601 
   assert.equal(reloaded.character.skills.perception, 2);
 });
 
-await test('Backward migration: v1 chains cleanly through v2–v10 to v11', () => {
+await test('Backward migration: v1 chains cleanly through v2–v11 to v12', () => {
   const v1 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 1,
@@ -231,16 +233,22 @@ await test('Backward migration: v1 chains cleanly through v2–v10 to v11', () =
   assert.deepEqual(v1.character.companions, []);
   assert.deepEqual(v1.character.notes, []);
   assert.deepEqual(v1.character.modifiers, []);
+  assert.deepEqual(v1.character.inventory, {
+    trackEncumbrance: false,
+    variantEncumbrance: false,
+    countCoinWeight: false,
+    items: []
+  });
 
   const resaved = api.serializeEnvelope(v1.character, v1.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 11);
+  assert.equal(resaved.schemaVersion, 12);
   assert.deepEqual(resaved.character.classes, [{ name: 'Cleric', level: 7 }]);
   assert.ok(!('className' in resaved.character));
   assert.ok(!('level' in resaved.character));
   assert.equal(resaved.character.customLegacyField, 'keep-me');
 });
 
-await test('Backward migration: v2 upgrades cleanly through v3–v10 to v11', () => {
+await test('Backward migration: v2 upgrades cleanly through v3–v11 to v12', () => {
   const v2 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 2,
@@ -255,7 +263,7 @@ await test('Backward migration: v2 upgrades cleanly through v3–v10 to v11', ()
   assert.deepEqual(v2.character.spellcasting.cantrips, []);
 
   const resaved = api.serializeEnvelope(v2.character, v2.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 11);
+  assert.equal(resaved.schemaVersion, 12);
   assert.ok('details' in resaved.character);
   assert.ok('spellcasting' in resaved.character);
   assert.ok('savingThrowOverrides' in resaved.character);
@@ -267,7 +275,7 @@ await test('Backward migration: v2 upgrades cleanly through v3–v10 to v11', ()
   assert.deepEqual(resaved.character.modifiers, []);
 });
 
-await test('Backward migration: v3 upgrades cleanly through v4–v10 to v11', () => {
+await test('Backward migration: v3 upgrades cleanly through v4–v11 to v12', () => {
   const v3 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 3,
@@ -282,7 +290,7 @@ await test('Backward migration: v3 upgrades cleanly through v4–v10 to v11', ()
   assert.equal(v3.character.spellcasting.levels['1'].slotsTotal, 0);
 
   const resaved = api.serializeEnvelope(v3.character, v3.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 11);
+  assert.equal(resaved.schemaVersion, 12);
   assert.ok('spellcasting' in resaved.character);
   assert.ok('status' in resaved.character);
   assert.deepEqual(resaved.character.resources, []);
@@ -291,7 +299,7 @@ await test('Backward migration: v3 upgrades cleanly through v4–v10 to v11', ()
   assert.deepEqual(resaved.character.modifiers, []);
 });
 
-await test('Backward migration: v4 upgrades cleanly through v5–v10 to v11', () => {
+await test('Backward migration: v4 upgrades cleanly through v5–v11 to v12', () => {
   const v4 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 4,
@@ -307,7 +315,7 @@ await test('Backward migration: v4 upgrades cleanly through v5–v10 to v11', ()
   assert.deepEqual(v4.character.skillOverrides, {});
 
   const resaved = api.serializeEnvelope(v4.character, v4.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 11);
+  assert.equal(resaved.schemaVersion, 12);
   assert.deepEqual(resaved.character.savingThrowOverrides, {});
   assert.deepEqual(resaved.character.skillOverrides, {});
   assert.deepEqual(resaved.character.status, { exhaustion: 0, conditions: [], concentration: '' });
@@ -317,7 +325,7 @@ await test('Backward migration: v4 upgrades cleanly through v5–v10 to v11', ()
   assert.deepEqual(resaved.character.modifiers, []);
 });
 
-await test('Backward migration: v5 upgrades cleanly through v6–v10 to v11', () => {
+await test('Backward migration: v5 upgrades cleanly through v6–v11 to v12', () => {
   const v5 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 5,
@@ -333,7 +341,7 @@ await test('Backward migration: v5 upgrades cleanly through v6–v10 to v11', ()
   assert.deepEqual(v5.character.status, { exhaustion: 0, conditions: [], concentration: '' });
 
   const resaved = api.serializeEnvelope(v5.character, v5.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 11);
+  assert.equal(resaved.schemaVersion, 12);
   assert.deepEqual(resaved.character.status, { exhaustion: 0, conditions: [], concentration: '' });
   assert.deepEqual(resaved.character.resources, []);
   assert.deepEqual(resaved.character.companions, []);
@@ -341,7 +349,7 @@ await test('Backward migration: v5 upgrades cleanly through v6–v10 to v11', ()
   assert.deepEqual(resaved.character.modifiers, []);
 });
 
-await test('Backward migration: v6 upgrades cleanly through v7–v10 to v11', () => {
+await test('Backward migration: v6 upgrades cleanly through v7–v11 to v12', () => {
   const v6 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 6,
@@ -355,14 +363,14 @@ await test('Backward migration: v6 upgrades cleanly through v7–v10 to v11', ()
   assert.deepEqual(v6.character.resources, []);
 
   const resaved = api.serializeEnvelope(v6.character, v6.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 11);
+  assert.equal(resaved.schemaVersion, 12);
   assert.deepEqual(resaved.character.resources, []);
   assert.deepEqual(resaved.character.companions, []);
   assert.deepEqual(resaved.character.notes, []);
   assert.deepEqual(resaved.character.modifiers, []);
 });
 
-await test('Backward migration: v7 upgrades cleanly through v8–v10 to v11 adding companions, spell metadata, notes, and modifiers', () => {
+await test('Backward migration: v7 upgrades cleanly through v8–v11 to v12 adding companions, spell metadata, notes, modifiers, and inventory', () => {
   const v7 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 7,
@@ -380,13 +388,13 @@ await test('Backward migration: v7 upgrades cleanly through v8–v10 to v11 addi
   assert.deepEqual(v7.character.modifiers, []);
 
   const resaved = api.serializeEnvelope(v7.character, v7.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 11);
+  assert.equal(resaved.schemaVersion, 12);
   assert.deepEqual(resaved.character.companions, []);
   assert.deepEqual(resaved.character.notes, []);
   assert.deepEqual(resaved.character.modifiers, []);
 });
 
-await test('Backward migration: v8 upgrades cleanly through v9–v10 to v11', () => {
+await test('Backward migration: v8 upgrades cleanly through v9–v11 to v12', () => {
   const v8 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 8,
@@ -411,14 +419,14 @@ await test('Backward migration: v8 upgrades cleanly through v9–v10 to v11', ()
   assert.deepEqual(v8.character.modifiers, []);
 
   const resaved = api.serializeEnvelope(v8.character, v8.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 11);
+  assert.equal(resaved.schemaVersion, 12);
   assert.equal(resaved.character.spellcasting.preparedMaxOverride, null);
   assert.deepEqual(resaved.character.spellcasting.pactMagic, { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 });
   assert.deepEqual(resaved.character.notes, []);
   assert.deepEqual(resaved.character.modifiers, []);
 });
 
-await test('Backward migration: v9 upgrades cleanly through v10 to v11', () => {
+await test('Backward migration: v9 upgrades cleanly through v10–v11 to v12', () => {
   const v9 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 9,
@@ -432,12 +440,12 @@ await test('Backward migration: v9 upgrades cleanly through v10 to v11', () => {
   assert.deepEqual(v9.character.modifiers, []);
 
   const resaved = api.serializeEnvelope(v9.character, v9.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 11);
+  assert.equal(resaved.schemaVersion, 12);
   assert.deepEqual(resaved.character.notes, []);
   assert.deepEqual(resaved.character.modifiers, []);
 });
 
-await test('Backward migration: v10 upgrades cleanly to v11 adding modifiers array', () => {
+await test('Backward migration: v10 upgrades cleanly through v11 to v12', () => {
   const v10 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 10,
@@ -451,17 +459,46 @@ await test('Backward migration: v10 upgrades cleanly to v11 adding modifiers arr
   assert.deepEqual(v10.character.modifiers, []);
 
   const resaved = api.serializeEnvelope(v10.character, v10.preservedEnvelope);
-  assert.equal(resaved.schemaVersion, 11);
+  assert.equal(resaved.schemaVersion, 12);
   assert.deepEqual(resaved.character.modifiers, []);
 });
 
-await test('Partial v11 JSON backfills missing defaults safely', () => {
-  const partial = api.parseAndLoadJsonText(JSON.stringify({
+await test('Backward migration: v11 upgrades cleanly to v12 adding inventory object', () => {
+  const v11 = api.parseAndLoadJsonText(JSON.stringify({
     format: 'dnd5e-character-sheet',
     schemaVersion: 11,
+    character: {
+      name: 'V11 Fighter',
+      modifiers: [{ id: 'mod_1', label: 'Defense', enabled: true, target: 'ac', mode: 'add', value: 1 }]
+    }
+  }));
+  assert.equal(v11.migratedFrom, 11);
+  assert.equal(v11.character.modifiers.length, 1);
+  assert.deepEqual(v11.character.inventory, {
+    trackEncumbrance: false,
+    variantEncumbrance: false,
+    countCoinWeight: false,
+    items: []
+  });
+
+  const resaved = api.serializeEnvelope(v11.character, v11.preservedEnvelope);
+  assert.equal(resaved.schemaVersion, 12);
+  assert.deepEqual(resaved.character.inventory.items, []);
+});
+
+await test('Partial v12 JSON backfills missing defaults safely', () => {
+  const partial = api.parseAndLoadJsonText(JSON.stringify({
+    format: 'dnd5e-character-sheet',
+    schemaVersion: 12,
     character: { name: 'Partial Hero', abilities: { str: 18 } }
   }));
   assert.deepEqual(partial.character.modifiers, []);
+  assert.deepEqual(partial.character.inventory, {
+    trackEncumbrance: false,
+    variantEncumbrance: false,
+    countCoinWeight: false,
+    items: []
+  });
   assert.equal(partial.character.name, 'Partial Hero');
   assert.deepEqual(partial.character.classes, [{ name: '', level: 1 }]);
   assert.equal(partial.character.abilities.str, 18);
@@ -1741,7 +1778,7 @@ await test('Feature H: Global Modifiers normalize, apply speed math, cascade abi
   // Round-trip preserves modifiers & unknown keys
   c.modifiers[0].customSource = 'DM gift';
   const saved = api.serializeEnvelope(c);
-  assert.equal(saved.schemaVersion, 11);
+  assert.equal(saved.schemaVersion, 12);
   assert.equal(saved.character.modifiers.length, 11);
   assert.equal(saved.character.modifiers[0].customSource, 'DM gift');
   assert.ok(api.MODIFIER_TARGETS.length >= 30);
@@ -1750,6 +1787,115 @@ await test('Feature H: Global Modifiers normalize, apply speed math, cascade abi
   assert.ok(htmlWithoutScript.includes('id="modifiersStrip" role="button" tabindex="0" title="Manage global modifiers (M)"'));
   assert.ok(htmlWithoutScript.includes('<kbd>M</kbd>'));
   assert.ok(script.includes("key === 'm'") && script.includes('setModifiersModalOpen(!isOpen)'));
+});
+
+await test('Feature G: Structured Equipment, Attunement, optional weights, and encumbrance', () => {
+  // Optional weight normalization
+  assert.equal(api.normalizeWeight(null), null);
+  assert.equal(api.normalizeWeight(undefined), null);
+  assert.equal(api.normalizeWeight(''), null);
+  assert.equal(api.normalizeWeight(true), null);
+  assert.equal(api.normalizeWeight(false), null);
+  assert.equal(api.normalizeWeight(-3), 0);
+  assert.equal(api.normalizeWeight('0.556'), 0.56);
+  assert.equal(api.normalizeWeight(0), 0);
+  assert.equal(api.formatWeight(null), '—');
+  assert.equal(api.formatWeight(1.5), '1.5');
+
+  const inv = api.normalizeInventory({
+    trackEncumbrance: false,
+    variantEncumbrance: false,
+    countCoinWeight: false,
+    customInvMeta: 'keep-inv',
+    items: [
+      { id: 'item_1', name: 'Chain Mail', quantity: 1, weight: 55, category: 'Armor', equipped: true, attuned: false, value: '75 gp', notes: 'Heavy armor', customItemTag: 'forge' },
+      { id: 'item_2', name: 'Mystery Ring', quantity: 1, weight: '', category: 'Magic Item', equipped: true, attuned: true, value: 'Rare', notes: '' },
+      { id: 'item_3', name: 'Wand of Sparks', quantity: 1, weight: null, category: 'Magic Item', equipped: true, attuned: true, value: '', notes: '3 charges' },
+      { id: 'item_4', name: 'Cloak of Bats', quantity: 1, weight: false, category: 'InvalidCat', equipped: false, attuned: true, value: '', notes: '' },
+      { id: 'item_5', name: 'Amulet of Proof', quantity: 1, weight: undefined, category: 'Magic Item', equipped: false, attuned: true, value: '', notes: '' },
+      { id: 'item_6', name: 'Healing Potion', quantity: 2, weight: 0.5, category: 'Consumable', equipped: false, attuned: false, value: '50 gp', notes: '2d4+2' }
+    ]
+  });
+  assert.equal(inv.items[1].weight, null);
+  assert.equal(inv.items[2].weight, null);
+  assert.equal(inv.items[3].weight, null);
+  assert.equal(inv.items[3].category, 'Gear');
+  assert.equal(inv.items[4].weight, null);
+  assert.equal(api.makeUniqueItemId(inv.items), 'item_7');
+
+  const curr = { cp: 50, sp: 50, ep: 0, gp: 100, pp: 0 }; // 200 coins = 4 lb
+  // Encumbrance OFF -> no warning even if over STR * 5, weight sums still count known weights cleanly
+  const offSummary = api.computeInventorySummary(inv, curr, 10);
+  assert.equal(offSummary.itemCount, 6);
+  assert.equal(offSummary.totalQuantity, 7);
+  assert.equal(offSummary.equippedCount, 3);
+  assert.equal(offSummary.attunedCount, 4);
+  assert.equal(offSummary.attunementOverLimit, true);
+  assert.equal(offSummary.itemWeight, 56);
+  assert.equal(offSummary.unweightedCount, 4);
+  assert.equal(offSummary.coinWeight, 0);
+  assert.equal(offSummary.totalWeight, 56);
+  assert.equal(offSummary.carryCapacity, 150);
+  assert.equal(offSummary.pushDragLift, 300);
+  assert.equal(offSummary.encumbranceStatus, 'none');
+
+  // Encumbrance ON (standard) at STR 10: 56 / 150 -> none
+  inv.trackEncumbrance = true;
+  assert.equal(api.computeInventorySummary(inv, curr, 10).encumbranceStatus, 'none');
+
+  // Variant Encumbrance ON at STR 10: 56 > 50 -> encumbered
+  inv.variantEncumbrance = true;
+  const varEnc = api.computeInventorySummary(inv, curr, 10);
+  assert.equal(varEnc.encumbranceStatus, 'encumbered');
+  assert.ok(varEnc.encumbranceLabel.includes('-10 ft'));
+
+  // Coin Weight ON + heavier item -> heavily encumbered (100 < 104 <= 150)
+  inv.countCoinWeight = true;
+  inv.items.push({ id: 'item_7', name: 'Anvil', quantity: 1, weight: 44, category: 'Other', equipped: false, attuned: false, value: '', notes: '' });
+  const heavy = api.computeInventorySummary(inv, curr, 10);
+  assert.equal(heavy.coinCount, 200);
+  assert.equal(heavy.coinWeight, 4);
+  assert.equal(heavy.totalWeight, 104);
+  assert.equal(heavy.encumbranceStatus, 'heavily_encumbered');
+
+  // Over capacity (> STR * 15 = 150)
+  inv.items[inv.items.length - 1].weight = 100;
+  assert.equal(api.computeInventorySummary(inv, curr, 10).encumbranceStatus, 'over_capacity');
+
+  // Filters
+  assert.equal(api.filterInventoryItems(inv.items, { filter: 'attuned' }).length, 4);
+  assert.equal(api.filterInventoryItems(inv.items, { filter: 'equipped' }).length, 3);
+  assert.equal(api.filterInventoryItems(inv.items, { category: 'Consumable' }).length, 1);
+  assert.equal(api.filterInventoryItems(inv.items, { query: 'charges' }).length, 1);
+
+  // Printable detection & markdown summary
+  assert.equal(api.hasPrintableInventory(api.createDefaultInventory()), false);
+  assert.equal(api.hasPrintableInventory({ trackEncumbrance: true, items: [] }), true);
+  assert.equal(api.hasPrintableInventory(inv), true);
+  const mdLines = api.formatInventorySummaryLines(inv.items);
+  assert.ok(mdLines.includes('- **Chain Mail** *(equipped)*'));
+  assert.ok(mdLines.includes('- **Healing Potion** ×2'));
+
+  // Session snapshot supports activePage 6
+  const c = api.createDefaultCharacter();
+  c.inventory = inv;
+  const snap = api.buildSessionSnapshot({
+    tabId: 't1', character: c, preservedEnvelope: null, isDirty: false, activePage: 6, fileName: 'hero.5echar'
+  });
+  const parsedSnap = api.parseSessionSnapshot(JSON.stringify(snap));
+  assert.equal(parsedSnap.activePage, 6);
+
+  // serializeEnvelope preserves unknown keys on inventory and items
+  const saved = api.serializeEnvelope(c, { format: api.FORMAT_ID, schemaVersion: api.SCHEMA_VERSION, character: { inventory: { customInvMeta: 'keep-inv' } } });
+  assert.equal(saved.schemaVersion, api.SCHEMA_VERSION);
+  assert.equal(saved.character.inventory.customInvMeta, 'keep-inv');
+  assert.equal(saved.character.inventory.items[0].customItemTag, 'forge');
+  assert.equal(saved.character.inventory.items[1].weight, null);
+
+  // Equipment tab HTML & CSS wiring
+  assert.ok(htmlWithoutScript.includes('data-page="6"'));
+  assert.ok(htmlWithoutScript.includes('id="page6View"'));
+  assert.ok(htmlWithoutScript.includes('id="toggleTrackEncumbrance"'));
 });
 
 await test('Dropbox PKCE helpers encode ASCII args, build valid URLs, normalize paths, and expose UI cleanly', () => {
