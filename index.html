@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 32 32'%3E%3Cpolygon points='16%2C2 29%2C9.5 29%2C22.5 16%2C30 3%2C22.5 3%2C9.5' fill='%238c1d18' stroke='%23f8f1e3' stroke-width='2'/%3E%3Ctext x='16' y='20.5' text-anchor='middle' font-family='Georgia%2Cserif' font-weight='700' font-size='12' fill='%23f8f1e3'%3E20%3C/text%3E%3C/svg%3E" />
   <title>D&amp;D 5e Character Sheet</title>
   <style>
     /* =========================================================================
@@ -302,6 +303,8 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 7px;
+      min-width: 0;
+      max-width: 100%;
     }
 
     .brand {
@@ -345,7 +348,12 @@
       border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: var(--radius-sm);
       padding: 2px;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
     }
+    .page-tabs::-webkit-scrollbar { display: none; }
     .page-tab-btn {
       border: none;
       background: transparent;
@@ -988,7 +996,7 @@
       gap: 2px;
     }
     .inline-override input {
-      width: 36px;
+      width: 44px;
       padding: 1px 2px;
       text-align: center;
       font-family: var(--font-mono);
@@ -1187,6 +1195,8 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
+      min-width: 0;
+      overflow: hidden;
     }
 
     .big-input {
@@ -1201,6 +1211,15 @@
       padding: 1px;
     }
     .big-input:focus { background: var(--bg-input); box-shadow: none; }
+    .speed-input {
+      max-width: 100%;
+      font-size: 14.5px;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 1px 16px 1px 4px;
+    }
 
     .init-display {
       font-family: var(--font-mono);
@@ -1265,22 +1284,22 @@
     .hd-total-line {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       border-bottom: 1px solid var(--border);
       padding-bottom: 2px;
       margin-bottom: 2px;
       min-width: 0;
     }
-    .hd-total-line span { font-size: 9px; font-weight: 700; color: var(--text-muted); flex-shrink: 0; }
+    .hd-total-line span { font-size: 8.5px; font-weight: 700; color: var(--text-muted); flex-shrink: 0; }
     .hd-total-line input {
       flex: 1;
       min-width: 0;
       width: 100%;
       border: none;
       background: transparent;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 600;
-      padding: 1px 2px;
+      padding: 1px 1px;
     }
     .hd-current-input {
       width: 100%;
@@ -1290,7 +1309,7 @@
       text-align: center;
       font-family: var(--font-mono);
       font-weight: 700;
-      font-size: 13.5px;
+      font-size: 12.5px;
       padding: 3px 2px;
     }
 
@@ -1952,9 +1971,9 @@
     }
     .pact-magic-bar {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: 6px 10px;
       padding: 4px 9px;
       margin-bottom: 7px;
@@ -1968,7 +1987,10 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
+      flex: 1 1 auto;
+      min-width: 0;
     }
+    #btnHidePactMagic { flex-shrink: 0; }
     .pact-magic-title {
       font-family: var(--font-serif);
       font-weight: 800;
@@ -2151,7 +2173,16 @@
       .create-abilities { grid-template-columns: repeat(3, 1fr); }
       .btn { min-height: 36px; }
       .prof-dot { width: 20px; height: 20px; font-size: 10px; }
-      .death-pip { width: 19px; height: 19px; }
+      .death-pip { width: 15px; height: 15px; }
+    }
+
+    @media (max-width: 639px), (max-height: 500px) {
+      .topbar { position: static; padding: 5px 10px; gap: 5px; }
+      .topbar-left, .topbar-right { gap: 5px; }
+    }
+
+    @media (max-width: 440px) {
+      .vitals-pair { grid-template-columns: 1fr; }
     }
 
     /* =========================================================================
@@ -2196,14 +2227,15 @@
         display: block !important;
       }
 
-      /* Always print both Page 1 and Page 2 as exact full US Letter sheets */
+      /* Always print both Page 1 and Page 2; allow growth instead of silent clipping */
       .sheet-page,
       .sheet-page.hidden {
         display: flex !important;
         flex-direction: column !important;
         width: 8in !important;
-        height: 10.46in !important;
-        overflow: hidden !important;
+        min-height: 10.46in !important;
+        height: auto !important;
+        overflow: visible !important;
       }
       #page1View {
         page-break-after: always !important;
@@ -3342,10 +3374,14 @@
       flex-shrink: 0;
     }
     .topbar-menu {
-      position: absolute;
-      top: calc(100% + 6px);
-      right: 0;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: auto;
       min-width: 232px;
+      max-width: calc(100vw - 16px);
+      max-height: calc(100vh - 16px);
+      overflow-y: auto;
       background: var(--bg-card);
       color: var(--text-main);
       border: 1.5px solid var(--border-strong);
@@ -3531,9 +3567,9 @@
        ========================================================================= */
     .modifiers-strip {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 4px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 3px;
       background: var(--bg-input);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
@@ -3541,6 +3577,12 @@
       cursor: pointer;
       min-height: 26px;
       transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .modifiers-strip-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
     }
     .modifiers-strip:hover {
       border-color: var(--gold);
@@ -3701,10 +3743,12 @@
       .mod-edit-row {
         grid-template-columns: 28px 1fr 1fr 28px;
       }
-      .mod-edit-row .mod-col-label { grid-column: 2 / 4; }
-      .mod-edit-row .mod-col-target { grid-column: 1 / 5; }
-      .mod-edit-row .mod-col-mode { grid-column: 1 / 3; }
-      .mod-edit-row .mod-col-val { grid-column: 3 / 5; }
+      .mod-edit-row > input[data-mod-field="enabled"] { grid-column: 1; grid-row: 1; }
+      .mod-edit-row .mod-col-label { grid-column: 2 / 4; grid-row: 1; }
+      .mod-edit-row > [data-mod-delete] { grid-column: 4; grid-row: 1; }
+      .mod-edit-row .mod-col-target { grid-column: 1 / 5; grid-row: 2; }
+      .mod-edit-row .mod-col-mode { grid-column: 1 / 3; grid-row: 3; }
+      .mod-edit-row .mod-col-val { grid-column: 3 / 5; grid-row: 3; }
     }
 
     .stat-breakdown-popover {
@@ -4145,15 +4189,30 @@
       padding-top: 8px;
       border-top: 1px dashed var(--border-strong);
     }
+    .res-cell { display: contents; }
+    .res-mob-lbl { display: none; }
     .res-preset-bar select {
-      flex: 1 1 200px;
+      flex: 1 1 140px;
+      min-width: 0;
+      max-width: 100%;
       font-size: 12px;
       padding: 4px 6px;
       background: var(--bg-input);
     }
     @media (max-width: 560px) {
       .res-edit-head { display: none; }
-      .res-edit-row { grid-template-columns: 1fr 1fr; }
+      .res-edit-row { grid-template-columns: 1fr 1fr; gap: 6px; }
+      .res-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .res-cell-name { grid-column: 1 / -1; }
+      .res-cell-del { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; }
+      .res-mob-lbl {
+        display: block;
+        font-size: 9px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+      }
     }
 
     /* =========================================================================
@@ -4364,6 +4423,7 @@
       font-weight: 700;
       color: var(--gold);
       margin-left: 4px;
+      white-space: nowrap;
     }
     .xp-next-hint.hidden { display: none; }
     .coin-total-label {
@@ -5091,6 +5151,7 @@
       width: 18px;
       height: 20px;
       padding: 0;
+      flex-shrink: 0;
       border: 1px solid var(--border-strong);
       border-radius: 3px;
       background: var(--bg-card);
@@ -5101,6 +5162,10 @@
       cursor: pointer;
     }
     .comp-hp-step:hover { border-color: var(--accent); color: var(--accent); }
+    @media (max-width: 480px) {
+      .comp-vitals { grid-template-columns: 64px 1fr; }
+      .comp-vitals .comp-vital:last-child { grid-column: 1 / -1; }
+    }
     .comp-abilities {
       display: grid;
       grid-template-columns: repeat(6, 1fr);
@@ -5770,8 +5835,8 @@
               </div>
               <div class="combat-mini-box">
                 <span class="status-warn-pill hidden no-print" id="speedStatusBadge">½</span>
-                <input type="text" id="fieldSpeed" class="big-input" style="font-size:15.5px;" value="30 ft" aria-label="Speed" />
-                <button type="button" class="big-input mod-eff-display hidden" id="speedEffectiveDisplay" style="font-size:15.5px;" aria-label="Effective Speed"></button>
+                <input type="text" id="fieldSpeed" class="big-input speed-input" value="30 ft" aria-label="Speed" />
+                <button type="button" class="big-input speed-input mod-eff-display hidden" id="speedEffectiveDisplay" aria-label="Effective Speed"></button>
                 <span class="micro-label center">Speed</span>
               </div>
             </div>
@@ -5838,11 +5903,13 @@
 
             <!-- Compact Global Modifiers Strip (screen only) -->
             <div class="modifiers-strip no-print" id="modifiersStrip" role="button" tabindex="0" title="Manage global modifiers (M)" aria-label="Manage global modifiers">
-              <span class="modifiers-strip-label">Modifiers</span>
+              <div class="modifiers-strip-head">
+                <span class="modifiers-strip-label">Modifiers</span>
+                <span class="status-strip-btn">Manage</span>
+              </div>
               <div class="status-pills" id="modifiersPills">
                 <span class="status-clear-text">None</span>
               </div>
-              <span class="status-strip-btn">Manage</span>
             </div>
 
             <!-- Compact Class Resources & Counters (hidden in print when empty) -->
@@ -11544,7 +11611,27 @@
             showNotice(`Deleted "${removed}". (Undo available)`, 'info');
           });
 
-          row.append(nameInp, curInp, maxInp, resetSel, dispSel, delBtn);
+          const makeCell = (labelText, child, extraCls = '') => {
+            const cell = document.createElement('div');
+            cell.className = extraCls ? `res-cell ${extraCls}` : 'res-cell';
+            if (labelText) {
+              const lbl = document.createElement('span');
+              lbl.className = 'res-mob-lbl';
+              lbl.textContent = labelText;
+              cell.appendChild(lbl);
+            }
+            cell.appendChild(child);
+            return cell;
+          };
+
+          row.append(
+            makeCell('Name', nameInp, 'res-cell-name'),
+            makeCell('Current', curInp),
+            makeCell('Max', maxInp),
+            makeCell('Resets', resetSel),
+            makeCell('Display', dispSel),
+            makeCell('', delBtn, 'res-cell-del')
+          );
           container.appendChild(row);
         });
       }
@@ -14891,6 +14978,7 @@
           }
         });
         const setFileMenuOpen = open => {
+          const menu = $('fileMenu');
           if (open) {
             const hasChar = Boolean(character);
             const hasNotes = Boolean(hasChar && Array.isArray(character.notes) && character.notes.length > 0);
@@ -14899,8 +14987,19 @@
             $('btnOpenShare').disabled = !hasChar;
             $('btnExportNotesZip').disabled = !hasNotes;
             $('btnPrint').disabled = !hasChar;
+            menu.classList.remove('hidden');
+            const btnRect = $('btnFileMenu').getBoundingClientRect();
+            const menuW = Math.min(menu.offsetWidth || 232, window.innerWidth - 16);
+            const margin = 8;
+            const top = Math.min(window.innerHeight - 120, Math.round(btnRect.bottom + 6));
+            let left = Math.round(btnRect.right - menuW);
+            left = Math.max(margin, Math.min(window.innerWidth - menuW - margin, left));
+            menu.style.top = `${Math.max(margin, top)}px`;
+            menu.style.left = `${left}px`;
+            menu.style.maxHeight = `${Math.max(140, window.innerHeight - Math.max(margin, top) - margin)}px`;
+          } else {
+            menu.classList.add('hidden');
           }
-          $('fileMenu').classList.toggle('hidden', !open);
           $('btnFileMenu').setAttribute('aria-expanded', open ? 'true' : 'false');
         };
         $('btnFileMenu').addEventListener('click', e => {
@@ -16316,7 +16415,10 @@
         });
 
         // Responsive layout switching
-        window.addEventListener('resize', () => applyLayoutMode());
+        window.addEventListener('resize', () => {
+          applyLayoutMode();
+          if (!$('fileMenu').classList.contains('hidden')) setFileMenuOpen(false);
+        });
 
         // Print always uses exact classic 3-column US Letter layout & crisp mirror divs
         window.addEventListener('beforeprint', () => {
