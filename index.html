@@ -7111,14 +7111,15 @@
         );
         return lines.join('\n');
       }
+      const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
       const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
       const toNum = (v, fallback = 0) => {
-        if (v === '' || v === null || v === undefined) return fallback;
+        if (v === '' || v === null || v === undefined || typeof v === 'boolean') return fallback;
         const n = Number(v);
         return Number.isFinite(n) ? n : fallback;
       };
       const toNullableNum = v => {
-        if (v === '' || v === null || v === undefined) return null;
+        if (v === '' || v === null || v === undefined || typeof v === 'boolean') return null;
         const n = Number(v);
         return Number.isFinite(n) ? n : null;
       };
@@ -8047,7 +8048,7 @@
         const body = String(note?.body ?? '').replace(/\r\n?/g, '\n');
 
         if (frontmatter) {
-          const escYaml = v => `"${String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+          const escYaml = v => `"${String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r/g, '\\r').replace(/\n/g, '\\n')}"`;
           const meta = ['---', `title: ${escYaml(title)}`];
           if (tag) meta.push(`tag: ${escYaml(tag)}`);
           if (date) meta.push(`date: ${escYaml(date)}`);
@@ -8062,12 +8063,15 @@
       }
 
       function makeNoteSlug(title) {
-        const base = String(title || '')
+        let base = String(title || '')
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-+|-+$/g, '')
-          .slice(0, 60);
-        return `${base || 'note'}.md`;
+          .slice(0, 60)
+          .replace(/-+$/g, '');
+        if (!base) base = 'note';
+        if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(base)) base = `note-${base}`;
+        return `${base}.md`;
       }
 
       function createDefaultStatus() {
@@ -8251,10 +8255,12 @@
           materialCost: String(entry.materialCost ?? '')
         });
         const cantrips = Array.isArray(srcSpell.cantrips)
-          ? srcSpell.cantrips.map(sp => {
-              const entry = isPlainObject(sp) ? sp : { name: String(sp ?? '') };
-              return { ...deepClone(entry), name: String(entry.name ?? ''), ...normalizeSpellDetails(entry) };
-            })
+          ? srcSpell.cantrips
+              .filter(sp => sp !== null && sp !== undefined && (isPlainObject(sp) || String(sp).trim() !== ''))
+              .map(sp => {
+                const entry = isPlainObject(sp) ? sp : { name: String(sp) };
+                return { ...deepClone(entry), name: String(entry.name ?? ''), ...normalizeSpellDetails(entry) };
+              })
           : [];
         const levels = {};
         for (let lvl = 1; lvl <= 9; lvl++) {
@@ -8263,15 +8269,17 @@
           const total = Math.min(9, Math.max(0, Math.round(toNum(rawLvl.slotsTotal, 0))));
           const expended = Math.min(total, Math.max(0, Math.round(toNum(rawLvl.slotsExpended, 0))));
           const spells = Array.isArray(rawLvl.spells)
-            ? rawLvl.spells.map(sp => {
-                const entry = isPlainObject(sp) ? sp : { name: String(sp ?? '') };
-                return {
-                  ...deepClone(entry),
-                  name: String(entry.name ?? ''),
-                  prepared: Boolean(entry.prepared),
-                  ...normalizeSpellDetails(entry)
-                };
-              })
+            ? rawLvl.spells
+                .filter(sp => sp !== null && sp !== undefined && (isPlainObject(sp) || String(sp).trim() !== ''))
+                .map(sp => {
+                  const entry = isPlainObject(sp) ? sp : { name: String(sp) };
+                  return {
+                    ...deepClone(entry),
+                    name: String(entry.name ?? ''),
+                    prepared: Boolean(entry.prepared),
+                    ...normalizeSpellDetails(entry)
+                  };
+                })
             : [];
           levels[key] = { ...deepClone(rawLvl), slotsTotal: total, slotsExpended: expended, spells };
         }
@@ -8281,6 +8289,7 @@
         const rawSaveOv = isPlainObject(src.savingThrowOverrides) ? src.savingThrowOverrides : {};
         const savingThrowOverrides = {};
         Object.entries(rawSaveOv).forEach(([k, v]) => {
+          if (FORBIDDEN_KEYS.has(k)) return;
           const isKnown = ABILITIES.some(a => a.key === k);
           if (!isKnown) {
             savingThrowOverrides[k] = deepClone(v);
@@ -8298,6 +8307,7 @@
         const rawSkillOv = isPlainObject(src.skillOverrides) ? src.skillOverrides : {};
         const skillOverrides = {};
         Object.entries(rawSkillOv).forEach(([k, v]) => {
+          if (FORBIDDEN_KEYS.has(k)) return;
           const isKnown = SKILLS.some(s => s.key === k);
           if (!isKnown) {
             skillOverrides[k] = deepClone(v);
@@ -8312,27 +8322,22 @@
         });
 
         const attacks = Array.isArray(src.attacks)
-          ? src.attacks.map(row => {
-              const r = isPlainObject(row) ? row : {};
-              return {
-                ...deepClone(r),
-                name: String(r.name ?? ''),
-                atkBonus: String(r.atkBonus ?? ''),
-                damageType: String(r.damageType ?? '')
-              };
-            })
+          ? src.attacks.filter(isPlainObject).map(r => ({
+              ...deepClone(r),
+              name: String(r.name ?? ''),
+              atkBonus: String(r.atkBonus ?? ''),
+              damageType: String(r.damageType ?? '')
+            }))
           : base.attacks;
 
-        const classes = Array.isArray(src.classes) && src.classes.length > 0
-          ? src.classes.map(cl => {
-              const entry = isPlainObject(cl) ? cl : {};
-              return {
-                ...deepClone(entry),
-                name: String(entry.name ?? ''),
-                level: Math.min(20, Math.max(1, Math.round(toNum(entry.level, 1))))
-              };
-            })
-          : base.classes;
+        const normClasses = Array.isArray(src.classes)
+          ? src.classes.filter(isPlainObject).map(entry => ({
+              ...deepClone(entry),
+              name: String(entry.name ?? ''),
+              level: Math.min(20, Math.max(1, Math.round(toNum(entry.level, 1))))
+            }))
+          : [];
+        const classes = normClasses.length > 0 ? normClasses : base.classes;
 
         return {
           ...base,
@@ -8421,16 +8426,16 @@
             concentration: String(srcStatus.concentration ?? '')
           },
           resources: Array.isArray(src.resources)
-            ? src.resources.map((entry, idx) => normalizeResourceEntry(entry, idx))
+            ? src.resources.filter(isPlainObject).map((entry, idx) => normalizeResourceEntry(entry, idx))
             : [],
           companions: Array.isArray(src.companions)
-            ? src.companions.map((entry, idx) => normalizeCompanionEntry(entry, idx))
+            ? src.companions.filter(isPlainObject).map((entry, idx) => normalizeCompanionEntry(entry, idx))
             : [],
           notes: Array.isArray(src.notes)
-            ? src.notes.map((entry, idx) => normalizeNoteEntry(entry, idx))
+            ? src.notes.filter(isPlainObject).map((entry, idx) => normalizeNoteEntry(entry, idx))
             : [],
           modifiers: Array.isArray(src.modifiers)
-            ? src.modifiers.map((entry, idx) => normalizeModifierEntry(entry, idx))
+            ? src.modifiers.filter(isPlainObject).map((entry, idx) => normalizeModifierEntry(entry, idx))
             : []
         };
       }
@@ -8497,9 +8502,11 @@
         const cleanOverrideMap = (baseMap, curMap, validKeys) => {
           const out = {};
           Object.entries(baseMap).forEach(([k, v]) => {
+            if (FORBIDDEN_KEYS.has(k)) return;
             if (!validKeys.has(k)) out[k] = deepClone(v);
           });
           Object.entries(isPlainObject(curMap) ? curMap : {}).forEach(([k, v]) => {
+            if (FORBIDDEN_KEYS.has(k)) return;
             if (!validKeys.has(k)) {
               out[k] = deepClone(v);
               return;
@@ -8532,7 +8539,7 @@
             ...baseLvl,
             slotsTotal: curLvl.slotsTotal,
             slotsExpended: curLvl.slotsExpended,
-            spells: curLvl.spells.map(sp => ({
+            spells: (Array.isArray(curLvl.spells) ? curLvl.spells : []).filter(isPlainObject).map(sp => ({
               ...deepClone(sp),
               name: sp.name,
               prepared: Boolean(sp.prepared),
@@ -8558,7 +8565,7 @@
             ...baseChar,
             name: char.name,
             playerName: char.playerName,
-            classes: char.classes.map(cl => ({
+            classes: (Array.isArray(char.classes) ? char.classes : []).filter(isPlainObject).map(cl => ({
               ...deepClone(cl),
               name: cl.name,
               level: cl.level
@@ -8591,7 +8598,7 @@
                 failures: char.combat.deathSaves.failures
               }
             },
-            attacks: char.attacks.map(row => ({
+            attacks: (Array.isArray(char.attacks) ? char.attacks : []).filter(isPlainObject).map(row => ({
               ...deepClone(row),
               name: row.name,
               atkBonus: row.atkBonus,
@@ -8617,7 +8624,7 @@
                 slotsTotal: pactSlotsTotal,
                 slotsExpended: pactSlotsExpended
               },
-              cantrips: char.spellcasting.cantrips.map(sp => ({
+              cantrips: (Array.isArray(char.spellcasting.cantrips) ? char.spellcasting.cantrips : []).filter(isPlainObject).map(sp => ({
                 ...deepClone(sp),
                 name: sp.name,
                 ritual: Boolean(sp.ritual),
@@ -9647,6 +9654,8 @@
       const history = createHistoryManager(50);
       let historyTimer = null;
       let isApplyingHistory = false;
+      let saveInFlight = false;
+      let editRevision = 0;
 
       function updateUndoRedoButtons() {
         const undoBtn = $('btnUndo');
@@ -9702,6 +9711,7 @@
       function applyHistorySnapshot(nextChar) {
         if (!nextChar) return;
         isApplyingHistory = true;
+        editRevision++;
         try {
           character = nextChar;
           pruneExpandedSpells();
@@ -9762,6 +9772,7 @@
       const HANDLE_DB_NAME = '5echar-handles';
       const HANDLE_STORE = 'handles';
       let sessionPersistTimer = null;
+      let sessionQuotaWarned = false;
 
       function ensureSessionTabId() {
         if (!sessionTabId) {
@@ -9773,16 +9784,19 @@
       function buildSessionSnapshot(state) {
         if (!state || !state.character) return null;
         const envelope = serializeEnvelope(state.character, state.preservedEnvelope);
+        const dropboxPath = String(state.dropboxPath || '');
+        const gdriveFileId = dropboxPath ? '' : String(state.gdriveFileId || '');
+        const hasHandle = dropboxPath || gdriveFileId ? false : Boolean(state.hasHandle);
         return {
           tabId: state.tabId || ensureSessionTabId(),
           rawEnvelope: JSON.stringify(envelope),
           isDirty: Boolean(state.isDirty),
           activePage: [1, 2, 3, 4, 5].includes(state.activePage) ? state.activePage : 1,
           fileName: String(state.fileName || ''),
-          hasHandle: Boolean(state.hasHandle),
+          hasHandle,
           fileLastModified: Number(state.fileLastModified) || 0,
-          dropboxPath: String(state.dropboxPath || ''),
-          gdriveFileId: String(state.gdriveFileId || '')
+          dropboxPath,
+          gdriveFileId
         };
       }
 
@@ -9836,9 +9850,16 @@
           });
           if (snap) {
             sessionStorage.setItem(SESSION_KEY, JSON.stringify(snap));
+            sessionQuotaWarned = false;
           }
         } catch {
-          // Ignore quota / restricted storage errors cleanly
+          try {
+            if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(SESSION_KEY);
+          } catch { /* ignore */ }
+          if (!sessionQuotaWarned) {
+            sessionQuotaWarned = true;
+            showNotice('Character is too large for browser tab-refresh recovery. Save your .5echar file before reloading.', 'warning');
+          }
         }
       }
 
@@ -9853,6 +9874,7 @@
 
       function clearSessionState() {
         cancelSessionPersistTimer();
+        sessionQuotaWarned = false;
         const prevTabId = sessionTabId;
         sessionTabId = '';
         currentFileLastModified = 0;
@@ -10145,6 +10167,7 @@
 
       function setDirty(dirty, savedLabel = '✓ Saved', opts = {}) {
         isDirty = Boolean(dirty);
+        if (isDirty && !opts.skipRev) editRevision++;
         if (isDirty && character && !opts.skipHistory && !isApplyingHistory) {
           if (opts.immediate) {
             flushHistoryCommit();
@@ -13090,8 +13113,8 @@
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-        // If no file handle is linked, treat Download as satisfying the save state
-        if (!currentFileHandle) {
+        // If no local or cloud file is linked, treat Download as satisfying the save state
+        if (!currentFileHandle && !currentDropboxPath && !currentGDriveFileId) {
           flushHistoryCommit();
           history.markSaved(character);
           const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -13170,7 +13193,7 @@
       }
 
       async function saveInPlace() {
-        if (!character) return;
+        if (!character || saveInFlight) return;
         const { envelope, jsonText, suggestedName } = buildSerializedJson();
 
         // 0. Overwrite linked cloud file directly (works in every browser on HTTPS / localhost)
@@ -13185,6 +13208,8 @@
 
         // 1. Overwrite existing opened file handle directly (like draw.io in Chromium)
         if (currentFileHandle) {
+          saveInFlight = true;
+          const saveRev = editRevision;
           try {
             const ok = await ensureReadWritePermission(currentFileHandle);
             if (!ok) {
@@ -13203,11 +13228,15 @@
             }
             idbPutHandle(ensureSessionTabId(), currentFileHandle);
             preservedEnvelope = envelope;
-            flushHistoryCommit();
-            history.markSaved(character);
-            const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            setDirty(false, `✓ Saved ${t}`);
-            hideNotice();
+            if (editRevision === saveRev) {
+              flushHistoryCommit();
+              history.markSaved(character);
+              const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              setDirty(false, `✓ Saved ${t}`);
+              hideNotice();
+            } else {
+              showNotice('Saved earlier version, but newer edits are still unsaved. Save again when ready.', 'warning');
+            }
             return;
           } catch (err) {
             console.warn('In-place write failed:', err);
@@ -13216,11 +13245,15 @@
               'error'
             );
             return;
+          } finally {
+            saveInFlight = false;
           }
         }
 
         // 2. First save on a new/unlinked character: ask where to save once and keep handle
         if (SUPPORTS_FS_SAVE) {
+          saveInFlight = true;
+          const saveRev = editRevision;
           try {
             const handle = await window.showSaveFilePicker({
               suggestedName,
@@ -13239,15 +13272,21 @@
             idbPutHandle(ensureSessionTabId(), handle);
             preservedEnvelope = envelope;
             updateFileBadge();
-            flushHistoryCommit();
-            history.markSaved(character);
-            const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            setDirty(false, `✓ Saved ${t}`);
-            hideNotice();
+            if (editRevision === saveRev) {
+              flushHistoryCommit();
+              history.markSaved(character);
+              const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              setDirty(false, `✓ Saved ${t}`);
+              hideNotice();
+            } else {
+              showNotice('Saved earlier version, but newer edits are still unsaved. Save again when ready.', 'warning');
+            }
             return;
           } catch (err) {
             if (err && err.name === 'AbortError') return;
             console.warn('showSaveFilePicker unavailable, falling back to download:', err);
+          } finally {
+            saveInFlight = false;
           }
         }
 
@@ -13368,14 +13407,19 @@
         return bytes;
       }
 
+      const MAX_SHARE_DECOMPRESSED_BYTES = 8 * 1024 * 1024;
+
       async function encodeShareFragment(rawText) {
         const inputBytes = new TextEncoder().encode(String(rawText ?? ''));
         if (typeof CompressionStream === 'function') {
           const cs = new CompressionStream('deflate-raw');
           const writer = cs.writable.getWriter();
-          writer.write(inputBytes);
-          writer.close();
+          const writeDone = (async () => {
+            await writer.write(inputBytes);
+            await writer.close();
+          })().catch(() => {});
           const outBuf = await new Response(cs.readable).arrayBuffer();
+          await writeDone;
           const b64 = bytesToBase64Url(new Uint8Array(outBuf));
           return { fragment: `#s=${b64}`, compressed: true, length: b64.length + 3 };
         }
@@ -13393,17 +13437,44 @@
         const mode = match[1];
         const bytes = base64UrlToBytes(match[2]);
         if (mode === 'u') {
-          return new TextDecoder().decode(bytes);
+          return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
         }
         if (typeof DecompressionStream !== 'function') {
           throw new Error('This browser cannot open compressed share links. Ask for the .5echar file instead.');
         }
         const ds = new DecompressionStream('deflate-raw');
         const writer = ds.writable.getWriter();
-        writer.write(bytes);
-        writer.close();
-        const outBuf = await new Response(ds.readable).arrayBuffer();
-        return new TextDecoder().decode(new Uint8Array(outBuf));
+        let writeErr = null;
+        const writeDone = writer.write(bytes)
+          .then(() => writer.close())
+          .catch(err => { writeErr = err; });
+        const reader = ds.readable.getReader();
+        const chunks = [];
+        let total = 0;
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            total += value.byteLength;
+            if (total > MAX_SHARE_DECOMPRESSED_BYTES) {
+              await reader.cancel().catch(() => {});
+              throw new Error('Share link payload is too large.');
+            }
+            chunks.push(value);
+          }
+        } finally {
+          await writeDone;
+        }
+        if (writeErr && total === 0) {
+          throw new Error('The link looks incomplete or damaged.');
+        }
+        const merged = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          merged.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+        return new TextDecoder('utf-8', { fatal: true }).decode(merged);
       }
 
       function canShareCharacterFile() {
@@ -13527,7 +13598,10 @@
           .replace(/[\\/]+/g, '-')
           .replace(/[\u0000-\u001F\u007F]/g, '')
           .trim();
-        let file = cleaned || slugify(fallbackBase);
+        let file = /^\.+(?:5echar|json)?$/i.test(cleaned)
+          ? ''
+          : cleaned.replace(/^\.+/, '').trim();
+        if (!file) file = slugify(fallbackBase);
         if (!/\.(?:5echar|json)$/i.test(file)) file += '.5echar';
         return `/${file}`;
       }
@@ -13787,6 +13861,20 @@
         };
       }
 
+      async function runDropboxWithRetry(fn) {
+        const token = await ensureDropboxAccessToken();
+        try {
+          return await fn(token);
+        } catch (err) {
+          const auth = getDropboxAuth();
+          if (err && err.status === 401 && auth && auth.refreshToken) {
+            const newToken = await refreshDropboxToken(auth.refreshToken);
+            return await fn(newToken);
+          }
+          throw err;
+        }
+      }
+
       async function dropboxListCharacters(token) {
         const entries = [];
         let res = await fetch('https://api.dropboxapi.com/2/files/list_folder', {
@@ -13799,7 +13887,9 @@
         });
         if (!res.ok) {
           const text = await res.text();
-          throw new Error(`Could not list Dropbox files (${res.status}): ${text}`);
+          const err = new Error(`Could not list Dropbox files (${res.status}): ${text}`);
+          err.status = res.status;
+          throw err;
         }
         let data = await res.json();
         if (Array.isArray(data.entries)) entries.push(...data.entries);
@@ -13831,7 +13921,9 @@
         });
         if (!res.ok) {
           const text = await res.text();
-          throw new Error(`Dropbox download failed (${res.status}): ${text}`);
+          const err = new Error(`Dropbox download failed (${res.status}): ${text}`);
+          err.status = res.status;
+          throw err;
         }
         const metaHeader = res.headers.get('Dropbox-API-Result');
         let metadata = {};
@@ -13859,7 +13951,9 @@
         });
         if (!res.ok) {
           const text = await res.text();
-          throw new Error(`Dropbox save failed (${res.status}): ${text}`);
+          const err = new Error(`Dropbox save failed (${res.status}): ${text}`);
+          err.status = res.status;
+          throw err;
         }
         return res.json();
       }
@@ -13945,12 +14039,11 @@
         if (refreshBtn) refreshBtn.disabled = true;
         if (!quiet) setDropboxModalStatus('Loading files from Dropbox…', 'info');
         try {
-          const token = await ensureDropboxAccessToken();
-          dropboxFilesCache = await dropboxListCharacters(token);
+          dropboxFilesCache = await runDropboxWithRetry(token => dropboxListCharacters(token));
           renderDropboxFilesList();
           if (!quiet) setDropboxModalStatus('', 'info');
         } catch (err) {
-          if (/expired|not connected/i.test(err.message || '')) {
+          if (err.status === 401 || /expired|not connected|invalid_access_token|401/i.test(err.message || '')) {
             clearDropboxAuth();
             renderDropboxModal();
           }
@@ -13962,13 +14055,14 @@
       }
 
       async function saveCurrentCharacterToDropbox(rawPathOrName, { fromModal = false } = {}) {
-        if (!character) return false;
+        if (!character || saveInFlight) return false;
+        saveInFlight = true;
+        const saveRev = editRevision;
         const targetPath = normalizeDropboxPath(rawPathOrName, character.name);
         const { envelope, jsonText } = buildSerializedJson();
         try {
           if (fromModal) setDropboxModalStatus(`Saving "${targetPath.slice(1)}" to Dropbox…`, 'info');
-          const token = await ensureDropboxAccessToken();
-          const meta = await dropboxUploadFile(token, targetPath, jsonText);
+          const meta = await runDropboxWithRetry(token => dropboxUploadFile(token, targetPath, jsonText));
           currentFileHandle = null;
           if (sessionTabId) idbDeleteHandle(sessionTabId);
           currentDropboxPath = String(meta.path_display || targetPath);
@@ -13977,11 +14071,15 @@
           currentFileLastModified = meta.server_modified ? Date.parse(meta.server_modified) || Date.now() : Date.now();
           preservedEnvelope = envelope;
           updateFileBadge();
-          flushHistoryCommit();
-          history.markSaved(character);
-          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          setDirty(false, `✓ Saved to Dropbox ${t}`);
-          hideNotice();
+          if (editRevision === saveRev) {
+            flushHistoryCommit();
+            history.markSaved(character);
+            const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            setDirty(false, `✓ Saved to Dropbox ${t}`);
+            hideNotice();
+          } else {
+            showNotice('Saved earlier version to Dropbox, but newer edits are still unsaved. Save again when ready.', 'warning');
+          }
           if (fromModal) {
             setDropboxModalStatus(`Saved "${currentFileName}" to your Dropbox App folder.`, 'info');
             await refreshDropboxFilesList({ quiet: true });
@@ -13989,7 +14087,7 @@
           }
           return true;
         } catch (err) {
-          if (/expired|not connected/i.test(err.message || '')) {
+          if (err.status === 401 || /expired|not connected|invalid_access_token|401/i.test(err.message || '')) {
             clearDropboxAuth();
             openDropboxModal({ statusMessage: err.message || 'Dropbox session expired. Reconnect to save.', statusType: 'warning' });
           } else if (fromModal) {
@@ -13998,6 +14096,8 @@
             showNotice(`Could not save to Dropbox: ${err.message}`, 'error');
           }
           return false;
+        } finally {
+          saveInFlight = false;
         }
       }
 
@@ -14009,8 +14109,7 @@
         const targetPath = String(entry.path_display || `/${entry.name}`);
         try {
           setDropboxModalStatus(`Opening "${entry.name}"…`, 'info');
-          const token = await ensureDropboxAccessToken();
-          const { text, metadata } = await dropboxDownloadFile(token, targetPath);
+          const { text, metadata } = await runDropboxWithRetry(token => dropboxDownloadFile(token, targetPath));
           const finalPath = String(metadata.path_display || targetPath);
           const finalName = String(metadata.name || entry.name);
           const modMs = metadata.server_modified ? Date.parse(metadata.server_modified) || 0 : 0;
@@ -14020,7 +14119,7 @@
             showNotice(`Opened "${finalName}" from Dropbox. Save (Ctrl+S) updates it directly.`, 'info');
           }
         } catch (err) {
-          if (/expired|not connected/i.test(err.message || '')) {
+          if (err.status === 401 || /expired|not connected|invalid_access_token|401/i.test(err.message || '')) {
             clearDropboxAuth();
             renderDropboxModal();
           }
@@ -14168,17 +14267,22 @@
         return file;
       }
 
-      function buildGDriveMultipartBody(metadata, jsonText, boundary = '5echar_gdrive_boundary') {
+      function buildGDriveMultipartBody(metadata, jsonText, boundary = '') {
+        const metaJson = JSON.stringify(metadata);
+        let b = String(boundary || '').trim() || `5echar_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        while (metaJson.includes(b) || String(jsonText ?? '').includes(b)) {
+          b = `5echar_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+        }
         const body =
-          `--${boundary}\r\n` +
+          `--${b}\r\n` +
           `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-          `${JSON.stringify(metadata)}\r\n` +
-          `--${boundary}\r\n` +
+          `${metaJson}\r\n` +
+          `--${b}\r\n` +
           `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
           `${jsonText}\r\n` +
-          `--${boundary}--`;
+          `--${b}--`;
         return {
-          contentType: `multipart/related; boundary=${boundary}`,
+          contentType: `multipart/related; boundary=${b}`,
           body
         };
       }
@@ -14390,6 +14494,21 @@
         };
       }
 
+      function expireGDriveTokenOnly() {
+        const prev = getGDriveAuth();
+        if (prev && (prev.accountName || prev.accountEmail || prev.folderId)) {
+          saveGDriveAuth({
+            accessToken: '',
+            expiresAt: 0,
+            accountName: prev.accountName || '',
+            accountEmail: prev.accountEmail || '',
+            folderId: prev.folderId || ''
+          });
+        } else {
+          clearGDriveAuth();
+        }
+      }
+
       async function gdriveEnsureFolder(token) {
         const auth = getGDriveAuth();
         if (auth && auth.folderId) {
@@ -14400,9 +14519,14 @@
           if (chk.ok) {
             const meta = await chk.json();
             if (meta && meta.id && !meta.trashed) return meta.id;
+          } else if (chk.status === 401) {
+            const err = new Error('Google Drive session expired. Please reconnect.');
+            err.status = 401;
+            throw err;
           }
         }
-        const q = encodeURIComponent(`mimeType='application/vnd.google-apps.folder' and name='${GDRIVE_FOLDER_NAME}' and trashed=false`);
+        const safeFolderName = String(GDRIVE_FOLDER_NAME).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const q = encodeURIComponent(`mimeType='application/vnd.google-apps.folder' and name='${safeFolderName}' and trashed=false`);
         const searchRes = await fetch(
           `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=5`,
           { headers: { Authorization: `Bearer ${token}` } }
@@ -14414,6 +14538,10 @@
             if (auth) saveGDriveAuth({ ...auth, folderId: fid });
             return fid;
           }
+        } else if (searchRes.status === 401) {
+          const err = new Error('Google Drive session expired. Please reconnect.');
+          err.status = 401;
+          throw err;
         }
         const createRes = await fetch('https://www.googleapis.com/drive/v3/files?fields=id,name', {
           method: 'POST',
@@ -14428,7 +14556,9 @@
         });
         if (!createRes.ok) {
           const txt = await createRes.text();
-          throw new Error(`Could not create "${GDRIVE_FOLDER_NAME}" folder in Google Drive (${createRes.status}): ${txt}`);
+          const err = new Error(`Could not create "${GDRIVE_FOLDER_NAME}" folder in Google Drive (${createRes.status}): ${txt}`);
+          err.status = createRes.status;
+          throw err;
         }
         const created = await createRes.json();
         const folderId = String(created.id || '');
@@ -14438,17 +14568,26 @@
 
       async function gdriveListCharacters(token) {
         const q = encodeURIComponent(`mimeType!='application/vnd.google-apps.folder' and trashed=false`);
-        const res = await fetch(
-          `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&fields=files(id,name,size,modifiedTime)&pageSize=100`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        if (!res.ok) {
-          const txt = await res.text();
-          throw new Error(`Could not list Google Drive files (${res.status}): ${txt}`);
+        const allFiles = [];
+        let pageToken = '';
+        for (let page = 0; page < 10; page++) {
+          const tokenParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+          const res = await fetch(
+            `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&fields=nextPageToken,files(id,name,size,modifiedTime)&pageSize=100${tokenParam}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          if (!res.ok) {
+            const txt = await res.text();
+            const err = new Error(`Could not list Google Drive files (${res.status}): ${txt}`);
+            err.status = res.status;
+            throw err;
+          }
+          const data = await res.json();
+          if (Array.isArray(data.files)) allFiles.push(...data.files);
+          if (!data.nextPageToken) break;
+          pageToken = String(data.nextPageToken);
         }
-        const data = await res.json();
-        const files = Array.isArray(data.files) ? data.files : [];
-        return files.filter(f => f && /\.(?:5echar|json)$/i.test(String(f.name || '')));
+        return allFiles.filter(f => f && /\.(?:5echar|json)$/i.test(String(f.name || '')));
       }
 
       async function gdriveDownloadFile(token, fileId) {
@@ -14458,7 +14597,9 @@
         );
         if (!res.ok) {
           const txt = await res.text();
-          throw new Error(`Google Drive download failed (${res.status}): ${txt}`);
+          const err = new Error(`Google Drive download failed (${res.status}): ${txt}`);
+          err.status = res.status;
+          throw err;
         }
         return res.text();
       }
@@ -14478,7 +14619,9 @@
           );
           if (!res.ok) {
             const txt = await res.text();
-            throw new Error(`Google Drive save failed (${res.status}): ${txt}`);
+            const err = new Error(`Google Drive save failed (${res.status}): ${txt}`);
+            err.status = res.status;
+            throw err;
           }
           return res.json();
         }
@@ -14498,7 +14641,9 @@
         );
         if (!res.ok) {
           const txt = await res.text();
-          throw new Error(`Google Drive save failed (${res.status}): ${txt}`);
+          const err = new Error(`Google Drive save failed (${res.status}): ${txt}`);
+          err.status = res.status;
+          throw err;
         }
         return res.json();
       }
@@ -14588,7 +14733,8 @@
           renderGDriveFilesList();
           if (!quiet) setGDriveModalStatus('', 'info');
         } catch (err) {
-          if (/expired|not connected/i.test(err.message || '')) {
+          if (err.status === 401 || /expired|not connected|401/i.test(err.message || '')) {
+            expireGDriveTokenOnly();
             renderGDriveModal();
           }
           setGDriveModalStatus(err.message || 'Could not load Google Drive files.', 'error');
@@ -14643,7 +14789,9 @@
       }
 
       async function saveCurrentCharacterToGDrive(rawName, { existingFileId = '', fromModal = false } = {}) {
-        if (!character) return false;
+        if (!character || saveInFlight) return false;
+        saveInFlight = true;
+        const saveRev = editRevision;
         const fileName = normalizeGDriveFileName(rawName, character.name);
         let targetId = existingFileId || '';
         if (!targetId) {
@@ -14664,11 +14812,15 @@
           currentFileLastModified = meta.modifiedTime ? Date.parse(meta.modifiedTime) || Date.now() : Date.now();
           preservedEnvelope = envelope;
           updateFileBadge();
-          flushHistoryCommit();
-          history.markSaved(character);
-          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          setDirty(false, `✓ Saved to Google Drive ${t}`);
-          hideNotice();
+          if (editRevision === saveRev) {
+            flushHistoryCommit();
+            history.markSaved(character);
+            const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            setDirty(false, `✓ Saved to Google Drive ${t}`);
+            hideNotice();
+          } else {
+            showNotice('Saved earlier version to Google Drive, but newer edits are still unsaved. Save again when ready.', 'warning');
+          }
           if (fromModal) {
             setGDriveModalStatus(`Saved "${currentFileName}" to your Google Drive.`, 'info');
             await refreshGDriveFilesList({ quiet: true });
@@ -14676,17 +14828,27 @@
           }
           return true;
         } catch (err) {
-          if (/expired|not connected|401/i.test(err.message || '')) {
+          if (err.status === 401 || /expired|not connected|401/i.test(err.message || '')) {
+            expireGDriveTokenOnly();
             openGDriveModal({
               statusMessage: 'Google Drive session expired. Click Connect Google Drive to continue saving.',
               statusType: 'warning'
             });
+          } else if (err.status === 404 && targetId) {
+            currentGDriveFileId = '';
+            updateFileBadge();
+            persistSessionNow();
+            const msg = 'The linked Google Drive file was deleted or moved. Open Menu → Google Drive to save a new copy.';
+            if (fromModal) setGDriveModalStatus(msg, 'warning');
+            else showNotice(msg, 'warning');
           } else if (fromModal) {
             setGDriveModalStatus(err.message || 'Google Drive save failed.', 'error');
           } else {
             showNotice(`Could not save to Google Drive: ${err.message}`, 'error');
           }
           return false;
+        } finally {
+          saveInFlight = false;
         }
       }
 
@@ -14707,7 +14869,8 @@
             showNotice(`Opened "${finalName}" from Google Drive. Save (Ctrl+S) updates it directly.`, 'info');
           }
         } catch (err) {
-          if (/expired|not connected|401/i.test(err.message || '')) {
+          if (err.status === 401 || /expired|not connected|401/i.test(err.message || '')) {
+            expireGDriveTokenOnly();
             renderGDriveModal();
           }
           setGDriveModalStatus(err.message || 'Could not open file from Google Drive.', 'error');
@@ -14752,10 +14915,26 @@
 
       async function maybeLoadFromHash() {
         const hash = typeof window !== 'undefined' ? window.location.hash : '';
-        if (!hash || (!hash.startsWith('#s=') && !hash.startsWith('#u='))) return;
+        if (!hash || (!hash.startsWith('#s=') && !hash.startsWith('#u='))) return false;
         try {
           const text = await decodeShareFragment(hash);
-          if (!text) return;
+          if (!text) return false;
+          // Validate BEFORE clearing the hash or overwriting an existing session
+          parseAndLoadJsonText(text);
+          let prevSnap = null;
+          try {
+            if (typeof sessionStorage !== 'undefined') {
+              prevSnap = parseSessionSnapshot(sessionStorage.getItem(SESSION_KEY));
+            }
+          } catch { /* ignore */ }
+          if (prevSnap && prevSnap.isDirty) {
+            if (!confirm('You have unsaved changes in this tab. Replace them with this shared character?')) {
+              if (window.history && typeof window.history.replaceState === 'function') {
+                window.history.replaceState(null, '', window.location.pathname + window.location.search);
+              }
+              return false;
+            }
+          }
           if (window.history && typeof window.history.replaceState === 'function') {
             window.history.replaceState(null, '', window.location.pathname + window.location.search);
           }
@@ -14765,9 +14944,12 @@
               `Loaded shared snapshot of "${character.name || 'Unnamed'}". Use Menu → Save to keep your own .5echar file.`,
               'info'
             );
+            return true;
           }
+          return false;
         } catch (err) {
           showStartError(`Could not open this share link (${err.message}).`);
+          return false;
         }
       }
 
@@ -15044,8 +15226,9 @@
         $('btnGDriveRefresh').addEventListener('click', () => refreshGDriveFilesList());
         $('btnGDriveSaveCurrent').addEventListener('click', () => {
           const rawName = $('gdriveSaveNameInput').value;
+          const normName = normalizeGDriveFileName(rawName, character?.name || 'character');
           saveCurrentCharacterToGDrive(rawName, {
-            existingFileId: currentGDriveFileId && rawName.trim().toLowerCase() === currentFileName.toLowerCase()
+            existingFileId: currentGDriveFileId && normName.toLowerCase() === currentFileName.toLowerCase()
               ? currentGDriveFileId
               : '',
             fromModal: true
@@ -16441,13 +16624,16 @@
       applyLayoutMode();
       async function startupInit() {
         const handledDropbox = await maybeHandleDropboxCallback();
-        if (handledDropbox) return;
+        if (handledDropbox) {
+          await hydrateGDriveAuth();
+          return;
+        }
         await hydrateDropboxAuth();
         await hydrateGDriveAuth();
         const hash = typeof window !== 'undefined' ? window.location.hash : '';
         if (hash && (hash.startsWith('#s=') || hash.startsWith('#u='))) {
-          await maybeLoadFromHash();
-          return;
+          const loaded = await maybeLoadFromHash();
+          if (loaded) return;
         }
         await maybeRestoreSession();
       }

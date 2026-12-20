@@ -24,10 +24,12 @@ const htmlWithoutScript = html.replace(/<script>[\s\S]*?<\/script>/, '');
 const instrumented =
   'return ' +
   script.trim().replace(
-    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      $(\'siteFooter\').textContent = `5echar v${APP_VERSION}`;\n      applyLayoutMode();\n      async function startupInit() {\n        const handledDropbox = await maybeHandleDropboxCallback();\n        if (handledDropbox) return;\n        await hydrateDropboxAuth();\n        await hydrateGDriveAuth();\n        const hash = typeof window !== \'undefined\' ? window.location.hash : \'\';\n        if (hash && (hash.startsWith(\'#s=\') || hash.startsWith(\'#u=\'))) {\n          await maybeLoadFromHash();\n          return;\n        }\n        await maybeRestoreSession();\n      }\n\n      bindEvents();\n      showStartScreen(false);\n      startupInit();',
+    '// Initialize\n      buildCreateAbilitiesGrid();\n      buildStaticSheetLists();\n      buildStatusModal();\n      buildResourcePresets();\n      buildSpellbookShell();\n      initMarkdownFields();\n      $(\'siteFooter\').textContent = `5echar v${APP_VERSION}`;\n      applyLayoutMode();\n      async function startupInit() {\n        const handledDropbox = await maybeHandleDropboxCallback();\n        if (handledDropbox) {\n          await hydrateGDriveAuth();\n          return;\n        }\n        await hydrateDropboxAuth();\n        await hydrateGDriveAuth();\n        const hash = typeof window !== \'undefined\' ? window.location.hash : \'\';\n        if (hash && (hash.startsWith(\'#s=\') || hash.startsWith(\'#u=\'))) {\n          const loaded = await maybeLoadFromHash();\n          if (loaded) return;\n        }\n        await maybeRestoreSession();\n      }\n\n      bindEvents();\n      showStartScreen(false);\n      startupInit();',
     `return {
       FORMAT_ID,
       SCHEMA_VERSION,
+      toNum,
+      toNullableNum,
       PUBLIC_SHARE_URL,
       OFFLINE_APP_FILENAME,
       DROPBOX_APP_KEY,
@@ -1461,10 +1463,39 @@ await test('Refresh session snapshot round-trips state, active tab, dirty flag, 
   assert.equal(snap.tabId, 'tab_test_1');
   assert.equal(snap.activePage, 4);
   assert.equal(snap.isDirty, true);
-  assert.equal(snap.hasHandle, true);
+  assert.equal(snap.hasHandle, false);
   assert.equal(snap.fileLastModified, 1700000000000);
   assert.equal(snap.dropboxPath, '/refresh-hero.5echar');
-  assert.equal(snap.gdriveFileId, 'gd_file_1');
+  assert.equal(snap.gdriveFileId, '');
+
+  const localSnap = api.buildSessionSnapshot({
+    tabId: 'tab_test_local',
+    character: c,
+    preservedEnvelope: null,
+    isDirty: false,
+    activePage: 1,
+    fileName: 'local.5echar',
+    hasHandle: true,
+    fileLastModified: 1700000000000,
+    dropboxPath: '',
+    gdriveFileId: ''
+  });
+  assert.equal(localSnap.hasHandle, true);
+
+  const gdriveSnap = api.buildSessionSnapshot({
+    tabId: 'tab_test_gd',
+    character: c,
+    preservedEnvelope: null,
+    isDirty: false,
+    activePage: 2,
+    fileName: 'gd.5echar',
+    hasHandle: true,
+    fileLastModified: 1700000000000,
+    dropboxPath: '',
+    gdriveFileId: 'gd_file_1'
+  });
+  assert.equal(gdriveSnap.gdriveFileId, 'gd_file_1');
+  assert.equal(gdriveSnap.hasHandle, false);
 
   const parsed = api.parseSessionSnapshot(JSON.stringify(snap));
   assert.deepEqual(parsed, snap);
@@ -1872,6 +1903,85 @@ test('Batch 1 QA regressions: PB cap, Death Save exhaustion hint, Undo notice wi
   // Create form specifically resets cloud links
   const createBlock = script.match(/\$\('createCharacterForm'\)\.addEventListener\('submit'[\s\S]{0,1600}/);
   assert.ok(createBlock && createBlock[0].includes("currentDropboxPath = '';") && createBlock[0].includes("currentGDriveFileId = '';"));
+});
+
+test('Batch 3 QA regressions: booleans, notes zip, prototype safety, share decode, cloud hardening, session exclusivity', async () => {
+  // 1. Boolean guards
+  assert.equal(api.toNullableNum(false), null);
+  assert.equal(api.toNullableNum(true), null);
+  assert.equal(api.toNum(true, 5), 5);
+  assert.equal(api.toNum(false, 7), 7);
+
+  // 2. Notes .zip slug & YAML frontmatter escaping
+  assert.equal(api.makeNoteSlug('CON'), 'note-con.md');
+  assert.equal(api.makeNoteSlug('nul'), 'note-nul.md');
+  assert.equal(api.makeNoteSlug('LPT1'), 'note-lpt1.md');
+  const longSlug = api.makeNoteSlug(`${'a'.repeat(59)} bbbb`);
+  assert.ok(!longSlug.endsWith('-.md'), `Unexpected trailing hyphen: ${longSlug}`);
+  const md = api.serializeNoteToMarkdown({ title: 'Test', tag: 'a\ninjected: true', date: '2026\r---', body: 'hi' }, { frontmatter: true });
+  assert.ok(md.includes('tag: "a\\ninjected: true"'));
+  assert.ok(md.includes('date: "2026\\r---"'));
+
+  // 3. normalizeCharacter filters garbage array items & ignores __proto__ keys
+  const dirty = JSON.parse('{"classes":[null,"bad",{"name":"Wizard","level":3}],"attacks":[null,123,{"name":"Dagger"}],"resources":[null,{"name":"Ki","max":3}],"companions":[null,{"name":"Owl"}],"notes":[null,{"title":"N"}],"modifiers":[null,{"label":"Ring","target":"ac","value":1}],"savingThrowOverrides":{"__proto__":{"polluted":true},"str":5},"skillOverrides":{"__proto__":{"polluted":true},"arcana":9}}');
+  const norm = api.normalizeCharacter(dirty);
+  assert.equal(norm.classes.length, 1);
+  assert.equal(norm.attacks.length, 1);
+  assert.equal(norm.resources.length, 1);
+  assert.equal(norm.companions.length, 1);
+  assert.equal(norm.notes.length, 1);
+  assert.equal(norm.modifiers.length, 1);
+  assert.equal(Object.getPrototypeOf(norm.savingThrowOverrides), Object.prototype);
+  assert.equal(Object.getPrototypeOf(norm.skillOverrides), Object.prototype);
+  assert.equal(norm.savingThrowOverrides.polluted, undefined);
+  assert.equal(norm.skillOverrides.polluted, undefined);
+
+  // 4. serializeEnvelope tolerates null items in raw arrays
+  const raw = api.createDefaultCharacter();
+  raw.classes = [null, { name: 'Fighter', level: 2 }];
+  raw.attacks = [null, { name: 'Sword', atkBonus: '+5', damageType: '1d8+3' }];
+  raw.spellcasting.cantrips = [null, { name: 'Light' }];
+  raw.spellcasting.levels['1'].spells = [null, { name: 'Shield', prepared: true }];
+  const env = api.serializeEnvelope(raw, null);
+  assert.equal(env.character.classes.length, 1);
+  assert.equal(env.character.attacks.length, 1);
+  assert.equal(env.character.spellcasting.cantrips.length, 1);
+  assert.equal(env.character.spellcasting.levels['1'].spells.length, 1);
+
+  // 5. Corrupt share links reject cleanly without unhandled rejections
+  let unhandled = null;
+  const onUnhandled = err => { unhandled = err; };
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    await assert.rejects(() => api.decodeShareFragment('#s=AAAA'));
+    await assert.rejects(() => api.decodeShareFragment('#u=___'));
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(unhandled, null, `Unexpected unhandled rejection: ${unhandled}`);
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
+
+  // 6. normalizeDropboxPath strips leading dots
+  assert.equal(api.normalizeDropboxPath('/.5echar', 'Lyra'), '/lyra.5echar');
+  assert.equal(api.normalizeDropboxPath('/....5echar', 'Lyra'), '/lyra.5echar');
+  assert.equal(api.normalizeDropboxPath('/.hidden.5echar', 'Lyra'), '/hidden.5echar');
+
+  // 7. Google Drive multipart avoids boundary collisions
+  const poisonJson = JSON.stringify({ notes: '--5echar_gdrive_boundary fake delimiter' });
+  const mp = api.buildGDriveMultipartBody({ name: 'test.5echar' }, poisonJson, '5echar_gdrive_boundary');
+  const chosenBoundary = mp.contentType.split('boundary=')[1];
+  assert.notEqual(chosenBoundary, '5echar_gdrive_boundary');
+  assert.equal(mp.body.split(`--${chosenBoundary}`).length - 1, 3);
+
+  // 8. buildSessionSnapshot enforces mutual exclusivity
+  const c = api.createDefaultCharacter();
+  const s1 = api.buildSessionSnapshot({ character: c, dropboxPath: '/a.5echar', gdriveFileId: 'gd1', hasHandle: true });
+  assert.equal(s1.dropboxPath, '/a.5echar');
+  assert.equal(s1.gdriveFileId, '');
+  assert.equal(s1.hasHandle, false);
+  const s2 = api.buildSessionSnapshot({ character: c, dropboxPath: '', gdriveFileId: 'gd1', hasHandle: true });
+  assert.equal(s2.gdriveFileId, 'gd1');
+  assert.equal(s2.hasHandle, false);
 });
 
 console.log(`\nAll ${passed} tests passed.`);
