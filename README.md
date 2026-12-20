@@ -42,7 +42,8 @@ docker run --rm -p 8000:8000 5echar npm run dev
 
 - `src/index.html` — HTML shell wired to modular CSS and native ES modules (no build step needed during local dev).
 - `src/styles/` — Split CSS modules (`tokens.css`, `layout.css`, `sheet.css`, `print.css`, `modals.css`, `companions-notes.css`) imported in cascade order by `main.css`.
-- `src/js/` — Pure logic modules (`constants.js`, `utils.js`, `markdown.js`, `rules.js`, `notes.js`, `inventory.js`, `model.js`, `derived.js`, `storage.js`, `share.js`, `cloud-helpers.js`), shared `state.js`, and DOM modules under `src/js/ui/`.
+- `src/js/` — Pure logic modules (`constants.js`, `utils.js`, `markdown.js`, `rules.js`, `notes.js`, `inventory.js`, `campaign-helpers.js`, `model.js`, `derived.js`, `storage.js`, `share.js`, `cloud-helpers.js`), shared `state.js`, and DOM modules under `src/js/ui/`.
+- `sync-server/` — Optional zero-dependency Cloudflare Workers + D1 campaign backend (free tier, no credit card, never pauses) for BYOB DM-hosted invite links and live party sync. Excluded from offline `dist/5echar.html`.
 - `samples/lyra-vance.5echar` — SRD 5.1 sample character (lazy-fetched on the hosted site and embedded at build time in `dist/5echar.html`).
 - `scripts/build.mjs` — `esbuild` dual-target pipeline emitting content-hashed `dist/` + self-extracting gzip single-file `dist/5echar.html`.
 - `scripts/dev-server.mjs` — Zero-dependency HTTP server serving `src/`, `/samples/`, and built `dist/5echar.html`.
@@ -59,6 +60,7 @@ docker run --rm -p 8000:8000 5echar npm run dev
 - **Sharing**: Menu -> **Share...** packs the character into a `#s=` deflate-compressed URL fragment (using the hosted GitHub Pages URL when run from `file://`) or opens the native file share sheet when supported.
 - **Dropbox sync**: Menu -> **Dropbox...** connects via OAuth 2.0 PKCE to your isolated `/Apps/5echar/` folder on HTTPS or `http://localhost:8000/`. Once linked, `Ctrl+S` overwrites the Dropbox file directly in any browser.
 - **Google Drive sync**: Menu -> **Google Drive...** connects via Google Identity Services (`drive.file` scope) to a `5echar` folder in your Drive on HTTPS or `http://localhost:8000/`. Once linked, `Ctrl+S` overwrites the Drive file directly in any browser.
+- **DM Party View & Campaign Server** *(hosted site only; stripped from offline `5echar.html`)*: Open **Party** in the top bar to drop multiple local `.5echar` files side by side as cards or a sortable table with a quick character switcher bar (no server required). For live online play, deploy `sync-server/` to your own free Cloudflare account and share a `#server=` **Campaign Join Link** so players join with an existing character. Teammate visibility (`Full sheets`, `Summary cards only`, or `Own sheet only`) is configurable per campaign.
 - **Printing**: `Ctrl+P` outputs Pages 1–3 on US Letter portrait sheets and appends Equipment, Companions, and Notes only when non-empty.
 - **In-app guide**: Menu -> **How to Use & Guide** documents automatic calculations, dice formulas, rests, and Markdown syntax.
 - **File format (`schemaVersion: 12`)**: Canonical inputs only; derived stats and active Global Modifiers recalculate on load. Older `v1`–`v11` saves migrate forward automatically, and unrecognized keys or newer schema versions survive round-trips intact.

@@ -58,8 +58,24 @@ async function build() {
   const srcHtml = fs.readFileSync(path.join(srcDir, 'index.html'), 'utf8');
   const samplePath = path.join(samplesDir, 'lyra-vance.5echar');
   const sampleMin = JSON.stringify(JSON.parse(fs.readFileSync(samplePath, 'utf8')));
+  const offlineStubPath = path.join(repoRoot, 'scripts', 'campaign-offline-stub.js');
 
-  // Bundle CSS once (shared between multi-file dist/ and single-file dist/5echar.html)
+  const stripOnlineOnlyHtml = html =>
+    html.replace(/<!--\s*online-only:campaign:start\s*-->[\s\S]*?<!--\s*online-only:campaign:end\s*-->/g, '');
+
+  const offlineCampaignPlugin = {
+    name: 'strip-campaign-offline',
+    setup(buildApi) {
+      buildApi.onResolve({ filter: /campaign\.js$/ }, args => {
+        if (args.resolveDir.includes(`${path.sep}js`) || args.path.includes('ui/campaign.js')) {
+          return { path: offlineStubPath };
+        }
+        return null;
+      });
+    }
+  };
+
+  // Target 1 CSS: Full stylesheet for hosted GitHub Pages site
   const cssRes = await esbuild.build({
     entryPoints: [path.join(srcDir, 'styles', 'main.css')],
     bundle: true,
@@ -71,6 +87,23 @@ async function build() {
   const cssHash = shortHash(cssBytes);
   const cssFileName = `styles.${cssHash}.css`;
   fs.writeFileSync(path.join(assetsDir, cssFileName), cssBytes);
+
+  // Target 2 CSS: Offline stylesheet without campaign.css
+  const mainCssRaw = fs.readFileSync(path.join(srcDir, 'styles', 'main.css'), 'utf8');
+  const offlineMainCss = mainCssRaw.replace(/@import\s+['"]\.\/campaign\.css['"];?\s*/g, '');
+  const offlineCssRes = await esbuild.build({
+    stdin: {
+      contents: offlineMainCss,
+      resolveDir: path.join(srcDir, 'styles'),
+      sourcefile: 'main-offline.css',
+      loader: 'css'
+    },
+    bundle: true,
+    minify: true,
+    write: false,
+    logLevel: 'silent'
+  });
+  const offlineCssBytes = Buffer.from(offlineCssRes.outputFiles[0].contents);
 
   // Target 1: Multi-file ESM JS for GitHub Pages
   const jsEsmRes = await esbuild.build({
@@ -104,21 +137,22 @@ async function build() {
   const distIndexBytes = Buffer.from(distIndexHtml, 'utf8');
   fs.writeFileSync(path.join(distDir, 'index.html'), distIndexBytes);
 
-  // Target 2: Standalone single-file offline HTML (IIFE so file:// works in every browser)
+  // Target 2: Standalone single-file offline HTML (IIFE so file:// works in every browser; strips campaign sync)
   const jsIifeRes = await esbuild.build({
     entryPoints: [path.join(srcDir, 'js', 'main.js')],
     bundle: true,
     minify: true,
     format: 'iife',
     target: ['es2020'],
+    plugins: [offlineCampaignPlugin],
     write: false,
     logLevel: 'silent'
   });
-  const safeCss = cssBytes.toString('utf8').replace(/<\/style/gi, '<\\/style');
+  const safeCss = offlineCssBytes.toString('utf8').replace(/<\/style/gi, '<\\/style');
   const safeSample = escapeInlineScript(sampleMin);
   const safeJsIife = escapeInlineScript(Buffer.from(jsIifeRes.outputFiles[0].contents).toString('utf8'));
 
-  let offlineHtml = minifyHtml(srcHtml);
+  let offlineHtml = minifyHtml(stripOnlineOnlyHtml(srcHtml));
   offlineHtml = offlineHtml.replace('<html lang="en">', '<html lang="en" data-offline-bundle="1">');
   offlineHtml = offlineHtml.replace(cssLinkRe, () => `<style>${safeCss}</style>`);
   offlineHtml = offlineHtml.replace(

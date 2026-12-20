@@ -60,6 +60,10 @@ import {
   maybeRestoreSession, downloadJsonCopy, downloadOfflineAppHtml,
   saveInPlace, applyLoadedJson, openJsonFile, shareCharacterFileNative, maybeLoadFromHash
 } from './ui/file-io.js';
+import {
+  initCampaignUI, hydrateCampaignSession, maybeHandleServerInviteHash,
+  closeCampaignModal, closeConflictModal, closePartyView
+} from './ui/campaign.js';
 
 function bindEvents() {
   $('btnUndo').addEventListener('click', performUndo);
@@ -664,6 +668,11 @@ function bindEvents() {
     state.currentFileLastModified = 0;
     state.currentDropboxPath = '';
     state.currentGDriveFileId = '';
+    state.currentCampaignCharId = '';
+    state.currentCampaignId = '';
+    state.currentCampaignVersion = 0;
+    state.currentSheetReadOnly = false;
+    state.currentLocalBinderId = '';
     state.diceLog = [];
     renderDiceLog();
     if (state.sessionTabId) idbDeleteHandle(state.sessionTabId);
@@ -1792,6 +1801,8 @@ function bindEvents() {
         !$('shareModalBackdrop').classList.contains('hidden') ||
         !$('dropboxModalBackdrop').classList.contains('hidden') ||
         !$('gdriveModalBackdrop').classList.contains('hidden') ||
+        Boolean($('campaignModalBackdrop') && !$('campaignModalBackdrop').classList.contains('hidden')) ||
+        Boolean($('conflictModalBackdrop') && !$('conflictModalBackdrop').classList.contains('hidden')) ||
         !$('diceDrawer').classList.contains('hidden');
       closeAllInlineOverrides();
       setFileMenuOpen(false);
@@ -1802,9 +1813,12 @@ function bindEvents() {
       closeShareModal();
       closeDropboxModal();
       closeGDriveModal();
+      closeCampaignModal();
+      closeConflictModal();
       setDiceDrawerOpen(false);
       clearRollToast();
       if (state.guideOpen && !hadOverlayOpen) closeGuideView();
+      else if (!hadOverlayOpen && $('partyView') && !$('partyView').classList.contains('hidden')) closePartyView();
     }
   });
 
@@ -1853,6 +1867,11 @@ async function startupInit() {
   await hydrateDropboxAuth();
   await hydrateGDriveAuth();
   const hash = typeof window !== 'undefined' ? window.location.hash : '';
+  if (hash && hash.startsWith('#server=')) {
+    const handledServer = await maybeHandleServerInviteHash();
+    if (handledServer) return;
+  }
+  await hydrateCampaignSession();
   if (hash && (hash.startsWith('#s=') || hash.startsWith('#u='))) {
     const loaded = await maybeLoadFromHash();
     if (loaded) return;
@@ -1861,6 +1880,7 @@ async function startupInit() {
 }
 
 bindEvents();
+initCampaignUI();
 showStartScreen(false);
 startupInit();
 

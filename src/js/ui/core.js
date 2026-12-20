@@ -188,6 +188,7 @@ function openGuideView() {
   state.guidePrevTitle = document.title;
   $('startScreen').classList.add('hidden');
   $('sheetContainer').classList.add('hidden');
+  $('partyView')?.classList.add('hidden');
   $('guideView').classList.remove('hidden');
   const backLabel = state.character ? '← Back to Character' : '← Back to Start';
   $('btnCloseGuideTop').textContent = backLabel;
@@ -280,7 +281,14 @@ function updateFileBadge() {
     return;
   }
   badge.classList.remove('hidden');
-  if (state.currentDropboxPath && state.currentFileName) {
+  if (state.currentCampaignCharId && state.currentFileName) {
+    badge.textContent = state.currentSheetReadOnly
+      ? `Campaign (Read-only): ${state.currentFileName}`
+      : `Campaign: ${state.currentFileName}`;
+    badge.title = state.currentSheetReadOnly
+      ? 'Read-only campaign sheet — use Menu → Download Copy to keep your own file'
+      : `Save (Ctrl+S) syncs "${state.currentFileName}" to your campaign server (v${state.currentCampaignVersion || 1})`;
+  } else if (state.currentDropboxPath && state.currentFileName) {
     badge.textContent = `Dropbox: ${state.currentFileName}`;
     badge.title = `Save (Ctrl+S) will overwrite "${state.currentDropboxPath}" in your Dropbox App folder`;
   } else if (state.currentGDriveFileId && state.currentFileName) {

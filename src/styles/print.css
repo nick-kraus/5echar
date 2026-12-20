@@ -19,6 +19,9 @@
   .topbar,
   .notice-bar,
   .start-screen,
+  .party-screen,
+  .party-switcher,
+  .readonly-banner,
   .no-print {
     display: none !important;
   }

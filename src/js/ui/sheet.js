@@ -23,6 +23,10 @@ import {
   closeRestModal, closeShareModal
 } from './modals.js';
 import { closeDropboxModal, closeGDriveModal } from './cloud.js';
+import {
+  closeCampaignModal, closeConflictModal, closePartyView,
+  renderPartySwitcherBar, renderReadOnlyBanner
+} from './campaign.js';
 import { renderCompanions } from './companions.js';
 import { renderNotes, renderNotesPrintList, openNoteByWikilink, resetNotesUiState } from './notes-ui.js';
 import { renderInventory, renderInventorySummary, renderInventoryPrintView } from './inventory-ui.js';
@@ -1369,6 +1373,8 @@ function showSheetView(preservePage = false) {
   populateSheetInputs();
   updateFileBadge();
   updateUndoRedoButtons();
+  renderPartySwitcherBar();
+  renderReadOnlyBanner();
   document.title = state.character.name
     ? `${state.character.name} — D&D 5e Character Sheet`
     : 'D&D 5e Character Sheet';
@@ -1399,6 +1405,10 @@ function showStartScreen(openCreateForm = false) {
   closeShareModal();
   closeDropboxModal();
   closeGDriveModal();
+  closeCampaignModal();
+  closeConflictModal();
+  closePartyView();
+  $('partyView')?.classList.add('hidden');
   updateUndoRedoButtons();
   $('startChoiceView').classList.toggle('hidden', openCreateForm);
   $('createCharacterForm').classList.toggle('hidden', !openCreateForm);

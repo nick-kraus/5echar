@@ -38,6 +38,9 @@ test('dist/index.html references hashed assets and omits embeddedSampleData', ()
   assert.ok(fs.existsSync(path.join(assetsDir, jsMatch[1])));
   assert.ok(!indexHtml.includes('id="embeddedSampleData"'), 'dist/index.html should lazy-load sample instead of embedding it');
   assert.ok(!indexHtml.includes('data-offline-bundle="1"'));
+  assert.ok(indexHtml.includes('id="partyView"'), 'Hosted dist/index.html should include DM Party View');
+  assert.ok(indexHtml.includes('id="campaignModalBackdrop"'), 'Hosted dist/index.html should include Campaign Server modal');
+  assert.ok(indexHtml.includes('id="btnPartyView"'), 'Hosted dist/index.html should include Party button');
   assert.equal(isValidOfflineHtml(indexHtml), false, 'dist/index.html must not pass offline single-file check');
   const externalRefs = [
     ...indexHtml.matchAll(/<(?:script|link|img|iframe|source|audio|video)\b[^>]*\b(?:src|href)="(https?:\/\/[^"]+)"/gi)
@@ -80,6 +83,11 @@ test('dist/5echar.html is a valid, self-extracting gzip single-file offline bund
   ].map(m => m[1]);
   assert.deepEqual(externalRefs, []);
   assert.ok(!/\blocalStorage\b|\bdocument\.cookie\b/.test(innerHtml), 'Forbidden persistent storage API found in inner HTML');
+  assert.ok(!innerHtml.includes('id="partyView"'), 'Offline dist/5echar.html must strip #partyView');
+  assert.ok(!innerHtml.includes('id="campaignModalBackdrop"'), 'Offline dist/5echar.html must strip Campaign modal');
+  assert.ok(!innerHtml.includes('id="btnPartyView"'), 'Offline dist/5echar.html must strip Party button');
+  assert.ok(!innerHtml.includes('id="localBinderDropzone"'), 'Offline dist/5echar.html must strip Local Binder UI');
+  assert.ok(!innerHtml.includes('5echar-campaign-v1'), 'Offline dist/5echar.html must strip campaign IndexedDB code');
 
   const sampleMatch = innerHtml.match(/<script type="application\/json" id="embeddedSampleData">([\s\S]*?)<\/script>/);
   assert.ok(sampleMatch, 'Missing embeddedSampleData in inner HTML');

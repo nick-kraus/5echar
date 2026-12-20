@@ -78,6 +78,9 @@
       <button type="button" class="btn btn-sm btn-icon hidden" id="btnRedo" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
       <button type="button" class="btn btn-sm hidden" id="btnDiceDrawer" title="Toggle Dice Roller (D)" aria-expanded="false"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg><span>Dice</span></button>
       <button type="button" class="btn btn-sm hidden" id="btnRestModal" title="Take a Short or Long Rest" aria-label="Take a Rest"><svg class="ico-bed" aria-hidden="true"><use href="#ico-bed"/></svg></button>
+      <!-- online-only:campaign:start -->
+      <button type="button" class="btn btn-sm" id="btnPartyView" title="Open DM Party View (drop local .5echar files or connect a Campaign Server)">Party</button>
+      <!-- online-only:campaign:end -->
       <button type="button" class="btn btn-sm" id="btnStartTopLoad">Open File</button>
       <div class="menu-wrap" id="fileMenuWrap">
         <button type="button" class="btn btn-sm" id="btnFileMenu" title="File &amp; Sheet Menu" aria-label="Open menu" aria-haspopup="menu" aria-expanded="false">
@@ -92,6 +95,10 @@
           <button type="button" class="menu-item" id="btnOpenShare" role="menuitem" title="Create a shareable link or send the character file"><span>Share…</span></button>
           <button type="button" class="menu-item" id="btnOpenDropbox" role="menuitem" title="Open or save character files in your Dropbox App folder"><span class="menu-item-label"><svg class="ico-brand" aria-hidden="true"><use href="#ico-dropbox"/></svg><span>Dropbox…</span></span></button>
           <button type="button" class="menu-item" id="btnOpenGDrive" role="menuitem" title="Open or save character files in your Google Drive 5echar folder"><span class="menu-item-label"><svg class="ico-brand" aria-hidden="true"><use href="#ico-gdrive"/></svg><span>Google Drive…</span></span></button>
+          <!-- online-only:campaign:start -->
+          <button type="button" class="menu-item" id="btnOpenCampaign" role="menuitem" title="Connect to a self-hosted Cloudflare campaign server or manage invites"><span>Campaign Server…</span></button>
+          <button type="button" class="menu-item" id="btnOpenPartyMenu" role="menuitem" title="View multiple character sheets together (local files or campaign server)"><span>DM Party View</span></button>
+          <!-- online-only:campaign:end -->
           <div class="menu-divider" role="separator"></div>
           <button type="button" class="menu-item" id="btnExportNotesZip" role="menuitem" title="Download all notes as a zipped folder of Markdown files"><span>Export Notes (.zip)</span></button>
           <button type="button" class="menu-item" id="btnPrint" role="menuitem"><span>Print / PDF</span><span class="menu-item-hint">Ctrl+P</span></button>
@@ -138,6 +145,10 @@
               <button type="button" class="btn" id="btnStartLoad">Open Character File</button>
               <button type="button" class="btn" id="btnStartDropbox"><svg class="ico-brand" aria-hidden="true"><use href="#ico-dropbox"/></svg><span>Open from Dropbox</span></button>
               <button type="button" class="btn" id="btnStartGDrive"><svg class="ico-brand" aria-hidden="true"><use href="#ico-gdrive"/></svg><span>Open from Google Drive</span></button>
+              <!-- online-only:campaign:start -->
+              <button type="button" class="btn" id="btnStartCampaign">Campaign Server…</button>
+              <button type="button" class="btn" id="btnStartParty">DM Party View</button>
+              <!-- online-only:campaign:end -->
             </div>
           </div>
         </div>
@@ -214,6 +225,13 @@
        PAGE 1 CHARACTER SHEET
        ========================================================================= -->
   <main class="sheet-container hidden" id="sheetContainer">
+    <!-- online-only:campaign:start -->
+    <div class="party-switcher hidden no-print" id="partySwitcherBar" role="navigation" aria-label="Party character switcher"></div>
+    <div class="readonly-banner hidden no-print" id="readOnlySheetBanner" role="status">
+      <span>Read-only campaign sheet. Changes will not overwrite the server copy.</span>
+      <button type="button" class="btn btn-xs" id="btnReadOnlyDownload">Download Copy</button>
+    </div>
+    <!-- online-only:campaign:end -->
     <div class="sheet-frame">
       <!-- ==================== PAGE 1 ==================== -->
       <div class="sheet-page" id="page1View">
@@ -905,6 +923,9 @@
           <li><strong>Share Links (Menu → Share…):</strong> Packs a snapshot of your character into a clickable link. Future edits won't update old links. Links omit uploaded portraits and faction emblems to stay short, so use <strong>Download Copy</strong> or native <strong>Share File</strong> when you want images included.</li>
           <li><strong>Dropbox Sync (Menu → Dropbox…):</strong> Connects to your own isolated <code>/Apps/5echar/</code> folder in Dropbox when using the hosted site or <code>http://localhost:8000/</code>. Once signed in, this browser remembers your Dropbox connection until you click Disconnect, and <code>Ctrl+S</code> overwrites the linked file directly in every browser.</li>
           <li><strong>Google Drive Sync (Menu → Google Drive…):</strong> Connects only to files created by 5echar inside a <code>5echar</code> folder in your Google Drive when using the hosted site or <code>http://localhost:8000/</code>. Once linked, <code>Ctrl+S</code> overwrites the file directly in any browser.</li>
+          <!-- online-only:campaign:start -->
+          <li><strong>Campaign Server &amp; DM Party View (hosted site only):</strong> DMs can deploy their own free Cloudflare Workers + D1 server from the <code>sync-server/</code> folder (no credit card required), then send one invite link so players join with an existing character. Click <strong>Party</strong> in the top bar anytime to view multiple character sheets as cards or a sortable table, or drop several local <code>.5echar</code> files into the Local Party Binder with no server at all.</li>
+          <!-- online-only:campaign:end -->
           <li><strong>Offline Copy (Menu → Download Offline App):</strong> Saves a standalone <code>5echar.html</code> file to your computer. Double-click it anytime to run the full sheet with no internet connection.</li>
           <li><strong>Printing (<code>Ctrl+P</code>):</strong> Formats Stats &amp; Combat, Bio &amp; Details, and Spellcasting onto US Letter portrait pages. Equipment, Companions, and Notes only print when they have entries.</li>
           <li><strong>Notes Backup (Menu → Export Notes (.zip)):</strong> Downloads a zipped folder with one <code>.md</code> file per note, including title, tag, and date headers at the top.</li>
@@ -1100,6 +1121,96 @@
       </div>
     </div>
   </main>
+
+  <!-- online-only:campaign:start -->
+  <!-- DM PARTY DASHBOARD (LOCAL MULTI-FILE BINDER + CAMPAIGN SERVER, HOSTED ONLY) -->
+  <main class="party-screen hidden no-print" id="partyView" aria-labelledby="partyPageTitle">
+    <div class="party-card-shell">
+      <div class="party-head">
+        <div class="party-head-left">
+          <h1 class="party-title" id="partyPageTitle">Party Dashboard</h1>
+          <div class="party-mode-tabs" role="tablist" aria-label="Party View Source">
+            <button type="button" class="party-mode-btn active" id="btnPartyModeLocal" role="tab">Local Party Binder</button>
+            <button type="button" class="party-mode-btn" id="btnPartyModeServer" role="tab">Campaign Server</button>
+          </div>
+        </div>
+        <div class="party-head-actions">
+          <button type="button" class="btn btn-sm" id="btnClosePartyView">← Back to Start</button>
+        </div>
+      </div>
+
+      <div class="party-controls-bar">
+        <div class="party-controls-group hidden" id="partyServerControls">
+          <select id="partyCampaignSelect" class="party-select" aria-label="Select campaign">
+            <option value="">No campaigns yet</option>
+          </select>
+          <button type="button" class="btn btn-xs hidden" id="btnManageCampaign">Campaign &amp; Invites</button>
+          <button type="button" class="btn btn-xs btn-primary hidden" id="btnUploadCurrentToServer">+ Upload Open Sheet</button>
+          <label class="party-inline-toggle" title="Refresh party summaries every 30 seconds">
+            <input type="checkbox" id="togglePartyAutoRefresh" />
+            <span>Auto (30s)</span>
+          </label>
+        </div>
+        <div class="party-controls-group">
+          <button type="button" class="btn btn-xs" id="btnRefreshParty">Refresh</button>
+          <div class="party-view-toggle" role="group" aria-label="Party display layout">
+            <button type="button" class="party-view-btn active" id="btnPartyViewCards">Cards</button>
+            <button type="button" class="party-view-btn" id="btnPartyViewTable">Table</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="party-status-msg hidden" id="partyStatusMsg" role="status"></div>
+
+      <div id="localBinderBar">
+        <div class="party-dropzone" id="localBinderDropzone">
+          <div class="party-dropzone-text">
+            <strong>Drop one or more <code>.5echar</code> files here</strong> to inspect your party side by side. No server or login needed.
+          </div>
+          <div class="party-dropzone-actions">
+            <input type="file" id="localBinderFileInput" accept=".5echar,.json,application/json,text/plain" multiple class="hidden" />
+            <button type="button" class="btn btn-xs btn-primary" id="btnAddLocalPartyFiles">+ Add Character Files…</button>
+            <button type="button" class="btn btn-xs hidden" id="btnAddCurrentToBinder">+ Add Open Sheet</button>
+            <button type="button" class="btn btn-xs hidden" id="btnRefreshLocalBinder">Refresh from Disk</button>
+            <button type="button" class="btn btn-xs btn-ghost hidden" id="btnClearLocalBinder" style="color:var(--accent);">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="campaign-join-banner hidden" id="campaignJoinBanner">
+        <div class="campaign-join-info" id="campaignJoinInfo">Invited to join campaign.</div>
+        <div class="campaign-join-actions">
+          <input type="file" id="joinUploadFileInput" accept=".5echar,.json,application/json,text/plain" class="hidden" />
+          <button type="button" class="btn btn-xs btn-primary" id="btnJoinWithFile">Upload .5echar to Join</button>
+          <button type="button" class="btn btn-xs hidden" id="btnJoinWithCurrent">Join with Open Sheet</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="party-empty" id="partyEmptyState">
+      No local characters loaded yet. Drop one or more <code>.5echar</code> files above or click <strong>+ Add Character Files…</strong>.
+    </div>
+    <div class="party-grid hidden" id="partyCardsGrid"></div>
+    <div class="party-table-wrap hidden" id="partyTableWrap">
+      <table class="party-table">
+        <thead>
+          <tr>
+            <th><button type="button" class="party-sort-btn" data-sort-key="name">Character</button></th>
+            <th><button type="button" class="party-sort-btn" data-sort-key="player">Player</button></th>
+            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="hp">HP</button></th>
+            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="ac">AC</button></th>
+            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="passive">Passive</button></th>
+            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="dc">Spell DC</button></th>
+            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="init">Init</button></th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="partyTableBody"></tbody>
+      </table>
+    </div>
+  </main>
+  <!-- online-only:campaign:end -->
 
   <footer class="site-footer no-print" id="siteFooter" aria-label="Application Version"></footer>
 
@@ -1427,6 +1538,119 @@
       </div>
     </div>
   </div>
+
+  <!-- online-only:campaign:start -->
+  <!-- Campaign Server & Invite Manager Modal (hosted only) -->
+  <div class="dropbox-modal-backdrop hidden no-print" id="campaignModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="campaignModalTitle">
+    <div class="dropbox-modal" style="max-width:520px;">
+      <div class="status-modal-head">
+        <h2 id="campaignModalTitle">Campaign Server</h2>
+        <button type="button" class="btn btn-xs" id="btnCloseCampaignModal" aria-label="Close Campaign Server modal">×</button>
+      </div>
+      <div class="status-modal-body">
+        <div class="party-status-msg hidden" id="campaignModalStatus" role="status"></div>
+
+        <div id="campaignConnectPane" class="dropbox-section-view" style="gap:10px;">
+          <p class="share-meta" style="margin:0;">
+            Connect to your own free Cloudflare Workers + D1 server (see <code>sync-server/README.md</code> in the repository) or paste an invite link from your DM.
+          </p>
+          <div class="campaign-form-row">
+            <input type="url" id="campaignServerUrlInput" placeholder="https://5echar-sync.your-subdomain.workers.dev" aria-label="Campaign server URL" />
+            <button type="button" class="btn btn-sm btn-primary" id="btnCampaignCheckServer">Check Server</button>
+          </div>
+
+          <div id="campaignSetupBox" class="campaign-settings-box hidden">
+            <div class="campaign-section-label">Claim New Server (DM Setup)</div>
+            <div class="campaign-form-row">
+              <input type="password" id="campaignSetupPassInput" placeholder="Choose DM passphrase (8+ chars)" aria-label="Choose DM passphrase" />
+              <button type="button" class="btn btn-sm btn-primary" id="btnCampaignSetupSubmit">Set Passphrase</button>
+            </div>
+          </div>
+
+          <div id="campaignLoginBox" class="campaign-settings-box hidden">
+            <div class="campaign-section-label">DM Sign In</div>
+            <div class="campaign-form-row">
+              <input type="password" id="campaignLoginPassInput" placeholder="DM passphrase" aria-label="DM passphrase" />
+              <button type="button" class="btn btn-sm btn-primary" id="btnCampaignLoginSubmit">Sign In</button>
+            </div>
+          </div>
+
+          <div style="border-top:1px dashed var(--border-strong);padding-top:8px;display:flex;flex-direction:column;gap:6px;">
+            <button type="button" class="btn btn-xs" id="btnToggleInvitePaste" style="align-self:flex-start;">Have a DM invite link?</button>
+            <div id="campaignInvitePasteBox" class="campaign-form-row hidden">
+              <input type="text" id="campaignInviteLinkInput" placeholder="Paste #server=... invite link" aria-label="Invite link" />
+              <button type="button" class="btn btn-sm" id="btnConnectInviteLink">Join</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="campaignManagePane" class="dropbox-section-view hidden" style="gap:10px;">
+          <div class="dropbox-account-bar">
+            <span class="dropbox-account-text" id="campaignConnectedMeta">Connected</span>
+            <div class="dropbox-account-actions">
+              <button type="button" class="btn btn-xs btn-primary" id="btnCampaignOpenPartyFromModal">Open Party View</button>
+              <button type="button" class="btn btn-xs btn-ghost" id="btnCampaignDisconnect" style="color:var(--accent);">Disconnect</button>
+            </div>
+          </div>
+
+          <div id="campaignDmControls" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="campaign-settings-box">
+              <div class="campaign-section-label">Create Campaign</div>
+              <div class="campaign-form-row">
+                <input type="text" id="campaignNewNameInput" placeholder="e.g. Lost Mine of Phandelver" aria-label="New campaign name" />
+                <button type="button" class="btn btn-sm btn-primary" id="btnCreateCampaign">Create</button>
+              </div>
+            </div>
+
+            <div id="campaignActiveSettings" class="campaign-settings-box hidden">
+              <div class="campaign-section-label">Manage Campaign</div>
+              <div class="campaign-form-row">
+                <select id="campaignModalSelect" class="party-select" style="flex:1;" aria-label="Active campaign"></select>
+                <button type="button" class="btn btn-xs btn-ghost" id="btnDeleteCampaign" style="color:var(--accent);">Delete</button>
+              </div>
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
+                <span>Teammate visibility</span>
+                <select id="campaignVisibilitySelect" class="party-select" aria-label="Teammate visibility">
+                  <option value="full">Full sheets (read-only)</option>
+                  <option value="summary">Summary cards only</option>
+                  <option value="none">Own sheet only</option>
+                </select>
+              </label>
+              <label class="party-inline-toggle">
+                <input type="checkbox" id="campaignAllowJoinToggle" />
+                <span>Allow players to join with an existing character</span>
+              </label>
+              <div class="campaign-form-row">
+                <button type="button" class="btn btn-sm btn-primary" id="btnCopyJoinInvite">Copy Join Campaign Link</button>
+                <button type="button" class="btn btn-sm" id="btnCopyViewerInvite">Copy Read-Only Party Link</button>
+              </div>
+              <div class="campaign-section-label" style="margin-top:4px;">Active &amp; Revoked Invites</div>
+              <div class="campaign-invite-list" id="campaignInviteList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save Conflict Modal (409 optimistic locking, hosted only) -->
+  <div class="dropbox-modal-backdrop hidden no-print" id="conflictModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="conflictModalTitle">
+    <div class="dropbox-modal" style="max-width:440px;">
+      <div class="status-modal-head">
+        <h2 id="conflictModalTitle">Save Conflict</h2>
+        <button type="button" class="btn btn-xs" id="btnCloseConflictModal" aria-label="Close conflict dialog">×</button>
+      </div>
+      <div class="status-modal-body" style="gap:10px;">
+        <p class="share-meta" id="conflictModalText" style="margin:0;">This character was updated on the server somewhere else.</p>
+        <div class="campaign-form-row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-sm" id="btnConflictDownload">Download Backup</button>
+          <button type="button" class="btn btn-sm" id="btnConflictReload">Reload Latest</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnConflictOverwrite">Overwrite Server</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- online-only:campaign:end -->
 
   <script type="module" src="./js/main.js"></script>
 </body>

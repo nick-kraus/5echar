@@ -19,6 +19,10 @@ import {
 import { showSheetView, showStartScreen, resetSpellUiState } from './sheet.js';
 import { resetInventoryUiState } from './inventory-ui.js';
 import { saveCurrentCharacterToDropbox, saveCurrentCharacterToGDrive } from './cloud.js';
+import {
+  saveCurrentCharacterToCampaign, notifyLocalBinderCharacterUpdated,
+  renderPartySwitcherBar, renderReadOnlyBanner
+} from './campaign.js';
 
 async function checkHandleForUpdates(handle, savedLastMod, wasDirty, allowPrompt = false) {
   if (!handle) return;
@@ -172,7 +176,11 @@ async function saveInPlace() {
   if (!state.character || state.saveInFlight) return;
   const { envelope, jsonText, suggestedName } = buildSerializedJson();
 
-  // 0. Overwrite linked cloud file directly (works in every browser on HTTPS / localhost)
+  // 0. Overwrite linked cloud / campaign file directly (works in every browser on HTTPS / localhost)
+  if (state.currentCampaignCharId) {
+    await saveCurrentCharacterToCampaign();
+    return;
+  }
   if (state.currentDropboxPath) {
     await saveCurrentCharacterToDropbox(state.currentDropboxPath);
     return;
@@ -213,6 +221,7 @@ async function saveInPlace() {
       } else {
         showNotice('Saved earlier version, but newer edits are still unsaved. Save again when ready.', 'warning');
       }
+      notifyLocalBinderCharacterUpdated();
       return;
     } catch (err) {
       console.warn('In-place write failed:', err);
@@ -257,6 +266,7 @@ async function saveInPlace() {
       } else {
         showNotice('Saved earlier version, but newer edits are still unsaved. Save again when ready.', 'warning');
       }
+      notifyLocalBinderCharacterUpdated();
       return;
     } catch (err) {
       if (err && err.name === 'AbortError') return;
@@ -280,6 +290,13 @@ function applyLoadedJson(rawText, handle, fileName, lastModified = 0, opts = {})
     state.currentFileName = fileName || '';
     state.currentDropboxPath = opts.dropboxPath ? String(opts.dropboxPath) : '';
     state.currentGDriveFileId = opts.gdriveFileId ? String(opts.gdriveFileId) : '';
+    state.currentCampaignCharId = opts.campaignCharId ? String(opts.campaignCharId) : '';
+    state.currentCampaignId = opts.campaignId ? String(opts.campaignId) : '';
+    state.currentCampaignVersion = Number(opts.campaignVersion) || 0;
+    state.currentSheetReadOnly = Boolean(opts.readOnly);
+    if (!opts.preserveStoredHandle && !opts.campaignCharId) {
+      state.currentLocalBinderId = '';
+    }
     state.currentFileLastModified = Number(lastModified) || 0;
     if (state.currentFileHandle) {
       idbPutHandle(ensureSessionTabId(), state.currentFileHandle);
@@ -292,6 +309,8 @@ function applyLoadedJson(rawText, handle, fileName, lastModified = 0, opts = {})
     history.reset(state.character, result.migratedFrom === null);
     setDirty(false, '✓ Saved', { skipSession: true });
     showSheetView(Boolean(opts.preserveActivePage));
+    renderPartySwitcherBar();
+    renderReadOnlyBanner();
     persistSessionNow();
 
     if (result.isFutureVersion) {

@@ -14,6 +14,7 @@ import * as derived from '../src/js/derived.js';
 import * as storage from '../src/js/storage.js';
 import * as share from '../src/js/share.js';
 import * as cloudHelpers from '../src/js/cloud-helpers.js';
+import * as campaignHelpers from '../src/js/campaign-helpers.js';
 
 const api = {
   ...constants,
@@ -26,7 +27,8 @@ const api = {
   ...derived,
   ...storage,
   ...share,
-  ...cloudHelpers
+  ...cloudHelpers,
+  ...campaignHelpers
 };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -2190,6 +2192,75 @@ await test('Batch 3 QA regressions: booleans, notes zip, prototype safety, share
   const s2 = api.buildSessionSnapshot({ character: c, dropboxPath: '', gdriveFileId: 'gd1', hasHandle: true });
   assert.equal(s2.gdriveFileId, 'gd1');
   assert.equal(s2.hasHandle, false);
+});
+
+await test('Campaign helpers: URL normalization, #server= invites, summaries, sorting, and offline markers', () => {
+  assert.equal(api.normalizeServerUrl('https://my-sync.workers.dev/'), 'https://my-sync.workers.dev');
+  assert.equal(api.normalizeServerUrl('my-sync.workers.dev'), 'https://my-sync.workers.dev');
+  assert.equal(api.normalizeServerUrl('http://localhost:8787/'), 'http://localhost:8787');
+  assert.equal(api.normalizeServerUrl('http://127.0.0.1:8787'), 'http://127.0.0.1:8787');
+  assert.equal(api.normalizeServerUrl('http://insecure.example.com'), '');
+  assert.equal(api.normalizeServerUrl('javascript:alert(1)'), '');
+
+  const frag = api.encodeServerInviteFragment({
+    url: 'https://my-sync.workers.dev/',
+    token: 'tok_abc123',
+    campaignId: 'cmp_1',
+    charId: 'chr_9'
+  });
+  assert.ok(frag.startsWith('#server='));
+  const decoded = api.decodeServerInviteFragment(frag);
+  assert.deepEqual(decoded, {
+    url: 'https://my-sync.workers.dev',
+    token: 'tok_abc123',
+    campaignId: 'cmp_1',
+    charId: 'chr_9'
+  });
+  assert.equal(api.decodeServerInviteFragment('#s=something'), null);
+  assert.equal(api.decodeServerInviteFragment('#server=%%%'), null);
+
+  const inviteUrl = api.buildServerInviteUrl({ url: 'https://my-sync.workers.dev', token: 't1', campaignId: 'c1' }, 'file:///C:/sheet/5echar.html');
+  assert.ok(inviteUrl.startsWith(api.PUBLIC_SHARE_URL + '#server='));
+
+  assert.equal(api.parseCampaignAuthStorage({ serverUrl: 'http://bad.example', token: 't', role: 'dm' }), null);
+  assert.equal(api.parseCampaignAuthStorage({ serverUrl: 'https://ok.workers.dev', token: 't', role: 'admin' }), null);
+  assert.deepEqual(
+    api.parseCampaignAuthStorage({ serverUrl: 'https://ok.workers.dev/', token: 't', role: 'join', campaignId: 'cmp_1' }),
+    { serverUrl: 'https://ok.workers.dev', token: 't', role: 'join', campaignId: 'cmp_1', characterId: '', label: '' }
+  );
+
+  const hero = api.createDefaultCharacter();
+  hero.name = 'Lyra';
+  hero.playerName = 'Alice';
+  hero.classes = [{ name: 'Wizard', level: 5 }];
+  hero.combat.hpCurrent = 24;
+  hero.combat.hpMax = 32;
+  hero.combat.ac = 15;
+  hero.details.portrait = 'data:image/jpeg;base64,' + 'A'.repeat(50000); // over 45 KB -> stripped from summary
+  hero.status.concentration = 'Fly';
+  const sum = api.buildCharacterPartySummary(hero, api.computeDerived(hero));
+  assert.equal(sum.name, 'Lyra');
+  assert.equal(sum.classSummary, 'Wizard 5');
+  assert.equal(sum.hpCurrent, 24);
+  assert.equal(sum.ac, 15);
+  assert.equal(sum.concentration, 'Fly');
+  assert.equal(sum.portrait, '');
+
+  const sortedByHp = api.sortPartySummaries([
+    { name: 'B', summary: { name: 'B', hpCurrent: 10 } },
+    { name: 'A', summary: { name: 'A', hpCurrent: 40 } },
+    { name: 'C', summary: { name: 'C', hpCurrent: 25 } }
+  ], 'hp', 'desc');
+  assert.deepEqual(sortedByHp.map(x => x.name), ['A', 'C', 'B']);
+
+  // Static online-only HTML marker pairs
+  const starts = (html.match(/<!--\s*online-only:campaign:start\s*-->/g) || []).length;
+  const ends = (html.match(/<!--\s*online-only:campaign:end\s*-->/g) || []).length;
+  assert.equal(starts, ends, 'Mismatched online-only:campaign start/end markers');
+  assert.ok(starts >= 5);
+  assert.ok(htmlWithoutScript.includes('id="partyView"'));
+  assert.ok(htmlWithoutScript.includes('id="campaignModalBackdrop"'));
+  assert.ok(htmlWithoutScript.includes('id="localBinderDropzone"'));
 });
 
 console.log(`\nAll ${passed} tests passed.`);
