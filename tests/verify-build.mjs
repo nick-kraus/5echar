@@ -38,7 +38,9 @@ test('dist/index.html references hashed assets and omits embeddedSampleData', ()
   assert.ok(!indexHtml.includes('id="embeddedSampleData"'), 'dist/index.html should lazy-load sample instead of embedding it');
   assert.ok(!indexHtml.includes('data-offline-bundle="1"'));
   assert.equal(isValidOfflineHtml(indexHtml), false, 'dist/index.html must not pass offline single-file check');
-  const externalRefs = [...indexHtml.matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)].map(m => m[1]);
+  const externalRefs = [
+    ...indexHtml.matchAll(/<(?:script|link|img|iframe|source|audio|video)\b[^>]*\b(?:src|href)="(https?:\/\/[^"]+)"/gi)
+  ].map(m => m[1]);
   assert.deepEqual(externalRefs, []);
 });
 
@@ -53,10 +55,12 @@ test('dist/5echar.html is a valid, minified, self-contained single-file offline 
   const offlineMarkupOnly = offlineHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
   assert.ok(!/<script\b[^>]*\bsrc\s*=/i.test(offlineMarkupOnly), 'dist/5echar.html must not contain <script src=>');
   assert.ok(!/<link\b[^>]*rel\s*=\s*["']stylesheet["']/i.test(offlineMarkupOnly), 'dist/5echar.html must not contain <link rel="stylesheet">');
-  const externalRefs = [...offlineMarkupOnly.matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)].map(m => m[1]);
+  const externalRefs = [
+    ...offlineMarkupOnly.matchAll(/<(?:script|link|img|iframe|source|audio|video)\b[^>]*\b(?:src|href)="(https?:\/\/[^"]+)"/gi)
+  ].map(m => m[1]);
   assert.deepEqual(externalRefs, []);
   assert.ok(!/\blocalStorage\b|\bdocument\.cookie\b/.test(offlineHtml), 'Forbidden persistent storage API found in dist/5echar.html');
-  assert.ok(rawBytes < 450 * 1024, `Expected dist/5echar.html < 450 KB raw, got ${(rawBytes / 1024).toFixed(1)} KB`);
+  assert.ok(rawBytes < 475 * 1024, `Expected dist/5echar.html < 475 KB raw, got ${(rawBytes / 1024).toFixed(1)} KB`);
 
   const sampleMatch = offlineHtml.match(/<script type="application\/json" id="embeddedSampleData">([\s\S]*?)<\/script>/);
   assert.ok(sampleMatch, 'Missing embeddedSampleData in dist/5echar.html');

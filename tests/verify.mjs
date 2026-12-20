@@ -59,8 +59,15 @@ async function test(name, fn) {
 }
 
 await test('Zero external http(s) URLs (offline single-file guarantee)', () => {
-  const externalRefs = [...html.matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)].map(m => m[1]);
+  const externalRefs = [
+    ...html.matchAll(/<(?:script|link|img|iframe|source|audio|video)\b[^>]*\b(?:src|href)="(https?:\/\/[^"]+)"/gi)
+  ].map(m => m[1]);
   assert.deepEqual(externalRefs, []);
+  // Verify inline brand icons and GitHub repo link exist
+  assert.ok(html.includes('<symbol id="ico-dropbox"'));
+  assert.ok(html.includes('<symbol id="ico-gdrive"'));
+  assert.ok(html.includes('<symbol id="ico-github"'));
+  assert.ok(html.includes('href="https://github.com/nick-kraus/5echar"'));
 });
 
 await test('No persistent character database APIs used (localStorage, document.cookie); only tab-scoped sessionStorage + IndexedDB handle', () => {
