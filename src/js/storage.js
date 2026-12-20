@@ -187,13 +187,47 @@ function isValidOfflineHtml(htmlText) {
     && !/<link\b[^>]*rel\s*=\s*["']stylesheet["']/i.test(htmlText);
 }
 
+const RETRYABLE_HTTP_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
+
+async function fetchTextWithRetry(url, {
+  fetchFn = typeof window !== 'undefined' && typeof window.fetch === 'function'
+    ? window.fetch.bind(window)
+    : (typeof fetch === 'function' ? fetch : null),
+  fetchOptions,
+  retryDelaysMs = [250, 750]
+} = {}) {
+  if (typeof fetchFn !== 'function') throw new Error('Fetch unavailable');
+  const delays = Array.isArray(retryDelaysMs) ? retryDelaysMs : [];
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      const res = await fetchFn(url, fetchOptions);
+      if (!res) throw new Error('Empty response');
+      if (res.ok) return await res.text();
+      const hasStatus = typeof res.status === 'number';
+      const err = new Error(hasStatus ? `HTTP ${res.status}` : 'HTTP error');
+      if (!hasStatus || !RETRYABLE_HTTP_STATUSES.has(res.status)) {
+        err._nonRetryable = true;
+      }
+      throw err;
+    } catch (err) {
+      if (err?._nonRetryable || err?.name === 'AbortError' || attempt >= delays.length) {
+        throw err;
+      }
+      const delay = delays[attempt];
+      if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+  throw new Error('Fetch failed');
+}
+
 async function resolveOfflineAppHtml({
   locationObj = typeof window !== 'undefined' ? window.location : null,
   fetchFn = typeof window !== 'undefined' && typeof window.fetch === 'function'
     ? window.fetch.bind(window)
     : (typeof fetch === 'function' ? fetch : null),
   fallbackHtml = '',
-  isOfflineBundle = typeof document !== 'undefined' && document.documentElement?.dataset?.offlineBundle === '1'
+  isOfflineBundle = typeof document !== 'undefined' && document.documentElement?.dataset?.offlineBundle === '1',
+  retryDelaysMs = [250, 750]
 } = {}) {
   if (
     !isOfflineBundle
@@ -210,11 +244,12 @@ async function resolveOfflineAppHtml({
       targetUrl = cleanUrl;
     }
     try {
-      const res = await fetchFn(targetUrl, { cache: 'no-cache' });
-      if (res && res.ok) {
-        const text = await res.text();
-        if (isValidOfflineHtml(text)) return { html: text, source: 'network' };
-      }
+      const text = await fetchTextWithRetry(targetUrl, {
+        fetchFn,
+        fetchOptions: { cache: 'no-cache' },
+        retryDelaysMs
+      });
+      if (isValidOfflineHtml(text)) return { html: text, source: 'network' };
     } catch (_) {
       // Fall back to the initial boot snapshot when offline or blocked.
     }
@@ -243,5 +278,5 @@ async function writeToHandle(handle, jsonText) {
 export {
   createHistoryManager, buildSessionSnapshot, parseSessionSnapshot,
   idbOpenHandleDb, idbPutHandle, idbGetHandle, idbDeleteHandle,
-  isValidOfflineHtml, resolveOfflineAppHtml, ensureReadWritePermission, writeToHandle
+  isValidOfflineHtml, fetchTextWithRetry, resolveOfflineAppHtml, ensureReadWritePermission, writeToHandle
 };

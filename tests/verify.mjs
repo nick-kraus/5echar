@@ -1493,7 +1493,8 @@ await test('Offline HTML download validates single-file markup, fetches ./5echar
     locationObj: { protocol: 'https:', href: 'https://nick-kraus.github.io/5echar/' },
     fetchFn: async () => { throw new Error('offline'); },
     fallbackHtml: snapshotHtml,
-    isOfflineBundle: false
+    isOfflineBundle: false,
+    retryDelaysMs: [0, 0]
   });
   assert.deepEqual(rejectFallback, { html: snapshotHtml, source: 'snapshot' });
 
@@ -1535,6 +1536,91 @@ await test('Offline HTML download validates single-file markup, fetches ./5echar
 
   assert.ok(htmlWithoutScript.includes('id="btnDownloadAppHtml"'));
   assert.ok(htmlWithoutScript.includes('<div class="menu-wrap" id="fileMenuWrap">'));
+});
+
+await test('fetchTextWithRetry and resolveOfflineAppHtml retry transient failures only', async () => {
+  let attempts503 = 0;
+  const recovered503 = await api.fetchTextWithRetry('./samples/lyra-vance.5echar', {
+    fetchFn: async () => {
+      attempts503++;
+      if (attempts503 === 1) return { ok: false, status: 503, text: async () => 'unavailable' };
+      return { ok: true, status: 200, text: async () => '{"ok":true}' };
+    },
+    fetchOptions: { cache: 'default' },
+    retryDelaysMs: [0, 0]
+  });
+  assert.equal(attempts503, 2);
+  assert.equal(recovered503, '{"ok":true}');
+
+  let attemptsNet = 0;
+  const recoveredNet = await api.fetchTextWithRetry('./samples/lyra-vance.5echar', {
+    fetchFn: async () => {
+      attemptsNet++;
+      if (attemptsNet === 1) throw new TypeError('Failed to fetch');
+      return { ok: true, status: 200, text: async () => 'recovered' };
+    },
+    retryDelaysMs: [0, 0]
+  });
+  assert.equal(attemptsNet, 2);
+  assert.equal(recoveredNet, 'recovered');
+
+  let attempts404 = 0;
+  await assert.rejects(
+    () => api.fetchTextWithRetry('./missing.5echar', {
+      fetchFn: async () => {
+        attempts404++;
+        return { ok: false, status: 404, text: async () => 'not found' };
+      },
+      retryDelaysMs: [0, 0]
+    }),
+    /HTTP 404/
+  );
+  assert.equal(attempts404, 1);
+
+  let attemptsAbort = 0;
+  await assert.rejects(
+    () => api.fetchTextWithRetry('./aborted.5echar', {
+      fetchFn: async () => {
+        attemptsAbort++;
+        const err = new Error('aborted');
+        err.name = 'AbortError';
+        throw err;
+      },
+      retryDelaysMs: [0, 0]
+    }),
+    err => err.name === 'AbortError'
+  );
+  assert.equal(attemptsAbort, 1);
+
+  let attemptsExhaust = 0;
+  await assert.rejects(
+    () => api.fetchTextWithRetry('./down.5echar', {
+      fetchFn: async () => {
+        attemptsExhaust++;
+        return { ok: false, status: 503, text: async () => 'still down' };
+      },
+      retryDelaysMs: [0, 0]
+    }),
+    /HTTP 503/
+  );
+  assert.equal(attemptsExhaust, 3);
+
+  const networkHtml = '<!DOCTYPE html><html><body>' + api.FORMAT_ID + ' retry ' + 'x'.repeat(1200) + '</body></html>';
+  const snapshotHtml = '<!DOCTYPE html><html><body>' + api.FORMAT_ID + ' snapshot ' + 'y'.repeat(1200) + '</body></html>';
+  let offlineAttempts = 0;
+  const offlineRecovered = await api.resolveOfflineAppHtml({
+    locationObj: { protocol: 'https:', href: 'https://nick-kraus.github.io/5echar/' },
+    fetchFn: async () => {
+      offlineAttempts++;
+      if (offlineAttempts === 1) return { ok: false, status: 503, text: async () => 'unavailable' };
+      return { ok: true, status: 200, text: async () => networkHtml };
+    },
+    fallbackHtml: snapshotHtml,
+    isOfflineBundle: false,
+    retryDelaysMs: [0, 0]
+  });
+  assert.equal(offlineAttempts, 2);
+  assert.deepEqual(offlineRecovered, { html: networkHtml, source: 'network' });
 });
 
 await test('In-app Guide page is accessible from menu, non-printing, and free of banned prose or em-dashes', () => {

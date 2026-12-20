@@ -14,7 +14,7 @@ import {
   createDefaultStatus, normalizeCompanionEntry, makeUniqueCompanionId
 } from './rules.js';
 import { makeUniqueNoteId, normalizeNoteEntry, serializeNoteToMarkdown, buildNotesZip } from './notes.js';
-import { idbDeleteHandle } from './storage.js';
+import { idbDeleteHandle, fetchTextWithRetry } from './storage.js';
 import { normalizeGDriveFileName } from './cloud-helpers.js';
 import {
   state, history, closeLiveEditors, expandedSpells, openSpellCastUpdaters, spellFilterState,
@@ -579,24 +579,40 @@ function bindEvents() {
     $('newName').focus();
   });
   $('btnStartLoad').addEventListener('click', openJsonFile);
+  let cachedSampleRaw = '';
+  let sampleLoading = false;
   $('btnStartSample').addEventListener('click', async () => {
-    let rawSample = '';
+    if (sampleLoading) return;
+    showStartError('');
+    const btn = $('btnStartSample');
     const sampleEl = $('embeddedSampleData');
+    let rawSample = '';
     if (sampleEl && sampleEl.textContent.trim()) {
       rawSample = sampleEl.textContent;
+    } else if (cachedSampleRaw) {
+      rawSample = cachedSampleRaw;
     } else {
+      sampleLoading = true;
+      const origLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Loading sample...';
       try {
-        const res = await fetch('./samples/lyra-vance.5echar', { cache: 'no-cache' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        rawSample = await res.text();
+        rawSample = await fetchTextWithRetry('./samples/lyra-vance.5echar', {
+          fetchOptions: { cache: 'default' }
+        });
       } catch (err) {
         showStartError(`Could not load sample character (${err.message}).`);
         return;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origLabel;
+        sampleLoading = false;
       }
     }
     // Load as an unlinked copy so saving never overwrites samples/lyra-vance.5echar
     applyLoadedJson(rawSample, null, '');
     if (state.character) {
+      if (!sampleEl?.textContent?.trim()) cachedSampleRaw = rawSample;
       showNotice(
         'Loaded sample character "Lyra Vance" (SRD 5.1) as an unlinked copy. Click Save to save your own file.',
         'info'
