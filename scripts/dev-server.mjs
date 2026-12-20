@@ -4,7 +4,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const rootDir = path.resolve(__dirname, '..');
+const repoRoot = path.resolve(__dirname, '..');
+const srcDir = path.join(repoRoot, 'src');
+const samplesDir = path.join(repoRoot, 'samples');
+const distOfflinePath = path.join(repoRoot, 'dist', '5echar.html');
 
 function parsePort(argv) {
   const idx = argv.indexOf('--port');
@@ -38,18 +41,22 @@ const MIME_TYPES = {
   '.md': 'text/markdown; charset=utf-8'
 };
 
+function sendText(res, status, message, extraHeaders = {}) {
+  res.writeHead(status, {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...extraHeaders
+  });
+  res.end(message);
+}
+
 const port = parsePort(process.argv.slice(2));
 const host = '127.0.0.1';
 
 const server = http.createServer((req, res) => {
   const method = String(req.method || 'GET').toUpperCase();
   if (method !== 'GET' && method !== 'HEAD') {
-    res.writeHead(405, {
-      'Content-Type': 'text/plain; charset=utf-8',
-      'Allow': 'GET, HEAD',
-      'Cache-Control': 'no-store'
-    });
-    res.end('Method Not Allowed');
+    sendText(res, 405, 'Method Not Allowed', { Allow: 'GET, HEAD' });
     return;
   }
 
@@ -57,8 +64,7 @@ const server = http.createServer((req, res) => {
   try {
     reqUrl = new URL(req.url || '/', `http://localhost:${port}`);
   } catch {
-    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end('Bad Request');
+    sendText(res, 400, 'Bad Request');
     return;
   }
 
@@ -66,14 +72,12 @@ const server = http.createServer((req, res) => {
   try {
     relPath = decodeURIComponent(reqUrl.pathname);
   } catch {
-    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end('Bad Request');
+    sendText(res, 400, 'Bad Request');
     return;
   }
 
   if (relPath.includes('\0')) {
-    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end('Bad Request');
+    sendText(res, 400, 'Bad Request');
     return;
   }
 
@@ -81,23 +85,33 @@ const server = http.createServer((req, res) => {
   const normalized = path.posix.normalize(relPath);
   const segments = normalized.split('/').filter(Boolean);
   if (segments.some(seg => seg === '..' || seg.startsWith('.'))) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end('Forbidden');
+    sendText(res, 403, 'Forbidden');
     return;
   }
 
-  const filePath = path.resolve(rootDir, '.' + normalized);
-  if (!filePath.startsWith(rootDir + path.sep) && filePath !== path.join(rootDir, 'index.html')) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end('Forbidden');
+  let baseDir = srcDir;
+  let subPath = '.' + normalized;
+  let missingHint = 'Not Found';
+
+  if (normalized === '/5echar.html') {
+    baseDir = path.dirname(distOfflinePath);
+    subPath = path.basename(distOfflinePath);
+    missingHint = 'dist/5echar.html not built yet. Run "npm run build" first.';
+  } else if (normalized.startsWith('/samples/')) {
+    baseDir = samplesDir;
+    subPath = '.' + normalized.slice('/samples'.length);
+  }
+
+  const filePath = path.resolve(baseDir, subPath);
+  if (!filePath.startsWith(baseDir + path.sep) && filePath !== path.join(baseDir, 'index.html') && filePath !== distOfflinePath) {
+    sendText(res, 403, 'Forbidden');
     return;
   }
 
   try {
     fs.stat(filePath, (err, stat) => {
       if (err || !stat.isFile()) {
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end('Not Found');
+        sendText(res, 404, missingHint);
         return;
       }
       const ext = path.extname(filePath).toLowerCase();
@@ -114,8 +128,7 @@ const server = http.createServer((req, res) => {
       const stream = fs.createReadStream(filePath);
       stream.on('error', () => {
         if (!res.headersSent) {
-          res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-          res.end('Internal Server Error');
+          sendText(res, 500, 'Internal Server Error');
         } else {
           res.destroy();
         }
@@ -123,8 +136,7 @@ const server = http.createServer((req, res) => {
       stream.pipe(res);
     });
   } catch {
-    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end('Bad Request');
+    sendText(res, 400, 'Bad Request');
   }
 });
 

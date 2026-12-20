@@ -1323,7 +1323,7 @@ await test('Sample file samples/lyra-vance.5echar parses cleanly at current sche
 
 await test('File pickers accept .5echar (with legacy .json fallback) and avoid user-facing JSON labels', () => {
   assert.ok(htmlWithoutScript.includes('accept=".5echar,.json,application/json,text/plain"'));
-  assert.ok(script.includes("`${slugify(character.name)}.5echar`"));
+  assert.ok(script.includes("`${slugify(state.character.name)}.5echar`"));
   assert.ok(script.includes("'.5echar', '.json'"));
   const visibleMarkup = htmlWithoutScript
     .replace(/<style[\s\S]*?<\/style>/gi, '')
@@ -1866,12 +1866,12 @@ await test('Batch 1 QA regressions: PB cap, Death Save exhaustion hint, Undo not
   assert.ok(!script.includes('actionLabel:'), 'Stray actionLabel key passed to showNotice');
   assert.ok(script.includes('Roll ${fmtMod(conMod)}'));
   assert.ok(!script.includes("Roll +${fmtMod(conMod).replace('+', '')}"));
-  assert.ok(script.includes("if (!character || guideOpen || isTextEditingElement(document.activeElement)) return;"));
+  assert.ok(script.includes("if (!state.character || state.guideOpen || isTextEditingElement(document.activeElement)) return;"));
   assert.ok(script.includes('CSS.escape(String(note.id))'));
-  assert.ok(script.includes("currentDropboxPath = '';") && script.includes("currentGDriveFileId = '';"));
+  assert.ok(script.includes("state.currentDropboxPath = '';") && script.includes("state.currentGDriveFileId = '';"));
   // Create form specifically resets cloud links
   const createBlock = script.match(/\$\('createCharacterForm'\)\.addEventListener\('submit'[\s\S]{0,1600}/);
-  assert.ok(createBlock && createBlock[0].includes("currentDropboxPath = '';") && createBlock[0].includes("currentGDriveFileId = '';"));
+  assert.ok(createBlock && createBlock[0].includes("state.currentDropboxPath = '';") && createBlock[0].includes("state.currentGDriveFileId = '';"));
 });
 
 await test('Batch 3 QA regressions: booleans, notes zip, prototype safety, share decode, cloud hardening, session exclusivity', async () => {

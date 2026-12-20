@@ -1,0 +1,434 @@
+import {
+  ABILITIES, HISTORY_DEBOUNCE_MS, SESSION_KEY, LAYOUT_MAP
+} from '../constants.js';
+import { $, fmtMod, toNum } from '../utils.js';
+import { buildSessionSnapshot, idbDeleteHandle } from '../storage.js';
+import {
+  state, history, closeLiveEditors, expandedSpells
+} from '../state.js';
+import { populateSheetInputs } from './sheet.js';
+import { closeAllInlineOverrides } from './sheet.js';
+
+function updateUndoRedoButtons() {
+  const undoBtn = $('btnUndo');
+  const redoBtn = $('btnRedo');
+  if (!undoBtn || !redoBtn) return;
+  undoBtn.disabled = !state.character || !history.canUndo();
+  redoBtn.disabled = !state.character || !history.canRedo();
+}
+
+function cancelHistoryTimer() {
+  if (state.historyTimer !== null) {
+    clearTimeout(state.historyTimer);
+    state.historyTimer = null;
+  }
+}
+
+function flushHistoryCommit() {
+  cancelHistoryTimer();
+  if (!state.character || state.isApplyingHistory) return;
+  history.commit(state.character);
+  updateUndoRedoButtons();
+}
+
+function scheduleHistoryCommit() {
+  if (!state.character || state.isApplyingHistory) return;
+  cancelHistoryTimer();
+  state.historyTimer = setTimeout(() => {
+    state.historyTimer = null;
+    if (!state.character || state.isApplyingHistory) return;
+    history.commit(state.character);
+    updateUndoRedoButtons();
+  }, HISTORY_DEBOUNCE_MS);
+}
+
+function pruneExpandedSpells() {
+  if (!state.character) {
+    expandedSpells.clear();
+    return;
+  }
+  for (const key of [...expandedSpells]) {
+    const [lvlStr, idxStr] = key.split(':');
+    const lvl = Number(lvlStr);
+    const idx = Number(idxStr);
+    const list = lvl === 0
+      ? state.character.spellcasting.cantrips
+      : state.character.spellcasting.levels[String(lvl)]?.spells;
+    if (!Array.isArray(list) || idx < 0 || idx >= list.length) {
+      expandedSpells.delete(key);
+    }
+  }
+}
+
+function applyHistorySnapshot(nextChar) {
+  if (!nextChar) return;
+  state.isApplyingHistory = true;
+  state.editRevision++;
+  try {
+    state.character = nextChar;
+    pruneExpandedSpells();
+    populateSheetInputs();
+    document.title = state.character.name
+      ? `${state.character.name} — D&D 5e Character Sheet`
+      : 'D&D 5e Character Sheet';
+    if (history.isAtSaved()) {
+      setDirty(false, '✓ Saved', { skipHistory: true });
+    } else {
+      setDirty(true, undefined, { skipHistory: true });
+    }
+    updateUndoRedoButtons();
+  } finally {
+    state.isApplyingHistory = false;
+  }
+}
+
+function performUndo() {
+  if (!state.character) return;
+  closeLiveEditors.forEach(fn => fn());
+  flushHistoryCommit();
+  const prev = history.undo();
+  if (prev) {
+    applyHistorySnapshot(prev);
+    showNotice('Undid last change.', 'info');
+  }
+  updateUndoRedoButtons();
+}
+
+function performRedo() {
+  if (!state.character) return;
+  closeLiveEditors.forEach(fn => fn());
+  flushHistoryCommit();
+  const next = history.redo();
+  if (next) {
+    applyHistorySnapshot(next);
+    showNotice('Redid change.', 'info');
+  }
+  updateUndoRedoButtons();
+}
+
+
+
+function ensureSessionTabId() {
+  if (!state.sessionTabId) {
+    state.sessionTabId = `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  }
+  return state.sessionTabId;
+}
+
+function cancelSessionPersistTimer() {
+  if (state.sessionPersistTimer !== null) {
+    clearTimeout(state.sessionPersistTimer);
+    state.sessionPersistTimer = null;
+  }
+}
+
+function persistSessionNow() {
+  cancelSessionPersistTimer();
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    if (!state.character) {
+      sessionStorage.removeItem(SESSION_KEY);
+      return;
+    }
+    const snap = buildSessionSnapshot({
+      tabId: ensureSessionTabId(), character: state.character, preservedEnvelope: state.preservedEnvelope, isDirty: state.isDirty, activePage: state.activePage,
+      fileName: state.currentFileName,
+      hasHandle: Boolean(state.currentFileHandle),
+      fileLastModified: state.currentFileLastModified,
+      dropboxPath: state.currentDropboxPath,
+      gdriveFileId: state.currentGDriveFileId
+    });
+    if (snap) {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(snap));
+      state.sessionQuotaWarned = false;
+    }
+  } catch {
+    try {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(SESSION_KEY);
+    } catch { /* ignore */ }
+    if (!state.sessionQuotaWarned) {
+      state.sessionQuotaWarned = true;
+      showNotice('Character is too large for browser tab-refresh recovery. Save your .5echar file before reloading.', 'warning');
+    }
+  }
+}
+
+function scheduleSessionPersist() {
+  if (!state.character) return;
+  cancelSessionPersistTimer();
+  state.sessionPersistTimer = setTimeout(() => {
+    state.sessionPersistTimer = null;
+    persistSessionNow();
+  }, 250);
+}
+
+function clearSessionState() {
+  cancelSessionPersistTimer();
+  state.sessionQuotaWarned = false;
+  const prevTabId = state.sessionTabId;
+  state.sessionTabId = '';
+  state.currentFileLastModified = 0;
+  state.currentDropboxPath = '';
+  state.currentGDriveFileId = '';
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(SESSION_KEY);
+  } catch { /* ignore */ }
+  if (prevTabId) idbDeleteHandle(prevTabId);
+}
+
+
+function openGuideView() {
+  if (state.guideOpen) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  closeLiveEditors.forEach(fn => fn());
+  closeAllInlineOverrides();
+  state.guideOpen = true;
+  state.guidePrevTitle = document.title;
+  $('startScreen').classList.add('hidden');
+  $('sheetContainer').classList.add('hidden');
+  $('guideView').classList.remove('hidden');
+  const backLabel = state.character ? '← Back to Character' : '← Back to Start';
+  $('btnCloseGuideTop').textContent = backLabel;
+  $('btnCloseGuideBottom').textContent = backLabel;
+  document.title = 'Guide — D&D 5e Character Sheet';
+  window.scrollTo({ top: 0 });
+  $('btnCloseGuideTop').focus();
+}
+
+function closeGuideView({ restoreFocus = true } = {}) {
+  if (!state.guideOpen) return;
+  state.guideOpen = false;
+  $('guideView').classList.add('hidden');
+  if (state.character) {
+    $('sheetContainer').classList.remove('hidden');
+  } else {
+    $('startScreen').classList.remove('hidden');
+  }
+  document.title = state.guidePrevTitle || 'D&D 5e Character Sheet';
+  if (restoreFocus) $('btnFileMenu').focus();
+}
+
+function setActivePage(pageNum) {
+  if (state.guideOpen) closeGuideView({ restoreFocus: false });
+  state.activePage = [1, 2, 3, 4, 5].includes(pageNum) ? pageNum : 1;
+  $('page1View').classList.toggle('hidden', state.activePage !== 1);
+  $('page2View').classList.toggle('hidden', state.activePage !== 2);
+  $('page3View').classList.toggle('hidden', state.activePage !== 3);
+  $('page4View').classList.toggle('hidden', state.activePage !== 4);
+  $('page5View').classList.toggle('hidden', state.activePage !== 5);
+  document.querySelectorAll('.page-tab-btn').forEach(btn => {
+    const isMatch = Number(btn.dataset.page) === state.activePage;
+    btn.classList.toggle('active', isMatch);
+    btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+  });
+  if (state.character) scheduleSessionPersist();
+}
+
+function renderDetailImages() {
+  const portrait = state.character.details.portrait || '';
+  const pImg = $('portraitImg');
+  if (portrait) pImg.src = portrait;
+  else pImg.removeAttribute('src');
+  pImg.classList.toggle('hidden', !portrait);
+  $('btnRemovePortrait').classList.toggle('hidden', !portrait);
+
+  const symbol = state.character.details.organizationSymbol || '';
+  const sImg = $('symbolImg');
+  if (symbol) sImg.src = symbol;
+  else sImg.removeAttribute('src');
+  sImg.classList.toggle('hidden', !symbol);
+  $('symbolPlaceholder').classList.toggle('hidden', Boolean(symbol));
+  $('btnRemoveSymbol').classList.toggle('hidden', !symbol);
+}
+
+function compressImageFile(file, maxDim, preferPng = false, callback, onError = null) {
+  const reader = new FileReader();
+  reader.onerror = () => {
+    if (typeof onError === 'function') onError('Could not read that image file.');
+  };
+  reader.onload = ev => {
+    const img = new Image();
+    img.onerror = () => {
+      if (typeof onError === 'function') onError('Could not load that image file. Try a PNG, JPG, or WebP image.');
+    };
+    img.onload = () => {
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = preferPng
+        ? canvas.toDataURL('image/png')
+        : canvas.toDataURL('image/jpeg', 0.82);
+      callback(dataUrl);
+    };
+    img.src = String(ev.target.result || '');
+  };
+  reader.readAsDataURL(file);
+}
+
+
+
+function updateFileBadge() {
+  const badge = $('fileBadge');
+  if (!state.character) {
+    badge.classList.add('hidden');
+    return;
+  }
+  badge.classList.remove('hidden');
+  if (state.currentDropboxPath && state.currentFileName) {
+    badge.textContent = `Dropbox: ${state.currentFileName}`;
+    badge.title = `Save (Ctrl+S) will overwrite "${state.currentDropboxPath}" in your Dropbox App folder`;
+  } else if (state.currentGDriveFileId && state.currentFileName) {
+    badge.textContent = `Google Drive: ${state.currentFileName}`;
+    badge.title = `Save (Ctrl+S) will overwrite "${state.currentFileName}" in your Google Drive`;
+  } else if (state.currentFileHandle && state.currentFileName) {
+    badge.textContent = state.currentFileName;
+    badge.title = `Save (Ctrl+S) will overwrite "${state.currentFileName}" in place`;
+  } else if (state.currentFileName) {
+    badge.textContent = `${state.currentFileName} (copy)`;
+    badge.title = 'Unlinked copy — Save will choose a file or download';
+  } else {
+    badge.textContent = 'Not linked';
+    badge.title = 'Click Save (Ctrl+S) to choose a file to save to';
+  }
+}
+
+function setDirty(dirty, savedLabel = '✓ Saved', opts = {}) {
+  state.isDirty = Boolean(dirty);
+  if (state.isDirty && !opts.skipRev) state.editRevision++;
+  if (state.isDirty && state.character && !opts.skipHistory && !state.isApplyingHistory) {
+    if (opts.immediate) {
+      flushHistoryCommit();
+    } else {
+      scheduleHistoryCommit();
+    }
+  }
+  if (state.character && !opts.skipSession) {
+    if (opts.immediate || !state.isDirty) persistSessionNow();
+    else scheduleSessionPersist();
+  }
+  const status = $('saveStatus');
+  if (!state.character) {
+    status.classList.add('hidden');
+    return;
+  }
+  status.classList.remove('hidden');
+  status.textContent = state.isDirty ? '● Unsaved changes' : savedLabel;
+  status.classList.toggle('dirty', state.isDirty);
+}
+
+function showNotice(message, type = 'info', action = null) {
+  const bar = $('noticeBar');
+  const box = $('noticeBox');
+  const textEl = $('noticeText');
+  textEl.textContent = message;
+  if (action && action.label && typeof action.onClick === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-xs btn-primary';
+    btn.style.marginLeft = '10px';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => action.onClick());
+    textEl.appendChild(btn);
+  }
+  box.className = `notice-box ${type === 'error' ? 'error' : type === 'info' ? 'info' : ''}`;
+  bar.classList.remove('hidden');
+}
+
+function hideNotice() {
+  $('noticeBar').classList.add('hidden');
+}
+
+function showStartError(message) {
+  const el = $('startError');
+  if (!message) {
+    el.textContent = '';
+    el.classList.add('hidden');
+    return;
+  }
+  el.textContent = message;
+  el.classList.remove('hidden');
+}
+
+/* -----------------------------------------------------------------------
+   5. RESPONSIVE EQUAL-HEIGHT LAYOUT ENGINE (WIDE / CLASSIC / PORTRAIT / MOBILE)
+   ----------------------------------------------------------------------- */
+
+function detectLayoutMode() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (w < 640) return 'mobile';
+  // Wide landscape monitors get the 4-column no-scroll layout
+  if (w >= 1200 && w / Math.max(1, h) >= 1.2) return 'wide';
+  // Portrait tablets / tall windows horizontally condense to 2 columns
+  if (h > w || w < 900) return 'portrait';
+  // Classic 3-column 5e sheet proportions
+  return 'classic';
+}
+
+function applyLayoutMode(forceMode = null) {
+  const mode = forceMode || detectLayoutMode();
+  if (mode === state.activeLayoutMode) return;
+  state.activeLayoutMode = mode;
+
+  const grid = $('mainGrid');
+  grid.className = `main-grid mode-${mode}`;
+
+  const slots = [$('colSlot0'), $('colSlot1'), $('colSlot2'), $('colSlot3')];
+  const plan = LAYOUT_MAP[mode] || LAYOUT_MAP.classic;
+  plan.forEach((secIds, i) => {
+    const slot = slots[i];
+    secIds.forEach(id => {
+      const el = $(id);
+      if (el && el.parentElement !== slot) slot.appendChild(el);
+    });
+  });
+}
+
+/* -----------------------------------------------------------------------
+   6. DOM BUILDERS, RENDERING & PRINT MIRRORS
+   ----------------------------------------------------------------------- */
+function buildCreateAbilitiesGrid() {
+  $('createAbilitiesGrid').innerHTML = ABILITIES.map(a => `
+    <div class="create-ab-cell">
+      <label for="newAb_${a.key}">${a.abbr}</label>
+      <input type="number" id="newAb_${a.key}" min="1" max="30" value="10" data-new-ab="${a.key}" />
+      <span class="create-ab-mod" id="newAbMod_${a.key}">+0</span>
+    </div>
+  `).join('');
+}
+
+
+function rememberAndFocusModal(backdrop, focusEl) {
+  if (document.activeElement && document.activeElement !== document.body && !backdrop.contains(document.activeElement)) {
+    state.lastModalTrigger = document.activeElement;
+  }
+  requestAnimationFrame(() => {
+    if (focusEl && !backdrop.classList.contains('hidden')) focusEl.focus();
+  });
+}
+
+function restoreModalFocus(backdrop) {
+  if (!backdrop || backdrop.classList.contains('hidden')) return;
+  backdrop.classList.add('hidden');
+  const target = state.lastModalTrigger;
+  state.lastModalTrigger = null;
+  if (target && target.isConnected && typeof target.focus === 'function') {
+    try { target.focus(); } catch { /* ignore */ }
+  }
+}
+
+
+export {
+  updateUndoRedoButtons, cancelHistoryTimer, flushHistoryCommit, scheduleHistoryCommit,
+  pruneExpandedSpells, applyHistorySnapshot, performUndo, performRedo,
+  ensureSessionTabId, cancelSessionPersistTimer, persistSessionNow, scheduleSessionPersist, clearSessionState,
+  openGuideView, closeGuideView, setActivePage, renderDetailImages, compressImageFile,
+  updateFileBadge, setDirty, showNotice, hideNotice, showStartError,
+  detectLayoutMode, applyLayoutMode, buildCreateAbilitiesGrid,
+  rememberAndFocusModal, restoreModalFocus
+};
