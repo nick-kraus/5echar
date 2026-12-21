@@ -25,6 +25,41 @@ let inviteExpanded = false;
 let recoveryManageExpanded = false;
 let pendingRecoveryCode = '';
 let exportInFlight = false;
+let initialized = false;
+let checkedServerUrl = '';
+let lastServerUrl = '';
+
+async function withBusy(btn, busyText, fn) {
+  if (btn?.disabled) return;
+  const prevText = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    if (busyText) btn.textContent = busyText;
+  }
+  try {
+    return await fn();
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      if (busyText) btn.textContent = prevText;
+    }
+  }
+}
+
+async function restoreServerUrlAfterSignOut(url) {
+  const norm = normalizeServerUrl(url || lastServerUrl || '');
+  if (!norm) return;
+  lastServerUrl = norm;
+  const inp = $('campaignServerUrlInput');
+  if (inp) inp.value = norm;
+  try {
+    lastHealth = await campaignFetch(norm, '/api/health');
+    checkedServerUrl = norm;
+  } catch {
+    lastHealth = null;
+    checkedServerUrl = '';
+  }
+}
 
 function setStatus(msg, type = 'info') {
   const el = $('serverStatusMsg');
@@ -50,14 +85,16 @@ async function copyLink(url, msg) {
   setStatus(copied ? msg : 'Copy the link from the prompt.', 'info');
 }
 
-async function connectWithToken(serverUrl, token, { preferredCampaignId = '', openCharId = '' } = {}) {
+async function connectWithToken(serverUrl, token, { preferredCampaignId = '', openCharId = '', knownMe = null } = {}) {
   const normUrl = normalizeServerUrl(serverUrl);
   if (!normUrl || !token) {
     setStatus('Enter a valid server URL and invite link.', 'error');
     return false;
   }
   try {
-    const me = await campaignFetch(normUrl, '/api/me', { token });
+    const me = knownMe || await campaignFetch(normUrl, '/api/me', { token });
+    lastServerUrl = normUrl;
+    checkedServerUrl = normUrl;
     auth = await saveStoredCampaignAuth({
       serverUrl: normUrl,
       token,
@@ -104,28 +141,32 @@ async function connectWithToken(serverUrl, token, { preferredCampaignId = '', op
 async function refreshAll({ quiet = false } = {}) {
   if (!auth) return;
   try {
-    const cmpRes = await campaignFetch(auth.serverUrl, '/api/campaigns', { token: auth.token });
-    campaigns = Array.isArray(cmpRes?.campaigns) ? cmpRes.campaigns : [];
-    if (!selectedCampaignId || !campaigns.some(c => c.id === selectedCampaignId)) {
-      selectedCampaignId = auth.campaignId && campaigns.some(c => c.id === auth.campaignId)
-        ? auth.campaignId
-        : (campaigns[0]?.id || '');
-    }
-    if (isCampaignManagerRole(auth.role)) {
-      await refreshInvites();
-    }
     if (auth.role === 'admin') {
       await refreshOverview({ quiet: true });
+      if (auth) await refreshInvites();
+    } else {
+      const cmpRes = await campaignFetch(auth.serverUrl, '/api/campaigns', { token: auth.token });
+      campaigns = Array.isArray(cmpRes?.campaigns) ? cmpRes.campaigns : [];
+      if (!selectedCampaignId || !campaigns.some(c => c.id === selectedCampaignId)) {
+        selectedCampaignId = auth.campaignId && campaigns.some(c => c.id === auth.campaignId)
+          ? auth.campaignId
+          : (campaigns[0]?.id || '');
+      }
+      if (isCampaignManagerRole(auth.role)) {
+        await refreshInvites();
+      }
     }
     render();
-    if (!quiet) setStatus('Refreshed.', 'info');
+    if (!quiet && auth) setStatus('Refreshed.', 'info');
   } catch (err) {
     if (err.status === 401) {
+      const prevUrl = auth?.serverUrl || lastServerUrl;
       await clearStoredCampaignAuth();
       auth = null;
       campaigns = [];
       invites = [];
       overview = null;
+      await restoreServerUrlAfterSignOut(prevUrl);
       setStatus('Session expired or revoked. Sign in again.', 'warning');
       render();
       return;
@@ -154,10 +195,12 @@ async function refreshOverview({ quiet = false } = {}) {
     if (!quiet) setStatus('Refreshed server overview.', 'info');
   } catch (err) {
     if (err.status === 401) {
+      const prevUrl = auth?.serverUrl || lastServerUrl;
       await clearStoredCampaignAuth();
       auth = null;
       overview = null;
       campaigns = [];
+      await restoreServerUrlAfterSignOut(prevUrl);
       setStatus('Admin session expired or revoked. Sign in again.', 'warning');
       render();
       return;
@@ -184,46 +227,50 @@ async function refreshInvites() {
   }
 }
 
-async function createAndCopyInvite(role, label = '', campaignIdOverride = '') {
+async function createAndCopyInvite(role, label = '', campaignIdOverride = '', triggerBtn = null) {
   const targetCmpId = campaignIdOverride || selectedCampaignId;
   if (!auth || !isCampaignManagerRole(auth.role) || !targetCmpId) return;
   if (role === 'dm' && auth.role !== 'admin') return;
-  try {
-    const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(targetCmpId)}/invites`, {
-      method: 'POST',
-      token: auth.token,
-      body: { role, label }
-    });
-    const url = buildServerInviteUrl({
-      url: auth.serverUrl,
-      token: res.invite.token,
-      campaignId: targetCmpId
-    }, window.location.href, 'party.html');
-    const kind = role === 'dm' ? 'Scoped DM Link' : role === 'join' ? 'Campaign Join Link' : 'Read-Only Party Link';
-    await copyLink(url, `Copied ${kind}.`);
-    await refreshInvites();
-    if (auth.role === 'admin') await refreshOverview({ quiet: true });
-  } catch (err) {
-    setStatus(`Could not create invite: ${err.message}`, 'error');
-  }
+  await withBusy(triggerBtn, 'Creating…', async () => {
+    try {
+      const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(targetCmpId)}/invites`, {
+        method: 'POST',
+        token: auth.token,
+        body: { role, label }
+      });
+      const url = buildServerInviteUrl({
+        url: auth.serverUrl,
+        token: res.invite.token,
+        campaignId: targetCmpId
+      }, window.location.href, 'party.html');
+      const kind = role === 'dm' ? 'Scoped DM Link' : role === 'join' ? 'Campaign Join Link' : 'Read-Only Party Link';
+      await copyLink(url, `Copied ${kind}.`);
+      await refreshInvites();
+      if (auth.role === 'admin') await refreshOverview({ quiet: true });
+    } catch (err) {
+      setStatus(`Could not create invite: ${err.message}`, 'error');
+    }
+  });
 }
 
-async function deleteCampaign(cmp) {
+async function deleteCampaign(cmp, triggerBtn = null) {
   if (!auth || !cmp?.id) return;
   const canDelete = auth.role === 'admin' || (auth.role === 'dm' && auth.userId && cmp.ownerUserId === auth.userId);
   if (!canDelete) return;
   if (!confirm(`Delete campaign "${cmp.name}" and all characters inside it?`)) return;
-  try {
-    await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(cmp.id)}`, {
-      method: 'DELETE',
-      token: auth.token
-    });
-    if (selectedCampaignId === cmp.id) selectedCampaignId = '';
-    await refreshAll({ quiet: true });
-    setStatus(`Deleted campaign "${cmp.name}".`, 'info');
-  } catch (err) {
-    setStatus(`Delete failed: ${err.message}`, 'error');
-  }
+  await withBusy(triggerBtn, 'Deleting…', async () => {
+    try {
+      await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(cmp.id)}`, {
+        method: 'DELETE',
+        token: auth.token
+      });
+      if (selectedCampaignId === cmp.id) selectedCampaignId = '';
+      await refreshAll({ quiet: true });
+      setStatus(`Deleted campaign "${cmp.name}".`, 'info');
+    } catch (err) {
+      setStatus(`Delete failed: ${err.message}`, 'error');
+    }
+  });
 }
 
 function renderOverview() {
@@ -285,7 +332,7 @@ function renderOverview() {
       delBtn.className = 'btn btn-xs btn-ghost';
       delBtn.style.color = 'var(--accent)';
       delBtn.textContent = 'Delete';
-      delBtn.addEventListener('click', () => deleteCampaign(cmp));
+      delBtn.addEventListener('click', () => deleteCampaign(cmp, delBtn));
 
       act.append(partyLink, manageBtn, delBtn);
       row.append(info, act);
@@ -329,7 +376,7 @@ function renderOverview() {
         btn.className = 'btn btn-xs btn-ghost';
         btn.style.color = 'var(--accent)';
         btn.textContent = 'Revoke';
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withBusy(btn, 'Revoking…', async () => {
           try {
             await campaignFetch(auth.serverUrl, `/api/invites/${encodeURIComponent(tok.id)}`, {
               method: 'DELETE',
@@ -341,7 +388,7 @@ function renderOverview() {
           } catch (err) {
             setStatus(`Could not revoke: ${err.message}`, 'error');
           }
-        });
+        }));
         row.appendChild(btn);
       }
       tokList.appendChild(row);
@@ -378,7 +425,7 @@ function renderUsers() {
         btn.className = 'btn btn-xs btn-ghost';
         btn.style.color = 'var(--accent)';
         btn.textContent = 'Revoke';
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withBusy(btn, 'Revoking…', async () => {
           try {
             await campaignFetch(auth.serverUrl, `/api/admin/signup-codes/${encodeURIComponent(sc.id)}`, {
               method: 'DELETE',
@@ -389,7 +436,7 @@ function renderUsers() {
           } catch (err) {
             setStatus(`Could not revoke code: ${err.message}`, 'error');
           }
-        });
+        }));
         row.appendChild(btn);
       }
       codesList.appendChild(row);
@@ -431,7 +478,7 @@ function renderUsers() {
       resetBtn.type = 'button';
       resetBtn.className = 'btn btn-xs';
       resetBtn.textContent = 'Reset Link';
-      resetBtn.addEventListener('click', async () => {
+      resetBtn.addEventListener('click', () => withBusy(resetBtn, 'Creating…', async () => {
         try {
           const res = await campaignFetch(auth.serverUrl, `/api/admin/users/${encodeURIComponent(u.id)}/reset-token`, {
             method: 'POST',
@@ -443,7 +490,7 @@ function renderUsers() {
         } catch (err) {
           setStatus(`Could not create reset link: ${err.message}`, 'error');
         }
-      });
+      }));
       act.appendChild(resetBtn);
 
       if (!u.isCurrent) {
@@ -451,7 +498,7 @@ function renderUsers() {
         disBtn.type = 'button';
         disBtn.className = 'btn btn-xs';
         disBtn.textContent = u.disabledAt ? 'Enable' : 'Disable';
-        disBtn.addEventListener('click', async () => {
+        disBtn.addEventListener('click', () => withBusy(disBtn, 'Saving…', async () => {
           try {
             await campaignFetch(auth.serverUrl, `/api/admin/users/${encodeURIComponent(u.id)}`, {
               method: 'PATCH',
@@ -463,13 +510,13 @@ function renderUsers() {
           } catch (err) {
             setStatus(`Update failed: ${err.message}`, 'error');
           }
-        });
+        }));
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'btn btn-xs btn-ghost';
         delBtn.style.color = 'var(--accent)';
         delBtn.textContent = 'Delete';
-        delBtn.addEventListener('click', async () => {
+        delBtn.addEventListener('click', () => withBusy(delBtn, 'Deleting…', async () => {
           if (!confirm(`Delete account "${u.username}" and all campaigns they own?`)) return;
           try {
             await campaignFetch(auth.serverUrl, `/api/admin/users/${encodeURIComponent(u.id)}`, {
@@ -481,7 +528,7 @@ function renderUsers() {
           } catch (err) {
             setStatus(`Delete failed: ${err.message}`, 'error');
           }
-        });
+        }));
         act.append(disBtn, delBtn);
       }
       row.append(info, act);
@@ -509,7 +556,7 @@ function renderInvites() {
       btn.className = 'btn btn-xs btn-ghost';
       btn.style.color = 'var(--accent)';
       btn.textContent = 'Revoke';
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', () => withBusy(btn, 'Revoking…', async () => {
         try {
           await campaignFetch(auth.serverUrl, `/api/invites/${encodeURIComponent(inv.id)}`, {
             method: 'DELETE',
@@ -521,7 +568,7 @@ function renderInvites() {
         } catch (err) {
           setStatus(`Could not revoke invite: ${err.message}`, 'error');
         }
-      });
+      }));
       row.appendChild(btn);
     }
     container.appendChild(row);
@@ -553,6 +600,17 @@ function renderCampaignControls() {
 }
 
 function render() {
+  $('serverLoadingState').classList.toggle('hidden', initialized);
+  $('recoveryCodeBanner').classList.toggle('hidden', !pendingRecoveryCode);
+  if (pendingRecoveryCode) {
+    $('recoveryCodeValue').textContent = pendingRecoveryCode;
+  }
+  if (!initialized) {
+    $('campaignConnectPane').classList.add('hidden');
+    $('campaignManagePane').classList.add('hidden');
+    return;
+  }
+
   $('campaignConnectPane').classList.toggle('hidden', Boolean(auth));
   $('campaignManagePane').classList.toggle('hidden', !auth);
 
@@ -585,10 +643,6 @@ function render() {
   const hasAccount = Boolean(auth.userId);
   $('btnToggleRecoveryManage').classList.toggle('hidden', !hasAccount);
   $('campaignRecoveryManageBox').classList.toggle('hidden', !hasAccount || !recoveryManageExpanded);
-  $('recoveryCodeBanner').classList.toggle('hidden', !pendingRecoveryCode);
-  if (pendingRecoveryCode) {
-    $('recoveryCodeValue').textContent = pendingRecoveryCode;
-  }
 
   const isAdmin = auth.role === 'admin';
   const isMgr = isCampaignManagerRole(auth.role);
@@ -618,30 +672,55 @@ function render() {
 }
 
 function bindEvents() {
-  $('btnCampaignCheckServer').addEventListener('click', async () => {
-    const url = normalizeServerUrl($('campaignServerUrlInput').value);
-    if (!url) {
-      setStatus('Enter a valid HTTPS URL (or http://localhost).', 'error');
-      return;
+  window.addEventListener('beforeunload', e => {
+    if (pendingRecoveryCode) {
+      e.preventDefault();
+      e.returnValue = '';
     }
-    try {
-      setStatus('Checking server…', 'info');
-      lastHealth = await campaignFetch(url, '/api/health');
-      $('campaignServerUrlInput').value = url;
-      setStatus(
-        lastHealth.initialized
-          ? (lastHealth.signupsEnabled
-            ? 'Server found. Sign in, or register a DM account with a signup code.'
-            : 'Server found. Sign in with your account (new DM signups are currently paused).')
-          : 'Fresh server detected. Create the server admin account to get started.',
-        'info'
-      );
-      render();
-    } catch (err) {
+  });
+
+  $('campaignServerUrlInput').addEventListener('input', e => {
+    const norm = normalizeServerUrl(e.target.value);
+    if (lastHealth && norm !== checkedServerUrl) {
       lastHealth = null;
-      setStatus(`Could not reach server: ${err.message}`, 'error');
+      checkedServerUrl = '';
       render();
     }
+  });
+
+  $('formCheckServer').addEventListener('submit', e => {
+    e.preventDefault();
+    withBusy($('btnCampaignCheckServer'), 'Checking…', async () => {
+      const url = normalizeServerUrl($('campaignServerUrlInput').value);
+      if (!url) {
+        setStatus('Enter a valid HTTPS URL (or http://localhost).', 'error');
+        return;
+      }
+      try {
+        setStatus('Checking server…', 'info');
+        const health = await campaignFetch(url, '/api/health');
+        if (normalizeServerUrl($('campaignServerUrlInput').value) !== url) return;
+        lastHealth = health;
+        checkedServerUrl = url;
+        lastServerUrl = url;
+        $('campaignServerUrlInput').value = url;
+        setStatus(
+          lastHealth.initialized
+            ? (lastHealth.signupsEnabled
+              ? 'Server found. Sign in, or register a DM account with a signup code.'
+              : 'Server found. Sign in with your account (new DM signups are currently paused).')
+            : 'Fresh server detected. Create the server admin account to get started.',
+          'info'
+        );
+        render();
+      } catch (err) {
+        if (normalizeServerUrl($('campaignServerUrlInput').value) !== url) return;
+        lastHealth = null;
+        checkedServerUrl = '';
+        setStatus(`Could not reach server: ${err.message}`, 'error');
+        render();
+      }
+    });
   });
 
   $('btnAuthTabLogin').addEventListener('click', () => { authTab = 'login'; render(); });
@@ -660,184 +739,243 @@ function bindEvents() {
     $('recoveryCodeValue').textContent = '';
     render();
   });
-  $('btnGenerateRecoveryCode').addEventListener('click', async () => {
-    if (!auth?.userId) return;
-    const passphrase = $('campaignRecoveryRotatePassInput').value;
-    if (!passphrase) {
-      setStatus('Enter your current passphrase to generate a new recovery code.', 'error');
-      return;
-    }
-    try {
-      const res = await campaignFetch(auth.serverUrl, '/api/auth/recovery-code', {
-        method: 'POST',
-        token: auth.token,
-        body: { passphrase }
-      });
-      $('campaignRecoveryRotatePassInput').value = '';
-      recoveryManageExpanded = false;
-      pendingRecoveryCode = res.recoveryCode || '';
-      setStatus('Generated a new one-time recovery code. Save it now.', 'info');
-      render();
-    } catch (err) {
-      setStatus(`Could not generate recovery code: ${err.message}`, 'error');
-    }
-  });
-
-  $('btnConnectInviteLink').addEventListener('click', async () => {
-    const raw = $('campaignInviteLinkInput').value.trim();
-    const hashPart = raw.includes('#server=') ? raw.slice(raw.indexOf('#server=')) : raw;
-    const inv = decodeServerInviteFragment(hashPart);
-    if (!inv) {
-      setStatus('That does not look like a valid invite link.', 'error');
-      return;
-    }
-    await connectWithToken(inv.url, inv.token, { preferredCampaignId: inv.campaignId, openCharId: inv.charId });
-  });
-
-  $('btnCampaignSetupSubmit').addEventListener('click', async () => {
-    const url = normalizeServerUrl($('campaignServerUrlInput').value);
-    const username = $('campaignSetupUserInput').value.trim() || 'admin';
-    const displayName = $('campaignSetupDisplayInput').value.trim();
-    const passphrase = $('campaignSetupPassInput').value;
-    if (!url || passphrase.length < 8) {
-      setStatus('Enter a valid server URL and a passphrase of at least 8 characters.', 'error');
-      return;
-    }
-    try {
-      const res = await campaignFetch(url, '/api/setup', { method: 'POST', body: { username, displayName, passphrase } });
-      $('campaignSetupPassInput').value = '';
-      pendingRecoveryCode = res.recoveryCode || '';
-      activeTab = 'overview';
-      await connectWithToken(url, res.token);
-    } catch (err) {
-      setStatus(`Setup failed: ${err.message}`, 'error');
-    }
-  });
-
-  $('btnCampaignLoginSubmit').addEventListener('click', async () => {
-    const url = normalizeServerUrl($('campaignServerUrlInput').value);
-    const username = $('campaignLoginUserInput').value.trim();
-    const passphrase = $('campaignLoginPassInput').value;
-    if (!url || !username || !passphrase) {
-      setStatus('Enter your server URL, username, and passphrase.', 'error');
-      return;
-    }
-    try {
-      const res = await campaignFetch(url, '/api/auth/login', { method: 'POST', body: { username, passphrase } });
-      $('campaignLoginPassInput').value = '';
-      activeTab = res.role === 'admin' ? 'overview' : 'campaigns';
-      await connectWithToken(url, res.token);
-    } catch (err) {
-      setStatus(`Sign-in failed: ${err.message}`, 'error');
-    }
-  });
-
-  $('btnCampaignRegisterSubmit').addEventListener('click', async () => {
-    const url = normalizeServerUrl($('campaignServerUrlInput').value);
-    const signupCode = $('campaignRegCodeInput').value.trim();
-    const username = $('campaignRegUserInput').value.trim();
-    const displayName = $('campaignRegDisplayInput').value.trim();
-    const passphrase = $('campaignRegPassInput').value;
-    if (!url || !signupCode || !username || passphrase.length < 8) {
-      setStatus('Enter server URL, signup code, username, and a passphrase of at least 8 characters.', 'error');
-      return;
-    }
-    try {
-      const res = await campaignFetch(url, '/api/auth/register', {
-        method: 'POST',
-        body: { signupCode, username, displayName, passphrase }
-      });
-      $('campaignRegPassInput').value = '';
-      $('campaignRegCodeInput').value = '';
-      pendingRecoveryCode = res.recoveryCode || '';
-      activeTab = 'campaigns';
-      await connectWithToken(url, res.token);
-    } catch (err) {
-      setStatus(`Registration failed: ${err.message}`, 'error');
-    }
-  });
-
-  $('btnCampaignRecoverySubmit').addEventListener('click', async () => {
-    const url = normalizeServerUrl($('campaignServerUrlInput').value);
-    const username = $('campaignRecoveryUserInput').value.trim();
-    const recoveryCode = $('campaignRecoveryCodeInput').value.trim();
-    const passphrase = $('campaignRecoveryPassInput').value;
-    if (!url || !username || !recoveryCode || passphrase.length < 8) {
-      setStatus('Enter server URL, username, 8-word recovery code, and a new passphrase of at least 8 characters.', 'error');
-      return;
-    }
-    try {
-      const res = await campaignFetch(url, '/api/auth/reset', {
-        method: 'POST',
-        body: { username, recoveryCode, passphrase }
-      });
-      $('campaignRecoveryPassInput').value = '';
-      $('campaignRecoveryCodeInput').value = '';
-      resetExpanded = false;
-      pendingRecoveryCode = res.recoveryCode || '';
-      if (res.disabled || !res.token) {
-        setStatus(res.message || 'Passphrase updated, but this account is disabled.', 'warning');
-        render();
+  $('campaignRecoveryManageBox').addEventListener('submit', e => {
+    e.preventDefault();
+    withBusy($('btnGenerateRecoveryCode'), 'Generating…', async () => {
+      if (!auth?.userId) return;
+      const passphrase = $('campaignRecoveryRotatePassInput').value;
+      if (!passphrase) {
+        setStatus('Enter your current passphrase to generate a new recovery code.', 'error');
         return;
       }
-      activeTab = res.role === 'admin' ? 'overview' : 'campaigns';
-      await connectWithToken(url, res.token);
-    } catch (err) {
-      setStatus(`Recovery failed: ${err.message}`, 'error');
-    }
-  });
-
-  $('btnCampaignResetSubmit').addEventListener('click', async () => {
-    const rawTok = $('campaignResetTokenInput').value.trim();
-    const parsedFromUrl = rawTok.includes('#reset=')
-      ? decodePasswordResetFragment(rawTok.slice(rawTok.indexOf('#reset=')))
-      : null;
-    const url = normalizeServerUrl(parsedFromUrl?.url || $('campaignServerUrlInput').value);
-    const token = parsedFromUrl?.token || rawTok;
-    const passphrase = $('campaignResetPassInput').value;
-    if (!url || !token || passphrase.length < 8) {
-      setStatus('Enter a valid reset link/token and a new passphrase of at least 8 characters.', 'error');
-      return;
-    }
-    try {
-      const res = await campaignFetch(url, '/api/auth/reset', { method: 'POST', body: { token, passphrase } });
-      $('campaignResetPassInput').value = '';
-      $('campaignResetTokenInput').value = '';
-      resetExpanded = false;
-      if (res.disabled || !res.token) {
-        setStatus(res.message || 'Passphrase updated, but this account is disabled.', 'warning');
-        render();
-        return;
-      }
-      activeTab = res.role === 'admin' ? 'overview' : 'campaigns';
-      await connectWithToken(url, res.token);
-    } catch (err) {
-      setStatus(`Reset failed: ${err.message}`, 'error');
-    }
-  });
-
-  $('btnCampaignSignOut').addEventListener('click', async () => {
-    if (auth?.serverUrl && auth?.token) {
       try {
-        await campaignFetch(auth.serverUrl, '/api/auth/logout', { method: 'POST', token: auth.token });
-      } catch { /* ignore */ }
-    }
-    await clearStoredCampaignAuth();
-    auth = null;
-    campaigns = [];
-    invites = [];
-    overview = null;
-    selectedCampaignId = '';
-    lastHealth = null;
-    activeTab = 'overview';
-    authTab = 'login';
-    resetExpanded = false;
-    resetMethod = 'recovery';
-    recoveryManageExpanded = false;
-    pendingRecoveryCode = '';
-    $('recoveryCodeValue').textContent = '';
-    setStatus('Signed out.', 'info');
-    render();
+        const res = await campaignFetch(auth.serverUrl, '/api/auth/recovery-code', {
+          method: 'POST',
+          token: auth.token,
+          body: { passphrase }
+        });
+        $('campaignRecoveryRotatePassInput').value = '';
+        recoveryManageExpanded = false;
+        pendingRecoveryCode = res.recoveryCode || '';
+        setStatus('Generated a new one-time recovery code. Save it now.', 'info');
+        render();
+      } catch (err) {
+        setStatus(`Could not generate recovery code: ${err.message}`, 'error');
+      }
+    });
+  });
+
+  $('campaignInvitePasteBox').addEventListener('submit', e => {
+    e.preventDefault();
+    withBusy($('btnConnectInviteLink'), 'Joining…', async () => {
+      const raw = $('campaignInviteLinkInput').value.trim();
+      const hashPart = raw.includes('#server=') ? raw.slice(raw.indexOf('#server=')) : raw;
+      const inv = decodeServerInviteFragment(hashPart);
+      if (!inv) {
+        setStatus('That does not look like a valid invite link.', 'error');
+        return;
+      }
+      await connectWithToken(inv.url, inv.token, { preferredCampaignId: inv.campaignId, openCharId: inv.charId });
+    });
+  });
+
+  $('campaignSetupBox').addEventListener('submit', e => {
+    e.preventDefault();
+    withBusy($('btnCampaignSetupSubmit'), 'Creating…', async () => {
+      const url = normalizeServerUrl($('campaignServerUrlInput').value);
+      const username = $('campaignSetupUserInput').value.trim() || 'admin';
+      const displayName = $('campaignSetupDisplayInput').value.trim();
+      const passphrase = $('campaignSetupPassInput').value;
+      if (!url || passphrase.length < 8) {
+        setStatus('Enter a valid server URL and a passphrase of at least 8 characters.', 'error');
+        return;
+      }
+      try {
+        const res = await campaignFetch(url, '/api/setup', { method: 'POST', body: { username, displayName, passphrase } });
+        $('campaignSetupPassInput').value = '';
+        pendingRecoveryCode = res.recoveryCode || '';
+        activeTab = 'overview';
+        await connectWithToken(url, res.token, {
+          knownMe: {
+            role: res.role,
+            userId: res.user?.id || '',
+            username: res.user?.username || username,
+            displayName: res.user?.displayName || displayName || username
+          }
+        });
+      } catch (err) {
+        setStatus(`Setup failed: ${err.message}`, 'error');
+      }
+    });
+  });
+
+  $('campaignLoginPane').addEventListener('submit', e => {
+    e.preventDefault();
+    withBusy($('btnCampaignLoginSubmit'), 'Signing in…', async () => {
+      const url = normalizeServerUrl($('campaignServerUrlInput').value);
+      const username = $('campaignLoginUserInput').value.trim();
+      const passphrase = $('campaignLoginPassInput').value;
+      if (!url || !username || !passphrase) {
+        setStatus('Enter your server URL, username, and passphrase.', 'error');
+        return;
+      }
+      try {
+        const res = await campaignFetch(url, '/api/auth/login', { method: 'POST', body: { username, passphrase } });
+        $('campaignLoginPassInput').value = '';
+        activeTab = res.role === 'admin' ? 'overview' : 'campaigns';
+        await connectWithToken(url, res.token, {
+          knownMe: {
+            role: res.role,
+            userId: res.user?.id || '',
+            username: res.user?.username || username,
+            displayName: res.user?.displayName || username
+          }
+        });
+      } catch (err) {
+        setStatus(`Sign-in failed: ${err.message}`, 'error');
+      }
+    });
+  });
+
+  $('campaignRegisterPane').addEventListener('submit', e => {
+    e.preventDefault();
+    withBusy($('btnCampaignRegisterSubmit'), 'Creating…', async () => {
+      const url = normalizeServerUrl($('campaignServerUrlInput').value);
+      const signupCode = $('campaignRegCodeInput').value.trim();
+      const username = $('campaignRegUserInput').value.trim();
+      const displayName = $('campaignRegDisplayInput').value.trim();
+      const passphrase = $('campaignRegPassInput').value;
+      if (!url || !signupCode || !username || passphrase.length < 8) {
+        setStatus('Enter server URL, signup code, username, and a passphrase of at least 8 characters.', 'error');
+        return;
+      }
+      try {
+        const res = await campaignFetch(url, '/api/auth/register', {
+          method: 'POST',
+          body: { signupCode, username, displayName, passphrase }
+        });
+        $('campaignRegPassInput').value = '';
+        $('campaignRegCodeInput').value = '';
+        pendingRecoveryCode = res.recoveryCode || '';
+        activeTab = 'campaigns';
+        await connectWithToken(url, res.token, {
+          knownMe: {
+            role: res.role,
+            userId: res.user?.id || '',
+            username: res.user?.username || username,
+            displayName: res.user?.displayName || displayName || username
+          }
+        });
+      } catch (err) {
+        setStatus(`Registration failed: ${err.message}`, 'error');
+      }
+    });
+  });
+
+  $('resetModeRecovery').addEventListener('submit', e => {
+    e.preventDefault();
+    withBusy($('btnCampaignRecoverySubmit'), 'Resetting…', async () => {
+      const url = normalizeServerUrl($('campaignServerUrlInput').value);
+      const username = $('campaignRecoveryUserInput').value.trim();
+      const recoveryCode = $('campaignRecoveryCodeInput').value.trim();
+      const passphrase = $('campaignRecoveryPassInput').value;
+      if (!url || !username || !recoveryCode || passphrase.length < 8) {
+        setStatus('Enter server URL, username, 8-word recovery code, and a new passphrase of at least 8 characters.', 'error');
+        return;
+      }
+      try {
+        const res = await campaignFetch(url, '/api/auth/reset', {
+          method: 'POST',
+          body: { username, recoveryCode, passphrase }
+        });
+        $('campaignRecoveryPassInput').value = '';
+        $('campaignRecoveryCodeInput').value = '';
+        resetExpanded = false;
+        pendingRecoveryCode = res.recoveryCode || '';
+        if (res.disabled || !res.token) {
+          setStatus(res.message || 'Passphrase updated, but this account is disabled. Save your new recovery code above.', 'warning');
+          render();
+          return;
+        }
+        activeTab = res.role === 'admin' ? 'overview' : 'campaigns';
+        await connectWithToken(url, res.token, {
+          knownMe: {
+            role: res.role,
+            userId: res.user?.id || '',
+            username: res.user?.username || username,
+            displayName: res.user?.displayName || username
+          }
+        });
+      } catch (err) {
+        setStatus(`Recovery failed: ${err.message}`, 'error');
+      }
+    });
+  });
+
+  $('resetModeLink').addEventListener('submit', e => {
+    e.preventDefault();
+    withBusy($('btnCampaignResetSubmit'), 'Setting…', async () => {
+      const rawTok = $('campaignResetTokenInput').value.trim();
+      const parsedFromUrl = rawTok.includes('#reset=')
+        ? decodePasswordResetFragment(rawTok.slice(rawTok.indexOf('#reset=')))
+        : null;
+      const url = normalizeServerUrl(parsedFromUrl?.url || $('campaignServerUrlInput').value);
+      const token = parsedFromUrl?.token || rawTok;
+      const passphrase = $('campaignResetPassInput').value;
+      if (!url || !token || passphrase.length < 8) {
+        setStatus('Enter a valid reset link/token and a new passphrase of at least 8 characters.', 'error');
+        return;
+      }
+      try {
+        const res = await campaignFetch(url, '/api/auth/reset', { method: 'POST', body: { token, passphrase } });
+        $('campaignResetPassInput').value = '';
+        $('campaignResetTokenInput').value = '';
+        resetExpanded = false;
+        if (res.disabled || !res.token) {
+          setStatus(res.message || 'Passphrase updated, but this account is disabled.', 'warning');
+          render();
+          return;
+        }
+        activeTab = res.role === 'admin' ? 'overview' : 'campaigns';
+        await connectWithToken(url, res.token, {
+          knownMe: {
+            role: res.role,
+            userId: res.user?.id || '',
+            username: res.user?.username || '',
+            displayName: res.user?.displayName || res.user?.username || ''
+          }
+        });
+      } catch (err) {
+        setStatus(`Reset failed: ${err.message}`, 'error');
+      }
+    });
+  });
+
+  $('btnCampaignSignOut').addEventListener('click', () => {
+    withBusy($('btnCampaignSignOut'), 'Signing out…', async () => {
+      const prevUrl = auth?.serverUrl || lastServerUrl;
+      if (auth?.serverUrl && auth?.token) {
+        try {
+          await campaignFetch(auth.serverUrl, '/api/auth/logout', { method: 'POST', token: auth.token });
+        } catch { /* ignore */ }
+      }
+      await clearStoredCampaignAuth();
+      auth = null;
+      campaigns = [];
+      invites = [];
+      overview = null;
+      selectedCampaignId = '';
+      activeTab = 'overview';
+      authTab = 'login';
+      resetExpanded = false;
+      resetMethod = 'recovery';
+      recoveryManageExpanded = false;
+      pendingRecoveryCode = '';
+      $('recoveryCodeValue').textContent = '';
+      await restoreServerUrlAfterSignOut(prevUrl);
+      setStatus('Signed out.', 'info');
+      render();
+    });
   });
 
   $('btnTabOverview').addEventListener('click', async () => {
@@ -859,8 +997,8 @@ function bindEvents() {
     await refreshInvites();
   });
 
-  $('btnRefreshOverview').addEventListener('click', () => refreshOverview({ quiet: false }));
-  $('btnRefreshUsers').addEventListener('click', () => refreshOverview({ quiet: false }));
+  $('btnRefreshOverview').addEventListener('click', () => withBusy($('btnRefreshOverview'), 'Refreshing…', () => refreshOverview({ quiet: false })));
+  $('btnRefreshUsers').addEventListener('click', () => withBusy($('btnRefreshUsers'), 'Refreshing…', () => refreshOverview({ quiet: false })));
 
   $('toggleSignupsEnabled').addEventListener('change', async e => {
     if (!auth || auth.role !== 'admin') return;
@@ -877,43 +1015,49 @@ function bindEvents() {
     }
   });
 
-  $('btnCreateSignupCode').addEventListener('click', async () => {
-    if (!auth || auth.role !== 'admin') return;
-    const label = $('signupLabelInput').value.trim() || 'DM Signup';
-    const rawUses = $('signupUsesSelect').value;
-    const maxUses = rawUses ? Number(rawUses) : null;
-    try {
-      const res = await campaignFetch(auth.serverUrl, '/api/admin/signup-codes', {
-        method: 'POST',
-        token: auth.token,
-        body: { label, maxUses }
-      });
-      $('signupLabelInput').value = '';
-      const url = buildServerSignupUrl({ url: auth.serverUrl, code: res.signupCode.code }, window.location.href);
-      await copyLink(url, `Copied signup link (code: ${res.signupCode.code}).`);
-      await refreshOverview({ quiet: true });
-    } catch (err) {
-      setStatus(`Could not create signup code: ${err.message}`, 'error');
-    }
+  $('formCreateSignupCode').addEventListener('submit', e => {
+    e.preventDefault();
+    withBusy($('btnCreateSignupCode'), 'Creating…', async () => {
+      if (!auth || auth.role !== 'admin') return;
+      const label = $('signupLabelInput').value.trim() || 'DM Signup';
+      const rawUses = $('signupUsesSelect').value;
+      const maxUses = rawUses ? Number(rawUses) : null;
+      try {
+        const res = await campaignFetch(auth.serverUrl, '/api/admin/signup-codes', {
+          method: 'POST',
+          token: auth.token,
+          body: { label, maxUses }
+        });
+        $('signupLabelInput').value = '';
+        const url = buildServerSignupUrl({ url: auth.serverUrl, code: res.signupCode.code }, window.location.href);
+        await copyLink(url, `Copied signup link (code: ${res.signupCode.code}).`);
+        await refreshOverview({ quiet: true });
+      } catch (err) {
+        setStatus(`Could not create signup code: ${err.message}`, 'error');
+      }
+    });
   });
 
-  $('btnCreateCampaign').addEventListener('click', async () => {
-    const name = $('campaignNewNameInput').value.trim();
-    const canCreate = auth && (auth.role === 'admin' || (auth.role === 'dm' && Boolean(auth.userId)));
-    if (!canCreate || !name) return;
-    try {
-      const res = await campaignFetch(auth.serverUrl, '/api/campaigns', {
-        method: 'POST',
-        token: auth.token,
-        body: { name, partyVisibility: 'full', allowPlayerCreate: true }
-      });
-      $('campaignNewNameInput').value = '';
-      selectedCampaignId = res.campaign.id;
-      await refreshAll({ quiet: true });
-      setStatus(`Created campaign "${res.campaign.name}".`, 'info');
-    } catch (err) {
-      setStatus(`Could not create campaign: ${err.message}`, 'error');
-    }
+  $('campaignCreateBox').addEventListener('submit', e => {
+    e.preventDefault();
+    withBusy($('btnCreateCampaign'), 'Creating…', async () => {
+      const name = $('campaignNewNameInput').value.trim();
+      const canCreate = auth && (auth.role === 'admin' || (auth.role === 'dm' && Boolean(auth.userId)));
+      if (!canCreate || !name) return;
+      try {
+        const res = await campaignFetch(auth.serverUrl, '/api/campaigns', {
+          method: 'POST',
+          token: auth.token,
+          body: { name, partyVisibility: 'full', allowPlayerCreate: true }
+        });
+        $('campaignNewNameInput').value = '';
+        selectedCampaignId = res.campaign.id;
+        await refreshAll({ quiet: true });
+        setStatus(`Created campaign "${res.campaign.name}".`, 'info');
+      } catch (err) {
+        setStatus(`Could not create campaign: ${err.message}`, 'error');
+      }
+    });
   });
 
   $('campaignSelect').addEventListener('change', async e => {
@@ -954,13 +1098,13 @@ function bindEvents() {
 
   $('btnCopyDmInvite').addEventListener('click', () => {
     const cmp = campaigns.find(c => c.id === selectedCampaignId);
-    createAndCopyInvite('dm', cmp ? `${cmp.name} DM Link` : 'Campaign DM Link');
+    createAndCopyInvite('dm', cmp ? `${cmp.name} DM Link` : 'Campaign DM Link', '', $('btnCopyDmInvite'));
   });
-  $('btnCopyJoinInvite').addEventListener('click', () => createAndCopyInvite('join', 'Campaign Join Link'));
-  $('btnCopyViewerInvite').addEventListener('click', () => createAndCopyInvite('viewer', 'Read-Only Party Link'));
+  $('btnCopyJoinInvite').addEventListener('click', () => createAndCopyInvite('join', 'Campaign Join Link', '', $('btnCopyJoinInvite')));
+  $('btnCopyViewerInvite').addEventListener('click', () => createAndCopyInvite('viewer', 'Read-Only Party Link', '', $('btnCopyViewerInvite')));
   $('btnDeleteCampaign').addEventListener('click', () => {
     const cmp = campaigns.find(c => c.id === selectedCampaignId);
-    if (cmp) deleteCampaign(cmp);
+    if (cmp) deleteCampaign(cmp, $('btnDeleteCampaign'));
   });
 
   const runZipExport = async ({ scope, campaignId = '', campaignName = '' }) => {
@@ -1030,11 +1174,14 @@ async function init() {
     await clearStoredCampaignAuth();
     auth = null;
     lastHealth = { ok: true, initialized: true, signupsEnabled: true };
+    checkedServerUrl = signup.url;
+    lastServerUrl = signup.url;
     authTab = 'register';
     resetExpanded = false;
     $('campaignServerUrlInput').value = signup.url;
     $('campaignRegCodeInput').value = signup.code;
     setStatus('Signup code loaded. Choose a username and passphrase to create your DM account.', 'info');
+    initialized = true;
     render();
     $('campaignRegUserInput')?.focus();
     return;
@@ -1046,12 +1193,15 @@ async function init() {
     await clearStoredCampaignAuth();
     auth = null;
     lastHealth = { ok: true, initialized: true };
+    checkedServerUrl = reset.url;
+    lastServerUrl = reset.url;
     authTab = 'login';
     resetExpanded = true;
     resetMethod = 'link';
     $('campaignServerUrlInput').value = reset.url;
     $('campaignResetTokenInput').value = reset.token;
     setStatus(`Enter a new passphrase (8+ characters)${reset.username ? ` for ${reset.username}` : ''}.`, 'info');
+    initialized = true;
     render();
     $('campaignResetPassInput')?.focus();
     return;
@@ -1060,6 +1210,7 @@ async function init() {
   const invite = decodeServerInviteFragment(hash);
   if (invite) {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    initialized = true;
     await connectWithToken(invite.url, invite.token, {
       preferredCampaignId: invite.campaignId,
       openCharId: invite.charId
@@ -1072,7 +1223,9 @@ async function init() {
   else activeTab = 'overview';
 
   auth = await getStoredCampaignAuth();
+  if (auth?.serverUrl) lastServerUrl = auth.serverUrl;
   if (queryCmp) selectedCampaignId = queryCmp;
+  initialized = true;
   if (auth) {
     await refreshAll({ quiet: true });
   } else {

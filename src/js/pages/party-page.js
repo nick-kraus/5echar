@@ -25,6 +25,24 @@ let partySortKey = 'name';
 let partySortDir = 'asc';
 let autoRefreshTimer = null;
 let exportInFlight = false;
+let isLoading = true;
+
+async function withBusy(btn, busyText, fn) {
+  if (btn?.disabled) return;
+  const prevText = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    if (busyText) btn.textContent = busyText;
+  }
+  try {
+    return await fn();
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      if (busyText) btn.textContent = prevText;
+    }
+  }
+}
 
 function setPartyStatus(msg, type = 'info') {
   const el = $('partyStatusMsg');
@@ -258,77 +276,83 @@ async function refreshServerParty({ quiet = false } = {}) {
   }
 }
 
-async function uploadFileToCampaign(file, { openAfter = false } = {}) {
+async function uploadFileToCampaign(file, { openAfter = false, triggerBtn = null } = {}) {
   if (!auth || !selectedCampaignId || !file) return;
-  try {
-    const text = await file.text();
-    const loaded = parseAndLoadJsonText(text);
-    const envelope = serializeEnvelope(loaded.character, loaded.preservedEnvelope);
-    const summary = buildCharacterPartySummary(loaded.character, computeDerived(loaded.character));
-    const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(selectedCampaignId)}/characters`, {
-      method: 'POST',
-      token: auth.token,
-      body: { payload: envelope, summary }
-    });
-    if (res.playerToken) {
-      auth = await saveStoredCampaignAuth({
-        serverUrl: auth.serverUrl,
-        token: res.playerToken,
-        role: 'player',
-        campaignId: selectedCampaignId,
-        characterId: res.character.id,
-        label: summary.playerName || summary.name
+  await withBusy(triggerBtn, 'Uploading…', async () => {
+    try {
+      const text = await file.text();
+      const loaded = parseAndLoadJsonText(text);
+      const envelope = serializeEnvelope(loaded.character, loaded.preservedEnvelope);
+      const summary = buildCharacterPartySummary(loaded.character, computeDerived(loaded.character));
+      const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(selectedCampaignId)}/characters`, {
+        method: 'POST',
+        token: auth.token,
+        body: { payload: envelope, summary }
       });
+      if (res.playerToken) {
+        auth = await saveStoredCampaignAuth({
+          serverUrl: auth.serverUrl,
+          token: res.playerToken,
+          role: 'player',
+          campaignId: selectedCampaignId,
+          characterId: res.character.id,
+          label: summary.playerName || summary.name
+        });
+      }
+      if (openAfter && res.character?.id) {
+        window.location.assign(buildSameOriginPartyTabUrl({
+          mode: 'server',
+          campaignId: selectedCampaignId,
+          charId: res.character.id
+        }, window.location.href));
+        return;
+      }
+      await refreshServerParty({ quiet: true });
+      setPartyStatus(`Added "${summary.name}" to the campaign.`, 'info');
+    } catch (err) {
+      setPartyStatus(`Could not upload character: ${err.message}`, 'error');
     }
-    if (openAfter && res.character?.id) {
-      window.location.assign(buildSameOriginPartyTabUrl({
-        mode: 'server',
-        campaignId: selectedCampaignId,
-        charId: res.character.id
-      }, window.location.href));
-      return;
-    }
-    await refreshServerParty({ quiet: true });
-    setPartyStatus(`Added "${summary.name}" to the campaign.`, 'info');
-  } catch (err) {
-    setPartyStatus(`Could not upload character: ${err.message}`, 'error');
-  }
+  });
 }
 
-async function copyPlayerLink(entry) {
+async function copyPlayerLink(entry, triggerBtn = null) {
   if (!auth || !isCampaignManagerRole(auth.role) || !selectedCampaignId || !entry?.id) return;
-  try {
-    const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(selectedCampaignId)}/invites`, {
-      method: 'POST',
-      token: auth.token,
-      body: { role: 'player', characterId: entry.id, label: `${entry.name} Player Link` }
-    });
-    const url = buildServerInviteUrl({
-      url: auth.serverUrl,
-      token: res.invite.token,
-      campaignId: selectedCampaignId,
-      charId: entry.id
-    }, window.location.href, '');
-    const copied = await copyTextToClipboard(url);
-    setPartyStatus(copied ? `Copied Player Edit Link for ${entry.name}.` : 'Copy the link from the prompt.', 'info');
-  } catch (err) {
-    setPartyStatus(`Could not create invite: ${err.message}`, 'error');
-  }
+  await withBusy(triggerBtn, 'Copying…', async () => {
+    try {
+      const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(selectedCampaignId)}/invites`, {
+        method: 'POST',
+        token: auth.token,
+        body: { role: 'player', characterId: entry.id, label: `${entry.name} Player Link` }
+      });
+      const url = buildServerInviteUrl({
+        url: auth.serverUrl,
+        token: res.invite.token,
+        campaignId: selectedCampaignId,
+        charId: entry.id
+      }, window.location.href, '');
+      const copied = await copyTextToClipboard(url);
+      setPartyStatus(copied ? `Copied Player Edit Link for ${entry.name}.` : 'Copy the link from the prompt.', 'info');
+    } catch (err) {
+      setPartyStatus(`Could not create invite: ${err.message}`, 'error');
+    }
+  });
 }
 
-async function deleteServerChar(entry) {
+async function deleteServerChar(entry, triggerBtn = null) {
   if (!auth || !isCampaignManagerRole(auth.role) || !entry?.id) return;
   if (!confirm(`Delete "${entry.name}" from this campaign? This cannot be undone.`)) return;
-  try {
-    await campaignFetch(auth.serverUrl, `/api/characters/${encodeURIComponent(entry.id)}`, {
-      method: 'DELETE',
-      token: auth.token
-    });
-    await refreshServerParty({ quiet: true });
-    setPartyStatus(`Removed "${entry.name}".`, 'info');
-  } catch (err) {
-    setPartyStatus(`Could not delete character: ${err.message}`, 'error');
-  }
+  await withBusy(triggerBtn, 'Deleting…', async () => {
+    try {
+      await campaignFetch(auth.serverUrl, `/api/characters/${encodeURIComponent(entry.id)}`, {
+        method: 'DELETE',
+        token: auth.token
+      });
+      await refreshServerParty({ quiet: true });
+      setPartyStatus(`Removed "${entry.name}".`, 'info');
+    } catch (err) {
+      setPartyStatus(`Could not delete character: ${err.message}`, 'error');
+    }
+  });
 }
 
 function renderCards(items) {
@@ -469,13 +493,13 @@ function renderCards(items) {
       copyBtn.type = 'button';
       copyBtn.className = 'btn btn-xs';
       copyBtn.textContent = 'Copy Link';
-      copyBtn.addEventListener('click', () => copyPlayerLink(entry));
+      copyBtn.addEventListener('click', () => copyPlayerLink(entry, copyBtn));
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'btn btn-xs btn-ghost';
       delBtn.style.color = 'var(--accent)';
       delBtn.textContent = 'Delete';
-      delBtn.addEventListener('click', () => deleteServerChar(entry));
+      delBtn.addEventListener('click', () => deleteServerChar(entry, delBtn));
       actions.append(copyBtn, delBtn);
     } else if (partyMode === 'local') {
       const rmBtn = document.createElement('button');
@@ -620,6 +644,14 @@ function render() {
   const grid = $('partyCardsGrid');
   const tbl = $('partyTableWrap');
 
+  if (isLoading) {
+    emptyEl.classList.remove('hidden');
+    emptyEl.textContent = 'Loading party…';
+    grid.classList.add('hidden');
+    tbl.classList.add('hidden');
+    return;
+  }
+
   if (isServer && !auth) {
     emptyEl.classList.remove('hidden');
     emptyEl.innerHTML = 'Not connected to a Campaign Server yet. Go to <a href="./server.html" style="color:var(--accent);font-weight:600;">Campaign Server</a> to sign in, or <a href="./server-guide.html" style="color:var(--accent);font-weight:600;">read the setup guide</a>.';
@@ -665,8 +697,11 @@ function bindEvents() {
   $('btnPartyViewTable').addEventListener('click', () => { partyDisplay = 'table'; render(); });
   $('togglePartyAutoRefresh').addEventListener('change', syncAutoRefresh);
   $('btnRefreshParty').addEventListener('click', () => {
-    if (partyMode === 'server') refreshServerParty({ quiet: false });
-    else refreshLocalFromDisk();
+    if (partyMode === 'server') {
+      withBusy($('btnRefreshParty'), 'Refreshing…', () => refreshServerParty({ quiet: false }));
+    } else {
+      refreshLocalFromDisk();
+    }
   });
   $('partyCampaignSelect').addEventListener('change', e => {
     selectedCampaignId = e.target.value;
@@ -739,7 +774,7 @@ function bindEvents() {
   });
   $('serverUploadFileInput').addEventListener('change', e => {
     const file = e.target.files?.[0];
-    if (file) uploadFileToCampaign(file, { openAfter: false });
+    if (file) uploadFileToCampaign(file, { openAfter: false, triggerBtn: $('btnUploadFileToServer') });
   });
 
   $('btnJoinWithFile').addEventListener('click', () => {
@@ -749,7 +784,7 @@ function bindEvents() {
   });
   $('joinUploadFileInput').addEventListener('change', e => {
     const file = e.target.files?.[0];
-    if (file) uploadFileToCampaign(file, { openAfter: true });
+    if (file) uploadFileToCampaign(file, { openAfter: true, triggerBtn: $('btnJoinWithFile') });
   });
 }
 
@@ -801,6 +836,8 @@ async function init() {
       selectedCampaignId = auth.campaignId || '';
       updateUrlQuery();
       await refreshCampaignsAndParty({ quiet: true });
+      isLoading = false;
+      render();
       syncAutoRefresh();
       return;
     } catch (err) {
@@ -817,11 +854,13 @@ async function init() {
   const cmpParam = params.get('c');
   if (cmpParam) selectedCampaignId = cmpParam;
 
-  render();
   if (partyMode === 'server' && auth) {
+    render();
     await refreshCampaignsAndParty({ quiet: true });
     syncAutoRefresh();
   }
+  isLoading = false;
+  render();
 }
 
 init();

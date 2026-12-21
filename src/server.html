@@ -32,17 +32,29 @@
 
       <div class="party-status-msg hidden" id="serverStatusMsg" role="status"></div>
 
+      <div id="recoveryCodeBanner" class="campaign-settings-box recovery-banner hidden" role="alert">
+        <div class="campaign-section-label" style="color:var(--accent);">Save Your One-Time Recovery Code</div>
+        <p class="share-meta" style="margin:0;">Shown once. Save it in a password manager. If you forget your passphrase, this 8-word code resets it and immediately issues a new one.</p>
+        <code id="recoveryCodeValue" class="recovery-code-box"></code>
+        <div class="campaign-form-row">
+          <button type="button" class="btn btn-sm btn-primary" id="btnCopyRecoveryCode">Copy Code</button>
+          <button type="button" class="btn btn-sm" id="btnDismissRecoveryCode">I Saved It</button>
+        </div>
+      </div>
+
+      <div id="serverLoadingState" class="campaign-loading-msg">Loading…</div>
+
       <!-- Disconnected / Auth Pane -->
-      <div id="campaignConnectPane" class="dropbox-section-view" style="gap:12px;">
+      <div id="campaignConnectPane" class="dropbox-section-view hidden" style="gap:12px;">
         <p class="share-meta" style="margin:0;">
           Connect to your own free Cloudflare Workers + D1 server, register a DM account with a signup code, or paste a player invite link. <a href="./server-guide.html" style="color:var(--accent);font-weight:600;">Read the setup &amp; security guide</a>
         </p>
-        <div class="campaign-form-row">
+        <form id="formCheckServer" class="campaign-form-row" novalidate>
           <input type="url" id="campaignServerUrlInput" placeholder="https://5echar-sync.your-subdomain.workers.dev" aria-label="Campaign server URL" />
-          <button type="button" class="btn btn-sm btn-primary" id="btnCampaignCheckServer">Check Server</button>
-        </div>
+          <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignCheckServer">Check Server</button>
+        </form>
 
-        <div id="campaignSetupBox" class="campaign-settings-box hidden">
+        <form id="campaignSetupBox" class="campaign-settings-box hidden" novalidate>
           <div class="campaign-section-label">Claim New Server (Admin Setup)</div>
           <div class="campaign-form-row">
             <input type="text" id="campaignSetupUserInput" value="admin" placeholder="Admin username" aria-label="Admin username" autocomplete="username" />
@@ -50,9 +62,9 @@
           </div>
           <div class="campaign-form-row">
             <input type="password" id="campaignSetupPassInput" placeholder="Choose admin passphrase (8+ chars)" aria-label="Choose admin passphrase" autocomplete="new-password" />
-            <button type="button" class="btn btn-sm btn-primary" id="btnCampaignSetupSubmit">Create Admin Account</button>
+            <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignSetupSubmit">Create Admin Account</button>
           </div>
-        </div>
+        </form>
 
         <div id="campaignAuthBox" class="campaign-settings-box hidden">
           <div id="campaignAuthTabs" class="party-mode-tabs" role="tablist" aria-label="Account access" style="align-self:flex-start;">
@@ -60,16 +72,16 @@
             <button type="button" class="party-mode-btn" id="btnAuthTabRegister" role="tab" aria-selected="false">Register DM</button>
           </div>
 
-          <div id="campaignLoginPane" style="display:flex;flex-direction:column;gap:8px;">
+          <form id="campaignLoginPane" style="display:flex;flex-direction:column;gap:8px;" novalidate>
             <div class="campaign-form-row">
               <input type="text" id="campaignLoginUserInput" placeholder="Username" aria-label="Username" autocomplete="username" />
               <input type="password" id="campaignLoginPassInput" placeholder="Passphrase" aria-label="Passphrase" autocomplete="current-password" />
-              <button type="button" class="btn btn-sm btn-primary" id="btnCampaignLoginSubmit">Sign In</button>
+              <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignLoginSubmit">Sign In</button>
             </div>
             <button type="button" class="btn btn-xs btn-ghost" id="btnToggleResetPane" style="align-self:flex-start;">Forgot passphrase or have a reset link?</button>
-          </div>
+          </form>
 
-          <div id="campaignRegisterPane" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+          <form id="campaignRegisterPane" class="hidden" style="display:flex;flex-direction:column;gap:8px;" novalidate>
             <div class="campaign-form-row">
               <input type="text" id="campaignRegCodeInput" placeholder="Signup code (e.g. amber-falcon-river-torch)" aria-label="DM signup code" />
             </div>
@@ -79,9 +91,9 @@
             </div>
             <div class="campaign-form-row">
               <input type="password" id="campaignRegPassInput" placeholder="Passphrase (8+ chars)" aria-label="Passphrase" autocomplete="new-password" />
-              <button type="button" class="btn btn-sm btn-primary" id="btnCampaignRegisterSubmit">Create DM Account</button>
+              <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignRegisterSubmit">Create DM Account</button>
             </div>
-          </div>
+          </form>
 
           <div id="campaignResetPane" class="hidden" style="display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--border);padding-top:8px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -91,7 +103,7 @@
                 <button type="button" class="party-mode-btn" id="btnResetTabLink" role="tab" aria-selected="false">Reset Link</button>
               </div>
             </div>
-            <div id="resetModeRecovery" style="display:flex;flex-direction:column;gap:8px;">
+            <form id="resetModeRecovery" style="display:flex;flex-direction:column;gap:8px;" novalidate>
               <div class="campaign-form-row">
                 <input type="text" id="campaignRecoveryUserInput" placeholder="Username" aria-label="Username for recovery" autocomplete="username" />
               </div>
@@ -100,27 +112,27 @@
               </div>
               <div class="campaign-form-row">
                 <input type="password" id="campaignRecoveryPassInput" placeholder="New passphrase (8+ chars)" aria-label="New passphrase" autocomplete="new-password" />
-                <button type="button" class="btn btn-sm btn-primary" id="btnCampaignRecoverySubmit">Reset with Recovery Code</button>
+                <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignRecoverySubmit">Reset with Recovery Code</button>
               </div>
-            </div>
-            <div id="resetModeLink" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+            </form>
+            <form id="resetModeLink" class="hidden" style="display:flex;flex-direction:column;gap:8px;" novalidate>
               <div class="campaign-form-row">
                 <input type="text" id="campaignResetTokenInput" placeholder="Paste #reset=... link or reset token" aria-label="Password reset link or token" />
               </div>
               <div class="campaign-form-row">
                 <input type="password" id="campaignResetPassInput" placeholder="New passphrase (8+ chars)" aria-label="New passphrase" autocomplete="new-password" />
-                <button type="button" class="btn btn-sm btn-primary" id="btnCampaignResetSubmit">Set New Passphrase</button>
+                <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignResetSubmit">Set New Passphrase</button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
 
         <div style="border-top:1px dashed var(--border-strong);padding-top:10px;display:flex;flex-direction:column;gap:7px;">
           <button type="button" class="btn btn-xs" id="btnToggleInvitePaste" style="align-self:flex-start;">Have a player or party invite link?</button>
-          <div id="campaignInvitePasteBox" class="campaign-form-row hidden">
+          <form id="campaignInvitePasteBox" class="campaign-form-row hidden" novalidate>
             <input type="text" id="campaignInviteLinkInput" placeholder="Paste #server=... invite link" aria-label="Invite link" />
-            <button type="button" class="btn btn-sm" id="btnConnectInviteLink">Join</button>
-          </div>
+            <button type="submit" class="btn btn-sm" id="btnConnectInviteLink">Join</button>
+          </form>
         </div>
       </div>
 
@@ -131,28 +143,18 @@
           <div class="dropbox-account-actions">
             <a class="btn btn-xs btn-primary" id="btnOpenPartyLink" href="./party.html?mode=server">Open Party Dashboard</a>
             <button type="button" class="btn btn-xs hidden" id="btnToggleRecoveryManage">Recovery Code</button>
-            <button type="button" class="btn btn-xs btn-ghost" id="btnCampaignSignOut" style="color:var(--accent);">Sign Out</button>
+            <button type="button" class="btn btn-xs btn-ghost btn-danger-ghost" id="btnCampaignSignOut">Sign Out</button>
           </div>
         </div>
 
-        <div id="recoveryCodeBanner" class="campaign-settings-box hidden" role="alert" style="border-color:var(--accent);background:#fdf5ef;">
-          <div class="campaign-section-label" style="color:var(--accent);">Save Your One-Time Recovery Code</div>
-          <p class="share-meta" style="margin:0;">Shown once. Save it in a password manager. If you forget your passphrase, this 8-word code resets it and immediately issues a new one.</p>
-          <code id="recoveryCodeValue" style="display:block;padding:8px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--card-bg);font-size:13px;word-break:break-word;user-select:all;"></code>
-          <div class="campaign-form-row">
-            <button type="button" class="btn btn-sm btn-primary" id="btnCopyRecoveryCode">Copy Code</button>
-            <button type="button" class="btn btn-sm" id="btnDismissRecoveryCode">I Saved It</button>
-          </div>
-        </div>
-
-        <div id="campaignRecoveryManageBox" class="campaign-settings-box hidden">
+        <form id="campaignRecoveryManageBox" class="campaign-settings-box hidden" novalidate>
           <div class="campaign-section-label">Generate New Recovery Code</div>
           <p class="share-meta" style="margin:0;">Replaces your previous one-time recovery code immediately.</p>
           <div class="campaign-form-row">
             <input type="password" id="campaignRecoveryRotatePassInput" placeholder="Current passphrase" aria-label="Current passphrase" autocomplete="current-password" />
-            <button type="button" class="btn btn-sm btn-primary" id="btnGenerateRecoveryCode">Generate Code</button>
+            <button type="submit" class="btn btn-sm btn-primary" id="btnGenerateRecoveryCode">Generate Code</button>
           </div>
-        </div>
+        </form>
 
         <div id="campaignNonManagerPane" class="campaign-settings-box hidden">
           <div id="campaignNonManagerText" style="font-size:12.5px;color:var(--text-main);">You are connected to a campaign as a player or viewer.</div>
@@ -207,7 +209,7 @@
               <input type="checkbox" id="toggleSignupsEnabled" checked />
               <span>Allow new DM signups with a signup code</span>
             </label>
-            <div class="campaign-form-row">
+            <form id="formCreateSignupCode" class="campaign-form-row" novalidate>
               <input type="text" id="signupLabelInput" placeholder="Code label (e.g. Friday Group)" aria-label="Signup code label" />
               <select id="signupUsesSelect" class="party-select" aria-label="Max uses">
                 <option value="">Unlimited uses</option>
@@ -215,8 +217,8 @@
                 <option value="5">5 uses</option>
                 <option value="10">10 uses</option>
               </select>
-              <button type="button" class="btn btn-sm btn-primary" id="btnCreateSignupCode">Create &amp; Copy Link</button>
-            </div>
+              <button type="submit" class="btn btn-sm btn-primary" id="btnCreateSignupCode">Create &amp; Copy Link</button>
+            </form>
             <div class="campaign-invite-list" id="adminSignupCodesList"></div>
           </div>
 
@@ -228,13 +230,13 @@
 
         <!-- Campaign & Invites Tab (Admin + DM) -->
         <div id="paneCampaigns" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
-          <div class="campaign-settings-box hidden" id="campaignCreateBox">
+          <form id="campaignCreateBox" class="campaign-settings-box hidden" novalidate>
             <div class="campaign-section-label">Create Campaign</div>
             <div class="campaign-form-row">
               <input type="text" id="campaignNewNameInput" placeholder="e.g. Lost Mine of Phandelver" aria-label="New campaign name" />
-              <button type="button" class="btn btn-sm btn-primary" id="btnCreateCampaign">Create</button>
+              <button type="submit" class="btn btn-sm btn-primary" id="btnCreateCampaign">Create</button>
             </div>
-          </div>
+          </form>
 
           <div id="campaignActiveSettings" class="campaign-settings-box hidden">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
