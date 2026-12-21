@@ -25,9 +25,6 @@
         <div class="party-head-left">
           <h1 class="party-title" id="serverPageTitle">Campaign Server</h1>
         </div>
-        <div class="party-head-actions">
-          <a class="btn btn-sm" href="./server-guide.html">Setup &amp; Security Guide</a>
-        </div>
       </div>
 
       <div class="party-status-msg hidden" id="serverStatusMsg" role="status"></div>
@@ -42,6 +39,20 @@
         </div>
       </div>
 
+      <div id="lastCreatedLinkBox" class="campaign-link-box hidden" role="region" aria-label="Created link">
+        <div class="campaign-list-head">
+          <div class="campaign-section-label" id="lastCreatedLinkLabel">Link Created</div>
+          <button type="button" class="btn btn-xs btn-ghost" id="btnDismissLastLink" aria-label="Dismiss created link">×</button>
+        </div>
+        <div class="campaign-form-row">
+          <input type="text" id="lastCreatedLinkInput" readonly aria-label="Generated link URL" />
+          <button type="button" class="btn btn-xs btn-primary" id="btnCopyLastLink">Copy Link</button>
+        </div>
+        <div id="lastCreatedRawCodeWrap" class="hidden" style="font-size:11.5px;color:var(--text-muted);">
+          Code: <code id="lastCreatedRawCode" style="font-family:var(--font-mono);color:var(--text-main);user-select:all;"></code>
+        </div>
+      </div>
+
       <div id="serverLoadingState" class="campaign-loading-msg">Loading…</div>
 
       <!-- Disconnected / Auth Pane -->
@@ -49,48 +60,88 @@
         <p class="share-meta" style="margin:0;">
           Connect to your own free Cloudflare Workers + D1 server, register a DM account with a signup code, or paste a player invite link. <a href="./server-guide.html" style="color:var(--accent);font-weight:600;">Read the setup &amp; security guide</a>
         </p>
-        <form id="formCheckServer" class="campaign-form-row" novalidate>
-          <input type="url" id="campaignServerUrlInput" placeholder="https://5echar-sync.your-subdomain.workers.dev" aria-label="Campaign server URL" />
+        <form id="formCheckServer" class="campaign-form-row" style="align-items:flex-end;" novalidate>
+          <div class="campaign-field">
+            <label class="campaign-field-label" for="campaignServerUrlInput">Server URL</label>
+            <input type="url" id="campaignServerUrlInput" placeholder="https://5echar-sync.your-subdomain.workers.dev" />
+          </div>
           <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignCheckServer">Check Server</button>
         </form>
 
         <form id="campaignSetupBox" class="campaign-settings-box hidden" novalidate>
           <div class="campaign-section-label">Claim New Server (Admin Setup)</div>
           <div class="campaign-form-row">
-            <input type="text" id="campaignSetupUserInput" value="admin" placeholder="Admin username" aria-label="Admin username" autocomplete="username" />
-            <input type="text" id="campaignSetupDisplayInput" placeholder="Display name (optional)" aria-label="Admin display name" />
+            <div class="campaign-field">
+              <label class="campaign-field-label" for="campaignSetupUserInput">Admin username</label>
+              <input type="text" id="campaignSetupUserInput" value="admin" placeholder="admin" autocomplete="username" />
+            </div>
+            <div class="campaign-field">
+              <label class="campaign-field-label" for="campaignSetupDisplayInput">Display name (optional)</label>
+              <input type="text" id="campaignSetupDisplayInput" placeholder="Server Owner" />
+            </div>
           </div>
-          <div class="campaign-form-row">
-            <input type="password" id="campaignSetupPassInput" placeholder="Choose admin passphrase (8+ chars)" aria-label="Choose admin passphrase" autocomplete="new-password" />
+          <div class="campaign-form-row" style="align-items:flex-end;">
+            <div class="campaign-field">
+              <label class="campaign-field-label" for="campaignSetupPassInput">Admin passphrase (8+ characters)</label>
+              <div class="pass-field-wrap">
+                <input type="password" id="campaignSetupPassInput" placeholder="Choose a strong passphrase" autocomplete="new-password" />
+                <button type="button" class="btn btn-xs pass-toggle-btn" data-toggle-pass="campaignSetupPassInput" aria-pressed="false" aria-label="Show passphrase">Show</button>
+              </div>
+            </div>
             <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignSetupSubmit">Create Admin Account</button>
           </div>
         </form>
 
         <div id="campaignAuthBox" class="campaign-settings-box hidden">
           <div id="campaignAuthTabs" class="party-mode-tabs" role="tablist" aria-label="Account access" style="align-self:flex-start;">
-            <button type="button" class="party-mode-btn active" id="btnAuthTabLogin" role="tab" aria-selected="true">Sign In</button>
-            <button type="button" class="party-mode-btn" id="btnAuthTabRegister" role="tab" aria-selected="false">Register DM</button>
+            <button type="button" class="party-mode-btn active" id="btnAuthTabLogin" role="tab" aria-selected="true" aria-controls="campaignLoginPane">Sign In</button>
+            <button type="button" class="party-mode-btn" id="btnAuthTabRegister" role="tab" aria-selected="false" aria-controls="campaignRegisterPane">Register DM</button>
           </div>
 
-          <form id="campaignLoginPane" style="display:flex;flex-direction:column;gap:8px;" novalidate>
-            <div class="campaign-form-row">
-              <input type="text" id="campaignLoginUserInput" placeholder="Username" aria-label="Username" autocomplete="username" />
-              <input type="password" id="campaignLoginPassInput" placeholder="Passphrase" aria-label="Passphrase" autocomplete="current-password" />
+          <form id="campaignLoginPane" role="tabpanel" aria-labelledby="btnAuthTabLogin" style="display:flex;flex-direction:column;gap:8px;" novalidate>
+            <div class="campaign-form-row" style="align-items:flex-end;">
+              <div class="campaign-field">
+                <label class="campaign-field-label" for="campaignLoginUserInput">Username</label>
+                <input type="text" id="campaignLoginUserInput" placeholder="Username" autocomplete="username" />
+              </div>
+              <div class="campaign-field">
+                <label class="campaign-field-label" for="campaignLoginPassInput">Passphrase</label>
+                <div class="pass-field-wrap">
+                  <input type="password" id="campaignLoginPassInput" placeholder="Passphrase" autocomplete="current-password" />
+                  <button type="button" class="btn btn-xs pass-toggle-btn" data-toggle-pass="campaignLoginPassInput" aria-pressed="false" aria-label="Show passphrase">Show</button>
+                </div>
+              </div>
               <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignLoginSubmit">Sign In</button>
             </div>
             <button type="button" class="btn btn-xs btn-ghost" id="btnToggleResetPane" style="align-self:flex-start;">Forgot passphrase or have a reset link?</button>
           </form>
 
-          <form id="campaignRegisterPane" class="hidden" style="display:flex;flex-direction:column;gap:8px;" novalidate>
+          <form id="campaignRegisterPane" role="tabpanel" aria-labelledby="btnAuthTabRegister" class="hidden" style="display:flex;flex-direction:column;gap:8px;" novalidate>
+            <div id="registerPausedNotice" class="campaign-warn-note hidden" role="status">New DM signups are currently paused by this server's admin.</div>
             <div class="campaign-form-row">
-              <input type="text" id="campaignRegCodeInput" placeholder="Signup code (e.g. amber-falcon-river-torch)" aria-label="DM signup code" />
+              <div class="campaign-field">
+                <label class="campaign-field-label" for="campaignRegCodeInput">Signup code</label>
+                <input type="text" id="campaignRegCodeInput" placeholder="amber-falcon-river-torch" />
+              </div>
             </div>
             <div class="campaign-form-row">
-              <input type="text" id="campaignRegUserInput" placeholder="Choose username" aria-label="Choose username" autocomplete="username" />
-              <input type="text" id="campaignRegDisplayInput" placeholder="Display name (optional)" aria-label="Display name" />
+              <div class="campaign-field">
+                <label class="campaign-field-label" for="campaignRegUserInput">Username</label>
+                <input type="text" id="campaignRegUserInput" placeholder="Choose username" autocomplete="username" />
+              </div>
+              <div class="campaign-field">
+                <label class="campaign-field-label" for="campaignRegDisplayInput">Display name (optional)</label>
+                <input type="text" id="campaignRegDisplayInput" placeholder="Display name" />
+              </div>
             </div>
-            <div class="campaign-form-row">
-              <input type="password" id="campaignRegPassInput" placeholder="Passphrase (8+ chars)" aria-label="Passphrase" autocomplete="new-password" />
+            <div class="campaign-form-row" style="align-items:flex-end;">
+              <div class="campaign-field">
+                <label class="campaign-field-label" for="campaignRegPassInput">Passphrase (8+ characters)</label>
+                <div class="pass-field-wrap">
+                  <input type="password" id="campaignRegPassInput" placeholder="Choose a passphrase" autocomplete="new-password" />
+                  <button type="button" class="btn btn-xs pass-toggle-btn" data-toggle-pass="campaignRegPassInput" aria-pressed="false" aria-label="Show passphrase">Show</button>
+                </div>
+              </div>
               <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignRegisterSubmit">Create DM Account</button>
             </div>
           </form>
@@ -99,28 +150,49 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <div class="campaign-section-label">Reset Passphrase</div>
               <div class="party-mode-tabs" role="tablist" aria-label="Reset method">
-                <button type="button" class="party-mode-btn active" id="btnResetTabRecovery" role="tab" aria-selected="true">Recovery Code</button>
-                <button type="button" class="party-mode-btn" id="btnResetTabLink" role="tab" aria-selected="false">Reset Link</button>
+                <button type="button" class="party-mode-btn active" id="btnResetTabRecovery" role="tab" aria-selected="true" aria-controls="resetModeRecovery">Recovery Code</button>
+                <button type="button" class="party-mode-btn" id="btnResetTabLink" role="tab" aria-selected="false" aria-controls="resetModeLink">Reset Link</button>
               </div>
             </div>
-            <form id="resetModeRecovery" style="display:flex;flex-direction:column;gap:8px;" novalidate>
+            <form id="resetModeRecovery" role="tabpanel" aria-labelledby="btnResetTabRecovery" style="display:flex;flex-direction:column;gap:8px;" novalidate>
               <div class="campaign-form-row">
-                <input type="text" id="campaignRecoveryUserInput" placeholder="Username" aria-label="Username for recovery" autocomplete="username" />
+                <div class="campaign-field">
+                  <label class="campaign-field-label" for="campaignRecoveryUserInput">Username</label>
+                  <input type="text" id="campaignRecoveryUserInput" placeholder="Username" autocomplete="username" />
+                </div>
               </div>
               <div class="campaign-form-row">
-                <input type="text" id="campaignRecoveryCodeInput" placeholder="8-word one-time recovery code" aria-label="8-word recovery code" autocomplete="off" />
+                <div class="campaign-field">
+                  <label class="campaign-field-label" for="campaignRecoveryCodeInput">8-word one-time recovery code</label>
+                  <input type="text" id="campaignRecoveryCodeInput" placeholder="word-word-word-word-word-word-word-word" autocomplete="off" />
+                </div>
               </div>
-              <div class="campaign-form-row">
-                <input type="password" id="campaignRecoveryPassInput" placeholder="New passphrase (8+ chars)" aria-label="New passphrase" autocomplete="new-password" />
+              <div class="campaign-form-row" style="align-items:flex-end;">
+                <div class="campaign-field">
+                  <label class="campaign-field-label" for="campaignRecoveryPassInput">New passphrase (8+ characters)</label>
+                  <div class="pass-field-wrap">
+                    <input type="password" id="campaignRecoveryPassInput" placeholder="New passphrase" autocomplete="new-password" />
+                    <button type="button" class="btn btn-xs pass-toggle-btn" data-toggle-pass="campaignRecoveryPassInput" aria-pressed="false" aria-label="Show passphrase">Show</button>
+                  </div>
+                </div>
                 <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignRecoverySubmit">Reset with Recovery Code</button>
               </div>
             </form>
-            <form id="resetModeLink" class="hidden" style="display:flex;flex-direction:column;gap:8px;" novalidate>
+            <form id="resetModeLink" role="tabpanel" aria-labelledby="btnResetTabLink" class="hidden" style="display:flex;flex-direction:column;gap:8px;" novalidate>
               <div class="campaign-form-row">
-                <input type="text" id="campaignResetTokenInput" placeholder="Paste #reset=... link or reset token" aria-label="Password reset link or token" />
+                <div class="campaign-field">
+                  <label class="campaign-field-label" for="campaignResetTokenInput">Reset link or token</label>
+                  <input type="text" id="campaignResetTokenInput" placeholder="Paste #reset=... link or reset token" />
+                </div>
               </div>
-              <div class="campaign-form-row">
-                <input type="password" id="campaignResetPassInput" placeholder="New passphrase (8+ chars)" aria-label="New passphrase" autocomplete="new-password" />
+              <div class="campaign-form-row" style="align-items:flex-end;">
+                <div class="campaign-field">
+                  <label class="campaign-field-label" for="campaignResetPassInput">New passphrase (8+ characters)</label>
+                  <div class="pass-field-wrap">
+                    <input type="password" id="campaignResetPassInput" placeholder="New passphrase" autocomplete="new-password" />
+                    <button type="button" class="btn btn-xs pass-toggle-btn" data-toggle-pass="campaignResetPassInput" aria-pressed="false" aria-label="Show passphrase">Show</button>
+                  </div>
+                </div>
                 <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignResetSubmit">Set New Passphrase</button>
               </div>
             </form>
@@ -129,8 +201,11 @@
 
         <div style="border-top:1px dashed var(--border-strong);padding-top:10px;display:flex;flex-direction:column;gap:7px;">
           <button type="button" class="btn btn-xs" id="btnToggleInvitePaste" style="align-self:flex-start;">Have a player or party invite link?</button>
-          <form id="campaignInvitePasteBox" class="campaign-form-row hidden" novalidate>
-            <input type="text" id="campaignInviteLinkInput" placeholder="Paste #server=... invite link" aria-label="Invite link" />
+          <form id="campaignInvitePasteBox" class="campaign-form-row hidden" style="align-items:flex-end;" novalidate>
+            <div class="campaign-field">
+              <label class="campaign-field-label" for="campaignInviteLinkInput">Invite link</label>
+              <input type="text" id="campaignInviteLinkInput" placeholder="Paste #server=... invite link" />
+            </div>
             <button type="submit" class="btn btn-sm" id="btnConnectInviteLink">Join</button>
           </form>
         </div>
@@ -150,8 +225,14 @@
         <form id="campaignRecoveryManageBox" class="campaign-settings-box hidden" novalidate>
           <div class="campaign-section-label">Generate New Recovery Code</div>
           <p class="share-meta" style="margin:0;">Replaces your previous one-time recovery code immediately.</p>
-          <div class="campaign-form-row">
-            <input type="password" id="campaignRecoveryRotatePassInput" placeholder="Current passphrase" aria-label="Current passphrase" autocomplete="current-password" />
+          <div class="campaign-form-row" style="align-items:flex-end;">
+            <div class="campaign-field">
+              <label class="campaign-field-label" for="campaignRecoveryRotatePassInput">Current passphrase</label>
+              <div class="pass-field-wrap">
+                <input type="password" id="campaignRecoveryRotatePassInput" placeholder="Current passphrase" autocomplete="current-password" />
+                <button type="button" class="btn btn-xs pass-toggle-btn" data-toggle-pass="campaignRecoveryRotatePassInput" aria-pressed="false" aria-label="Show passphrase">Show</button>
+              </div>
+            </div>
             <button type="submit" class="btn btn-sm btn-primary" id="btnGenerateRecoveryCode">Generate Code</button>
           </div>
         </form>
@@ -165,13 +246,13 @@
         </div>
 
         <div id="campaignAdminTabs" class="party-mode-tabs hidden" role="tablist" aria-label="Server admin sections" style="align-self:flex-start;">
-          <button type="button" class="party-mode-btn active" id="btnTabOverview" role="tab" aria-selected="true">Server Overview</button>
-          <button type="button" class="party-mode-btn" id="btnTabUsers" role="tab" aria-selected="false">Users &amp; Signups</button>
-          <button type="button" class="party-mode-btn" id="btnTabCampaigns" role="tab" aria-selected="false">Campaign &amp; Invites</button>
+          <button type="button" class="party-mode-btn active" id="btnTabOverview" role="tab" aria-selected="true" aria-controls="paneOverview">Server Overview</button>
+          <button type="button" class="party-mode-btn" id="btnTabUsers" role="tab" aria-selected="false" aria-controls="paneUsers">Users &amp; Signups</button>
+          <button type="button" class="party-mode-btn" id="btnTabCampaigns" role="tab" aria-selected="false" aria-controls="paneCampaigns">Campaign &amp; Invites</button>
         </div>
 
         <!-- Admin Overview Tab -->
-        <div id="paneOverview" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div id="paneOverview" role="tabpanel" aria-labelledby="btnTabOverview" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <div class="campaign-section-label">Server Overview</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -193,30 +274,48 @@
           </div>
 
           <div class="campaign-settings-box">
-            <div class="campaign-section-label">All Active &amp; Revoked Links / Sessions</div>
+            <div class="campaign-list-head">
+              <div class="campaign-section-label">Links &amp; Sessions</div>
+              <label class="party-inline-toggle">
+                <input type="checkbox" id="toggleShowRevokedTokens" />
+                <span id="lblShowRevokedTokens">Show revoked</span>
+              </label>
+            </div>
             <div class="campaign-invite-list" id="adminTokensList"></div>
           </div>
         </div>
 
         <!-- Admin Users & Signups Tab -->
-        <div id="paneUsers" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div id="paneUsers" role="tabpanel" aria-labelledby="btnTabUsers" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
           <div class="campaign-settings-box">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div class="campaign-list-head">
               <div class="campaign-section-label">DM Signup Controls</div>
-              <button type="button" class="btn btn-xs" id="btnRefreshUsers">↻ Refresh</button>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <label class="party-inline-toggle">
+                  <input type="checkbox" id="toggleShowRevokedCodes" />
+                  <span id="lblShowRevokedCodes">Show revoked</span>
+                </label>
+                <button type="button" class="btn btn-xs" id="btnRefreshUsers">↻ Refresh</button>
+              </div>
             </div>
             <label class="party-inline-toggle">
               <input type="checkbox" id="toggleSignupsEnabled" checked />
               <span>Allow new DM signups with a signup code</span>
             </label>
-            <form id="formCreateSignupCode" class="campaign-form-row" novalidate>
-              <input type="text" id="signupLabelInput" placeholder="Code label (e.g. Friday Group)" aria-label="Signup code label" />
-              <select id="signupUsesSelect" class="party-select" aria-label="Max uses">
-                <option value="">Unlimited uses</option>
-                <option value="1">1 use</option>
-                <option value="5">5 uses</option>
-                <option value="10">10 uses</option>
-              </select>
+            <form id="formCreateSignupCode" class="campaign-form-row" style="align-items:flex-end;" novalidate>
+              <div class="campaign-field">
+                <label class="campaign-field-label" for="signupLabelInput">Code label</label>
+                <input type="text" id="signupLabelInput" placeholder="e.g. Friday Group" />
+              </div>
+              <div class="campaign-field" style="flex:0 1 150px;min-width:120px;">
+                <label class="campaign-field-label" for="signupUsesSelect">Max uses</label>
+                <select id="signupUsesSelect" class="party-select">
+                  <option value="">Unlimited uses</option>
+                  <option value="1">1 use</option>
+                  <option value="5">5 uses</option>
+                  <option value="10">10 uses</option>
+                </select>
+              </div>
               <button type="submit" class="btn btn-sm btn-primary" id="btnCreateSignupCode">Create &amp; Copy Link</button>
             </form>
             <div class="campaign-invite-list" id="adminSignupCodesList"></div>
@@ -229,26 +328,32 @@
         </div>
 
         <!-- Campaign & Invites Tab (Admin + DM) -->
-        <div id="paneCampaigns" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div id="paneCampaigns" role="tabpanel" aria-labelledby="btnTabCampaigns" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
           <form id="campaignCreateBox" class="campaign-settings-box hidden" novalidate>
             <div class="campaign-section-label">Create Campaign</div>
-            <div class="campaign-form-row">
-              <input type="text" id="campaignNewNameInput" placeholder="e.g. Lost Mine of Phandelver" aria-label="New campaign name" />
+            <div class="campaign-form-row" style="align-items:flex-end;">
+              <div class="campaign-field">
+                <label class="campaign-field-label" for="campaignNewNameInput">Campaign name</label>
+                <input type="text" id="campaignNewNameInput" placeholder="e.g. Lost Mine of Phandelver" />
+              </div>
               <button type="submit" class="btn btn-sm btn-primary" id="btnCreateCampaign">Create</button>
             </div>
           </form>
 
           <div id="campaignActiveSettings" class="campaign-settings-box hidden">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div class="campaign-list-head">
               <div class="campaign-section-label">Manage Campaign</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-xs" id="btnDownloadCampaignZip" title="Download all character sheets in this campaign as a .zip folder">Download .zip</button>
                 <a class="btn btn-xs btn-primary" id="btnOpenActiveCampaignParty" href="./party.html?mode=server">Open Party View</a>
               </div>
             </div>
-            <div class="campaign-form-row">
-              <select id="campaignSelect" class="party-select" style="flex:1;" aria-label="Active campaign"></select>
-              <button type="button" class="btn btn-xs btn-ghost hidden" id="btnDeleteCampaign" style="color:var(--accent);">Delete</button>
+            <div class="campaign-form-row" style="align-items:flex-end;">
+              <div class="campaign-field">
+                <label class="campaign-field-label" for="campaignSelect">Active campaign</label>
+                <select id="campaignSelect" class="party-select" style="width:100%;"></select>
+              </div>
+              <button type="button" class="btn btn-xs btn-danger-outline campaign-delete-btn hidden" id="btnDeleteCampaign">Delete Campaign</button>
             </div>
             <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
               <span>Teammate visibility</span>
@@ -267,7 +372,13 @@
               <button type="button" class="btn btn-sm btn-primary" id="btnCopyJoinInvite">Copy Join Campaign Link</button>
               <button type="button" class="btn btn-sm" id="btnCopyViewerInvite">Copy Read-Only Party Link</button>
             </div>
-            <div class="campaign-section-label" style="margin-top:4px;">Active &amp; Revoked Invites</div>
+            <div class="campaign-list-head" style="margin-top:4px;">
+              <div class="campaign-section-label">Invites</div>
+              <label class="party-inline-toggle">
+                <input type="checkbox" id="toggleShowRevokedInvites" />
+                <span id="lblShowRevokedInvites">Show revoked</span>
+              </label>
+            </div>
             <div class="campaign-invite-list" id="campaignInviteList"></div>
           </div>
         </div>

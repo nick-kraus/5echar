@@ -24,10 +24,76 @@ let resetMethod = 'recovery'; // 'recovery' | 'link'
 let inviteExpanded = false;
 let recoveryManageExpanded = false;
 let pendingRecoveryCode = '';
+let showRevokedTokens = false;
+let showRevokedCodes = false;
+let showRevokedInvites = false;
 let exportInFlight = false;
 let initialized = false;
 let checkedServerUrl = '';
 let lastServerUrl = '';
+
+function setPassToggleState(btn, inp, visible) {
+  if (!btn || !inp) return;
+  inp.type = visible ? 'text' : 'password';
+  btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+  btn.setAttribute('aria-label', visible ? 'Hide passphrase' : 'Show passphrase');
+  btn.textContent = visible ? 'Hide' : 'Show';
+}
+
+function resetPassVisibility(scope = document) {
+  scope.querySelectorAll('.pass-toggle-btn').forEach(btn => {
+    const targetId = btn.dataset.togglePass;
+    const inp = targetId ? $(targetId) : null;
+    if (inp) setPassToggleState(btn, inp, false);
+  });
+}
+
+function showCreatedLink(label, url, rawCode = '') {
+  const box = $('lastCreatedLinkBox');
+  if (!box) return;
+  $('lastCreatedLinkLabel').textContent = label || 'Link Created';
+  $('lastCreatedLinkInput').value = url || '';
+  const codeWrap = $('lastCreatedRawCodeWrap');
+  const codeEl = $('lastCreatedRawCode');
+  if (rawCode) {
+    codeEl.textContent = rawCode;
+    codeWrap.classList.remove('hidden');
+  } else {
+    codeEl.textContent = '';
+    codeWrap.classList.add('hidden');
+  }
+  box.classList.remove('hidden');
+}
+
+function hideCreatedLink() {
+  const box = $('lastCreatedLinkBox');
+  if (!box) return;
+  box.classList.add('hidden');
+  $('lastCreatedLinkInput').value = '';
+  $('lastCreatedRawCode').textContent = '';
+  $('lastCreatedRawCodeWrap').classList.add('hidden');
+}
+
+function bindTablistKeys(tablistEl) {
+  if (!tablistEl) return;
+  tablistEl.addEventListener('keydown', e => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
+    const tabs = Array.from(tablistEl.querySelectorAll('[role="tab"]'))
+      .filter(el => !el.disabled && !el.classList.contains('hidden'));
+    if (tabs.length < 2) return;
+    const idx = tabs.indexOf(document.activeElement);
+    if (idx < 0) return;
+    e.preventDefault();
+    let nextIdx = idx;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = tabs.length - 1;
+    tabs[nextIdx].focus();
+    tabs[nextIdx].click();
+  });
+}
 
 async function withBusy(btn, busyText, fn) {
   if (btn?.disabled) return;
@@ -73,10 +139,14 @@ function setStatus(msg, type = 'info') {
   el.className = `party-status-msg${type === 'warning' ? ' warning' : type === 'error' ? ' error' : ''}`;
 }
 
-function updateTabHash(tab) {
+function updateTabHash(tab, { push = true } = {}) {
   try {
     const qs = selectedCampaignId && tab === 'campaigns' ? `?c=${encodeURIComponent(selectedCampaignId)}` : '';
-    window.history.replaceState(null, '', `${window.location.pathname}${qs}#${tab}`);
+    const nextUrl = `${window.location.pathname}${qs}#${tab}`;
+    const curUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (curUrl === nextUrl) return;
+    if (push) window.history.pushState({ tab, campaignId: selectedCampaignId }, '', nextUrl);
+    else window.history.replaceState({ tab, campaignId: selectedCampaignId }, '', nextUrl);
   } catch { /* ignore */ }
 }
 
@@ -166,6 +236,7 @@ async function refreshAll({ quiet = false } = {}) {
       campaigns = [];
       invites = [];
       overview = null;
+      hideCreatedLink();
       await restoreServerUrlAfterSignOut(prevUrl);
       setStatus('Session expired or revoked. Sign in again.', 'warning');
       render();
@@ -200,6 +271,7 @@ async function refreshOverview({ quiet = false } = {}) {
       auth = null;
       overview = null;
       campaigns = [];
+      hideCreatedLink();
       await restoreServerUrlAfterSignOut(prevUrl);
       setStatus('Admin session expired or revoked. Sign in again.', 'warning');
       render();
@@ -244,6 +316,8 @@ async function createAndCopyInvite(role, label = '', campaignIdOverride = '', tr
         campaignId: targetCmpId
       }, window.location.href, 'party.html');
       const kind = role === 'dm' ? 'Scoped DM Link' : role === 'join' ? 'Campaign Join Link' : 'Read-Only Party Link';
+      const cmp = campaigns.find(c => c.id === targetCmpId);
+      showCreatedLink(`${kind}${cmp?.name ? ` (${cmp.name})` : ''}`, url);
       await copyLink(url, `Copied ${kind}.`);
       await refreshInvites();
       if (auth.role === 'admin') await refreshOverview({ quiet: true });
@@ -342,9 +416,15 @@ function renderOverview() {
 
   const tokList = $('adminTokensList');
   tokList.innerHTML = '';
-  const tokens = Array.isArray(overview?.tokens) ? overview.tokens : [];
-  if (tokens.length === 0) {
+  const allTokens = Array.isArray(overview?.tokens) ? overview.tokens : [];
+  const revokedTokCount = allTokens.filter(t => Boolean(t.revokedAt)).length;
+  $('toggleShowRevokedTokens').checked = showRevokedTokens;
+  $('lblShowRevokedTokens').textContent = revokedTokCount > 0 ? `Show revoked (${revokedTokCount})` : 'Show revoked';
+  const tokens = showRevokedTokens ? allTokens : allTokens.filter(t => !t.revokedAt);
+  if (allTokens.length === 0) {
     tokList.innerHTML = '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No links or sessions yet.</div>';
+  } else if (tokens.length === 0) {
+    tokList.innerHTML = '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No active links or sessions. Check &ldquo;Show revoked&rdquo; to view past entries.</div>';
   } else {
     tokens.forEach(tok => {
       const row = document.createElement('div');
@@ -376,19 +456,23 @@ function renderOverview() {
         btn.className = 'btn btn-xs btn-ghost';
         btn.style.color = 'var(--accent)';
         btn.textContent = 'Revoke';
-        btn.addEventListener('click', () => withBusy(btn, 'Revoking…', async () => {
-          try {
-            await campaignFetch(auth.serverUrl, `/api/invites/${encodeURIComponent(tok.id)}`, {
-              method: 'DELETE',
-              token: auth.token
-            });
-            await refreshOverview({ quiet: true });
-            await refreshInvites();
-            setStatus('Revoked link or session.', 'info');
-          } catch (err) {
-            setStatus(`Could not revoke: ${err.message}`, 'error');
-          }
-        }));
+        btn.addEventListener('click', () => {
+          const target = tok.username || tok.label || '';
+          if (!confirm(`Revoke ${tok.role} link/session${target ? ` for "${target}"` : ''}?`)) return;
+          withBusy(btn, 'Revoking…', async () => {
+            try {
+              await campaignFetch(auth.serverUrl, `/api/invites/${encodeURIComponent(tok.id)}`, {
+                method: 'DELETE',
+                token: auth.token
+              });
+              await refreshOverview({ quiet: true });
+              await refreshInvites();
+              setStatus('Revoked link or session.', 'info');
+            } catch (err) {
+              setStatus(`Could not revoke: ${err.message}`, 'error');
+            }
+          });
+        });
         row.appendChild(btn);
       }
       tokList.appendChild(row);
@@ -402,9 +486,15 @@ function renderUsers() {
   }
   const codesList = $('adminSignupCodesList');
   codesList.innerHTML = '';
-  const codes = Array.isArray(overview?.signupCodes) ? overview.signupCodes : [];
-  if (codes.length === 0) {
+  const allCodes = Array.isArray(overview?.signupCodes) ? overview.signupCodes : [];
+  const revokedCodeCount = allCodes.filter(sc => Boolean(sc.revokedAt)).length;
+  $('toggleShowRevokedCodes').checked = showRevokedCodes;
+  $('lblShowRevokedCodes').textContent = revokedCodeCount > 0 ? `Show revoked (${revokedCodeCount})` : 'Show revoked';
+  const codes = showRevokedCodes ? allCodes : allCodes.filter(sc => !sc.revokedAt);
+  if (allCodes.length === 0) {
     codesList.innerHTML = '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No signup codes yet. Create one above to invite DMs.</div>';
+  } else if (codes.length === 0) {
+    codesList.innerHTML = '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No active signup codes. Check &ldquo;Show revoked&rdquo; to view revoked codes.</div>';
   } else {
     codes.forEach(sc => {
       const exhausted = sc.maxUses !== null && sc.usesCount >= sc.maxUses;
@@ -413,7 +503,7 @@ function renderUsers() {
       const main = document.createElement('div');
       main.className = 'admin-token-main';
       const hint = document.createElement('code');
-      hint.textContent = sc.codeHint || '5EC';
+      hint.textContent = sc.codeHint || 'code';
       const txt = document.createElement('span');
       const useText = sc.maxUses === null ? `${sc.usesCount} used` : `${sc.usesCount}/${sc.maxUses} used`;
       txt.textContent = [sc.label, useText, sc.revokedAt ? 'revoked' : (exhausted ? 'full' : '')].filter(Boolean).join(' · ');
@@ -425,18 +515,21 @@ function renderUsers() {
         btn.className = 'btn btn-xs btn-ghost';
         btn.style.color = 'var(--accent)';
         btn.textContent = 'Revoke';
-        btn.addEventListener('click', () => withBusy(btn, 'Revoking…', async () => {
-          try {
-            await campaignFetch(auth.serverUrl, `/api/admin/signup-codes/${encodeURIComponent(sc.id)}`, {
-              method: 'DELETE',
-              token: auth.token
-            });
-            await refreshOverview({ quiet: true });
-            setStatus('Revoked signup code.', 'info');
-          } catch (err) {
-            setStatus(`Could not revoke code: ${err.message}`, 'error');
-          }
-        }));
+        btn.addEventListener('click', () => {
+          if (!confirm(`Revoke signup code "${sc.label || sc.codeHint || 'code'}"?`)) return;
+          withBusy(btn, 'Revoking…', async () => {
+            try {
+              await campaignFetch(auth.serverUrl, `/api/admin/signup-codes/${encodeURIComponent(sc.id)}`, {
+                method: 'DELETE',
+                token: auth.token
+              });
+              await refreshOverview({ quiet: true });
+              setStatus('Revoked signup code.', 'info');
+            } catch (err) {
+              setStatus(`Could not revoke code: ${err.message}`, 'error');
+            }
+          });
+        });
         row.appendChild(btn);
       }
       codesList.appendChild(row);
@@ -485,6 +578,7 @@ function renderUsers() {
             token: auth.token
           });
           const url = buildPasswordResetUrl({ url: auth.serverUrl, token: res.reset.token, username: u.username }, window.location.href);
+          showCreatedLink(`24-Hour Reset Link (${u.username})`, url);
           await copyLink(url, `Copied 24-hour password reset link for ${u.username}.`);
           await refreshOverview({ quiet: true });
         } catch (err) {
@@ -540,11 +634,19 @@ function renderUsers() {
 function renderInvites() {
   const container = $('campaignInviteList');
   container.innerHTML = '';
+  const revokedInvCount = invites.filter(inv => Boolean(inv.revokedAt)).length;
+  $('toggleShowRevokedInvites').checked = showRevokedInvites;
+  $('lblShowRevokedInvites').textContent = revokedInvCount > 0 ? `Show revoked (${revokedInvCount})` : 'Show revoked';
+  const visibleInvites = showRevokedInvites ? invites : invites.filter(inv => !inv.revokedAt);
   if (invites.length === 0) {
     container.innerHTML = '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No invite links created yet.</div>';
     return;
   }
-  invites.forEach(inv => {
+  if (visibleInvites.length === 0) {
+    container.innerHTML = '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No active invite links. Check &ldquo;Show revoked&rdquo; to view revoked links.</div>';
+    return;
+  }
+  visibleInvites.forEach(inv => {
     const row = document.createElement('div');
     row.className = `campaign-invite-row${inv.revokedAt ? ' is-revoked' : ''}`;
     const info = document.createElement('span');
@@ -556,19 +658,22 @@ function renderInvites() {
       btn.className = 'btn btn-xs btn-ghost';
       btn.style.color = 'var(--accent)';
       btn.textContent = 'Revoke';
-      btn.addEventListener('click', () => withBusy(btn, 'Revoking…', async () => {
-        try {
-          await campaignFetch(auth.serverUrl, `/api/invites/${encodeURIComponent(inv.id)}`, {
-            method: 'DELETE',
-            token: auth.token
-          });
-          await refreshInvites();
-          if (auth.role === 'admin') await refreshOverview({ quiet: true });
-          setStatus('Revoked invite link.', 'info');
-        } catch (err) {
-          setStatus(`Could not revoke invite: ${err.message}`, 'error');
-        }
-      }));
+      btn.addEventListener('click', () => {
+        if (!confirm(`Revoke ${inv.role} invite${inv.label ? ` "${inv.label}"` : ''}?`)) return;
+        withBusy(btn, 'Revoking…', async () => {
+          try {
+            await campaignFetch(auth.serverUrl, `/api/invites/${encodeURIComponent(inv.id)}`, {
+              method: 'DELETE',
+              token: auth.token
+            });
+            await refreshInvites();
+            if (auth.role === 'admin') await refreshOverview({ quiet: true });
+            setStatus('Revoked invite link.', 'info');
+          } catch (err) {
+            setStatus(`Could not revoke invite: ${err.message}`, 'error');
+          }
+        });
+      });
       row.appendChild(btn);
     }
     container.appendChild(row);
@@ -623,6 +728,9 @@ function render() {
     $('btnAuthTabRegister').setAttribute('aria-selected', authTab === 'register' ? 'true' : 'false');
     $('campaignLoginPane').classList.toggle('hidden', authTab !== 'login');
     $('campaignRegisterPane').classList.toggle('hidden', authTab !== 'register');
+    const signupsPaused = Boolean(lastHealth && lastHealth.initialized === true && lastHealth.signupsEnabled === false);
+    $('registerPausedNotice').classList.toggle('hidden', !signupsPaused);
+    $('btnCampaignRegisterSubmit').disabled = signupsPaused;
     $('campaignResetPane').classList.toggle('hidden', !resetExpanded);
     $('btnResetTabRecovery').classList.toggle('active', resetMethod === 'recovery');
     $('btnResetTabRecovery').setAttribute('aria-selected', resetMethod === 'recovery' ? 'true' : 'false');
@@ -677,6 +785,52 @@ function bindEvents() {
       e.preventDefault();
       e.returnValue = '';
     }
+  });
+
+  window.addEventListener('popstate', async () => {
+    if (!auth) return;
+    const h = window.location.hash || '';
+    const p = new URLSearchParams(window.location.search);
+    const nextCmp = p.get('c') || '';
+    let nextTab = 'overview';
+    if (h === '#users') nextTab = 'users';
+    else if (h === '#campaigns') nextTab = 'campaigns';
+    activeTab = auth.role === 'admin' ? nextTab : 'campaigns';
+    if (nextCmp && campaigns.some(c => c.id === nextCmp)) selectedCampaignId = nextCmp;
+    render();
+    if (activeTab === 'campaigns') await refreshInvites();
+    else if (auth.role === 'admin') await refreshOverview({ quiet: true });
+  });
+
+  document.querySelectorAll('[role="tablist"]').forEach(bindTablistKeys);
+
+  document.querySelectorAll('.pass-toggle-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.togglePass;
+      const inp = targetId ? $(targetId) : null;
+      if (!inp) return;
+      setPassToggleState(btn, inp, inp.type === 'password');
+    });
+  });
+
+  $('btnCopyLastLink').addEventListener('click', async () => {
+    const val = $('lastCreatedLinkInput').value;
+    if (!val) return;
+    await copyLink(val, 'Copied link to clipboard.');
+  });
+  $('btnDismissLastLink').addEventListener('click', hideCreatedLink);
+
+  $('toggleShowRevokedTokens').addEventListener('change', e => {
+    showRevokedTokens = Boolean(e.target.checked);
+    renderOverview();
+  });
+  $('toggleShowRevokedCodes').addEventListener('change', e => {
+    showRevokedCodes = Boolean(e.target.checked);
+    renderUsers();
+  });
+  $('toggleShowRevokedInvites').addEventListener('change', e => {
+    showRevokedInvites = Boolean(e.target.checked);
+    renderInvites();
   });
 
   $('campaignServerUrlInput').addEventListener('input', e => {
@@ -755,6 +909,7 @@ function bindEvents() {
           body: { passphrase }
         });
         $('campaignRecoveryRotatePassInput').value = '';
+        resetPassVisibility($('campaignRecoveryManageBox'));
         recoveryManageExpanded = false;
         pendingRecoveryCode = res.recoveryCode || '';
         setStatus('Generated a new one-time recovery code. Save it now.', 'info');
@@ -793,6 +948,7 @@ function bindEvents() {
       try {
         const res = await campaignFetch(url, '/api/setup', { method: 'POST', body: { username, displayName, passphrase } });
         $('campaignSetupPassInput').value = '';
+        resetPassVisibility($('campaignSetupBox'));
         pendingRecoveryCode = res.recoveryCode || '';
         activeTab = 'overview';
         await connectWithToken(url, res.token, {
@@ -822,6 +978,7 @@ function bindEvents() {
       try {
         const res = await campaignFetch(url, '/api/auth/login', { method: 'POST', body: { username, passphrase } });
         $('campaignLoginPassInput').value = '';
+        resetPassVisibility($('campaignLoginPane'));
         activeTab = res.role === 'admin' ? 'overview' : 'campaigns';
         await connectWithToken(url, res.token, {
           knownMe: {
@@ -856,6 +1013,7 @@ function bindEvents() {
         });
         $('campaignRegPassInput').value = '';
         $('campaignRegCodeInput').value = '';
+        resetPassVisibility($('campaignRegisterPane'));
         pendingRecoveryCode = res.recoveryCode || '';
         activeTab = 'campaigns';
         await connectWithToken(url, res.token, {
@@ -890,6 +1048,7 @@ function bindEvents() {
         });
         $('campaignRecoveryPassInput').value = '';
         $('campaignRecoveryCodeInput').value = '';
+        resetPassVisibility($('resetModeRecovery'));
         resetExpanded = false;
         pendingRecoveryCode = res.recoveryCode || '';
         if (res.disabled || !res.token) {
@@ -930,6 +1089,7 @@ function bindEvents() {
         const res = await campaignFetch(url, '/api/auth/reset', { method: 'POST', body: { token, passphrase } });
         $('campaignResetPassInput').value = '';
         $('campaignResetTokenInput').value = '';
+        resetPassVisibility($('resetModeLink'));
         resetExpanded = false;
         if (res.disabled || !res.token) {
           setStatus(res.message || 'Passphrase updated, but this account is disabled.', 'warning');
@@ -971,6 +1131,11 @@ function bindEvents() {
       resetMethod = 'recovery';
       recoveryManageExpanded = false;
       pendingRecoveryCode = '';
+      showRevokedTokens = false;
+      showRevokedCodes = false;
+      showRevokedInvites = false;
+      hideCreatedLink();
+      resetPassVisibility(document);
       $('recoveryCodeValue').textContent = '';
       await restoreServerUrlAfterSignOut(prevUrl);
       setStatus('Signed out.', 'info');
@@ -1030,6 +1195,7 @@ function bindEvents() {
         });
         $('signupLabelInput').value = '';
         const url = buildServerSignupUrl({ url: auth.serverUrl, code: res.signupCode.code }, window.location.href);
+        showCreatedLink(`DM Signup Link: ${label}`, url, res.signupCode.code);
         await copyLink(url, `Copied signup link (code: ${res.signupCode.code}).`);
         await refreshOverview({ quiet: true });
       } catch (err) {

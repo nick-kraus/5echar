@@ -25,13 +25,15 @@
         <div class="party-head-left">
           <h1 class="party-title" id="partyPageTitle">Party Dashboard</h1>
           <div class="party-mode-tabs" role="tablist" aria-label="Party View Source">
-            <button type="button" class="party-mode-btn active" id="btnPartyModeLocal" role="tab">Local Party Binder</button>
-            <button type="button" class="party-mode-btn" id="btnPartyModeServer" role="tab">Campaign Server</button>
+            <button type="button" class="party-mode-btn active" id="btnPartyModeLocal" role="tab" aria-selected="true" aria-controls="partyContentRegion">Local Party Binder</button>
+            <button type="button" class="party-mode-btn" id="btnPartyModeServer" role="tab" aria-selected="false" aria-controls="partyContentRegion">Campaign Server</button>
           </div>
         </div>
-        <div class="party-head-actions">
-          <a class="btn btn-sm" href="./">← Character Sheet</a>
-        </div>
+      </div>
+
+      <div class="party-account-bar hidden" id="partyAccountBar">
+        <span id="partyAccountMeta"></span>
+        <button type="button" class="btn btn-xs btn-ghost btn-danger-ghost" id="btnPartySignOut">Sign Out</button>
       </div>
 
       <div class="party-controls-bar">
@@ -49,10 +51,10 @@
           </label>
         </div>
         <div class="party-controls-group">
-          <button type="button" class="btn btn-xs" id="btnRefreshParty">Refresh</button>
+          <button type="button" class="btn btn-xs hidden" id="btnRefreshParty">Refresh</button>
           <div class="party-view-toggle" role="group" aria-label="Party display layout">
-            <button type="button" class="party-view-btn active" id="btnPartyViewCards">Cards</button>
-            <button type="button" class="party-view-btn" id="btnPartyViewTable">Table</button>
+            <button type="button" class="party-view-btn active" id="btnPartyViewCards" aria-pressed="true">Cards</button>
+            <button type="button" class="party-view-btn" id="btnPartyViewTable" aria-pressed="false">Table</button>
           </div>
         </div>
       </div>
@@ -82,27 +84,29 @@
       </div>
     </div>
 
+    <div id="partyContentRegion" role="tabpanel" aria-labelledby="btnPartyModeLocal">
     <div class="party-empty" id="partyEmptyState">
-      No local characters loaded yet. Drop one or more <code>.5echar</code> files above or click <strong>+ Add Character Files…</strong>.
+      Loading party…
     </div>
     <div class="party-grid hidden" id="partyCardsGrid"></div>
     <div class="party-table-wrap hidden" id="partyTableWrap">
       <table class="party-table">
         <thead>
           <tr>
-            <th><button type="button" class="party-sort-btn" data-sort-key="name">Character</button></th>
-            <th><button type="button" class="party-sort-btn" data-sort-key="player">Player</button></th>
-            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="hp">HP</button></th>
-            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="ac">AC</button></th>
-            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="passive">Passive</button></th>
-            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="dc">Spell DC</button></th>
-            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="init">Init</button></th>
+            <th aria-sort="none"><button type="button" class="party-sort-btn" data-sort-key="name">Character</button></th>
+            <th aria-sort="none"><button type="button" class="party-sort-btn" data-sort-key="player">Player</button></th>
+            <th class="num" aria-sort="none"><button type="button" class="party-sort-btn" data-sort-key="hp">HP</button></th>
+            <th class="num" aria-sort="none"><button type="button" class="party-sort-btn" data-sort-key="ac">AC</button></th>
+            <th class="num" aria-sort="none"><button type="button" class="party-sort-btn" data-sort-key="passive">Passive</button></th>
+            <th class="num" aria-sort="none"><button type="button" class="party-sort-btn" data-sort-key="dc">Spell DC</button></th>
+            <th class="num" aria-sort="none"><button type="button" class="party-sort-btn" data-sort-key="init">Init</button></th>
             <th>Status</th>
             <th>Actions</th>
           </tr>
         </thead>
         <tbody id="partyTableBody"></tbody>
       </table>
+    </div>
     </div>
   </main>
 

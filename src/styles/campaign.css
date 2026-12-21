@@ -503,10 +503,14 @@
 .campaign-form-row input[type="text"],
 .campaign-form-row input[type="password"],
 .campaign-form-row input[type="url"] {
-  flex: 1 1 200px;
-  min-width: 140px;
   font-size: 12.5px;
   padding: 5px 8px;
+}
+.campaign-form-row > input[type="text"],
+.campaign-form-row > input[type="password"],
+.campaign-form-row > input[type="url"] {
+  flex: 1 1 200px;
+  min-width: 140px;
 }
 .campaign-settings-box {
   background: var(--bg-page);
@@ -754,10 +758,109 @@ a.menu-item { text-decoration: none; }
   padding: 14px 4px;
   text-align: center;
 }
+.campaign-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 180px;
+  min-width: 140px;
+}
+.campaign-field > input[type="text"],
+.campaign-field > input[type="password"],
+.campaign-field > input[type="url"] {
+  width: 100%;
+  min-width: 0;
+}
+.campaign-field-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.pass-field-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+.pass-field-wrap input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pass-toggle-btn {
+  flex-shrink: 0;
+  min-width: 48px;
+}
+.campaign-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.campaign-link-box {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.campaign-link-box input[type="text"] {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 5px 8px;
+  background: var(--bg-input);
+}
+.btn-danger-outline {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--bg-input);
+}
+.btn-danger-outline:hover:not(:disabled) {
+  background: var(--error-bg);
+}
+.campaign-delete-btn {
+  margin-left: 8px;
+}
+.guide-screen p code,
+.guide-screen li code {
+  overflow-wrap: break-word;
+}
+.party-sort-btn.is-active {
+  color: var(--accent);
+}
+.campaign-warn-note {
+  font-size: 12px;
+  color: var(--warning);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-sm);
+  padding: 6px 9px;
+}
+.party-account-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 5px 9px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
 
 @media (max-width: 760px) {
   .party-screen { padding: 10px 8px 22px; }
   .party-grid { grid-template-columns: 1fr; }
   .admin-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .party-controls-group .party-select { flex: 1 1 100%; width: 100%; }
+  .campaign-delete-btn { margin-left: 0; }
+}
+@media (max-width: 600px) {
+  .topbar-nav { gap: 4px; width: 100%; }
+  .topbar-nav a.btn { flex: 1 1 auto; text-align: center; padding: 4px 6px; font-size: 11px; }
 }

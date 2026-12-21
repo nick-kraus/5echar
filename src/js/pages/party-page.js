@@ -13,6 +13,7 @@ import {
 } from '../campaign-api.js';
 
 const SUPPORTS_FS_OPEN = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
+const AUTO_REFRESH_KEY = '5echar_party_auto_refresh';
 
 let auth = null;
 let campaigns = [];
@@ -24,8 +25,30 @@ let partyDisplay = 'cards'; // 'cards' | 'table'
 let partySortKey = 'name';
 let partySortDir = 'asc';
 let autoRefreshTimer = null;
+let lastSyncedAt = 0;
 let exportInFlight = false;
 let isLoading = true;
+
+function bindTablistKeys(tablistEl) {
+  if (!tablistEl) return;
+  tablistEl.addEventListener('keydown', e => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
+    const tabs = Array.from(tablistEl.querySelectorAll('[role="tab"]'))
+      .filter(el => !el.disabled && !el.classList.contains('hidden'));
+    if (tabs.length < 2) return;
+    const idx = tabs.indexOf(document.activeElement);
+    if (idx < 0) return;
+    e.preventDefault();
+    let nextIdx = idx;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = tabs.length - 1;
+    tabs[nextIdx].focus();
+    tabs[nextIdx].click();
+  });
+}
 
 async function withBusy(btn, busyText, fn) {
   if (btn?.disabled) return;
@@ -56,12 +79,16 @@ function setPartyStatus(msg, type = 'info') {
   el.className = `party-status-msg${type === 'warning' ? ' warning' : type === 'error' ? ' error' : ''}`;
 }
 
-function updateUrlQuery() {
+function updateUrlQuery({ push = false } = {}) {
   try {
     const params = new URLSearchParams();
     params.set('mode', partyMode);
     if (partyMode === 'server' && selectedCampaignId) params.set('c', selectedCampaignId);
-    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+    const nextUrl = `${window.location.pathname}?${params.toString()}`;
+    const curUrl = `${window.location.pathname}${window.location.search}`;
+    if (curUrl === nextUrl) return;
+    if (push) window.history.pushState({ mode: partyMode, campaignId: selectedCampaignId }, '', nextUrl);
+    else window.history.replaceState({ mode: partyMode, campaignId: selectedCampaignId }, '', nextUrl);
   } catch { /* ignore */ }
 }
 
@@ -76,6 +103,7 @@ function syncAutoRefresh() {
   stopAutoRefresh();
   if (partyMode === 'server' && auth && $('togglePartyAutoRefresh').checked) {
     autoRefreshTimer = setInterval(() => {
+      if (document.hidden) return;
       if (partyMode === 'server' && auth) refreshServerParty({ quiet: true });
     }, 30000);
   }
@@ -256,6 +284,7 @@ async function refreshServerParty({ quiet = false } = {}) {
       token: auth.token
     });
     serverParty = Array.isArray(res?.characters) ? res.characters : [];
+    lastSyncedAt = Date.now();
     if (res?.campaign) {
       const idx = campaigns.findIndex(c => c.id === res.campaign.id);
       if (idx >= 0) campaigns[idx] = { ...campaigns[idx], ...res.campaign };
@@ -522,6 +551,7 @@ function renderCards(items) {
 function renderTable(items) {
   const tbody = $('partyTableBody');
   tbody.innerHTML = '';
+  const isMgr = partyMode === 'server' && isCampaignManagerRole(auth?.role);
   items.forEach(entry => {
     const s = entry.summary || {};
     const tr = document.createElement('tr');
@@ -584,6 +614,31 @@ function renderTable(items) {
         act.appendChild(tabBtn);
       }
     }
+    if (isMgr) {
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn btn-xs';
+      copyBtn.textContent = 'Copy Link';
+      copyBtn.addEventListener('click', () => copyPlayerLink(entry, copyBtn));
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-xs btn-ghost';
+      delBtn.style.color = 'var(--accent)';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', () => deleteServerChar(entry, delBtn));
+      act.append(copyBtn, delBtn);
+    } else if (partyMode === 'local') {
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'btn btn-xs btn-ghost';
+      rmBtn.style.color = 'var(--accent)';
+      rmBtn.textContent = 'Remove';
+      rmBtn.addEventListener('click', () => {
+        localEntries = localEntries.filter(e => e.id !== entry.id);
+        render();
+      });
+      act.appendChild(rmBtn);
+    }
     tbody.appendChild(tr);
   });
 }
@@ -593,9 +648,19 @@ function render() {
   const isMgr = isCampaignManagerRole(auth?.role);
 
   $('btnPartyModeLocal').classList.toggle('active', !isServer);
+  $('btnPartyModeLocal').setAttribute('aria-selected', isServer ? 'false' : 'true');
   $('btnPartyModeServer').classList.toggle('active', isServer);
+  $('btnPartyModeServer').setAttribute('aria-selected', isServer ? 'true' : 'false');
+  $('partyContentRegion').setAttribute('aria-labelledby', isServer ? 'btnPartyModeServer' : 'btnPartyModeLocal');
   $('localBinderBar').classList.toggle('hidden', isServer);
   $('partyServerControls').classList.toggle('hidden', !isServer);
+  $('btnRefreshParty').classList.toggle('hidden', !isServer || !auth);
+
+  const showAccount = isServer && Boolean(auth);
+  $('partyAccountBar').classList.toggle('hidden', !showAccount);
+  if (showAccount) {
+    $('partyAccountMeta').textContent = `${auth.username ? `${auth.username} (${auth.role.toUpperCase()})` : auth.role.toUpperCase()} · ${auth.serverUrl}`;
+  }
 
   $('btnRefreshLocalBinder').classList.toggle('hidden', !localEntries.some(e => Boolean(e.handle)));
   $('btnClearLocalBinder').classList.toggle('hidden', localEntries.length === 0);
@@ -635,7 +700,23 @@ function render() {
   }
 
   $('btnPartyViewCards').classList.toggle('active', partyDisplay === 'cards');
+  $('btnPartyViewCards').setAttribute('aria-pressed', partyDisplay === 'cards' ? 'true' : 'false');
   $('btnPartyViewTable').classList.toggle('active', partyDisplay === 'table');
+  $('btnPartyViewTable').setAttribute('aria-pressed', partyDisplay === 'table' ? 'true' : 'false');
+
+  document.querySelectorAll('.party-sort-btn').forEach(btn => {
+    if (!btn.dataset.baseLabel) btn.dataset.baseLabel = btn.textContent.trim();
+    const key = btn.dataset.sortKey || 'name';
+    const active = key === partySortKey;
+    btn.classList.toggle('is-active', active);
+    btn.textContent = active
+      ? `${btn.dataset.baseLabel} ${partySortDir === 'asc' ? '▲' : '▼'}`
+      : btn.dataset.baseLabel;
+    const th = btn.closest('th');
+    if (th) {
+      th.setAttribute('aria-sort', active ? (partySortDir === 'asc' ? 'ascending' : 'descending') : 'none');
+    }
+  });
 
   const rawList = isServer ? serverParty : localEntries;
   const sorted = sortPartySummaries(rawList, partySortKey, partySortDir);
@@ -678,24 +759,73 @@ function render() {
 }
 
 function bindEvents() {
+  document.querySelectorAll('[role="tablist"]').forEach(bindTablistKeys);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && partyMode === 'server' && auth && $('togglePartyAutoRefresh').checked) {
+      if (Date.now() - lastSyncedAt >= 30000) refreshServerParty({ quiet: true });
+    }
+  });
+
+  window.addEventListener('popstate', async () => {
+    const p = new URLSearchParams(window.location.search);
+    const modeParam = p.get('mode');
+    if (modeParam === 'local') partyMode = 'local';
+    else if (modeParam === 'server') partyMode = 'server';
+    else partyMode = auth ? 'server' : 'local';
+    const cmpParam = p.get('c');
+    if (cmpParam) selectedCampaignId = cmpParam;
+    if (partyMode === 'server' && auth) {
+      render();
+      await refreshCampaignsAndParty({ quiet: true });
+      syncAutoRefresh();
+    } else {
+      stopAutoRefresh();
+      render();
+    }
+  });
+
   $('btnPartyModeLocal').addEventListener('click', () => {
     partyMode = 'local';
     setPartyStatus('', 'info');
     stopAutoRefresh();
-    updateUrlQuery();
+    updateUrlQuery({ push: true });
     render();
   });
   $('btnPartyModeServer').addEventListener('click', () => {
     partyMode = 'server';
     setPartyStatus('', 'info');
-    updateUrlQuery();
+    updateUrlQuery({ push: true });
     render();
     if (auth) refreshCampaignsAndParty({ quiet: true });
     syncAutoRefresh();
   });
+  $('btnPartySignOut').addEventListener('click', () => {
+    withBusy($('btnPartySignOut'), 'Signing out…', async () => {
+      if (auth?.serverUrl && auth?.token) {
+        try {
+          await campaignFetch(auth.serverUrl, '/api/auth/logout', { method: 'POST', token: auth.token });
+        } catch { /* ignore */ }
+      }
+      await clearStoredCampaignAuth();
+      auth = null;
+      campaigns = [];
+      serverParty = [];
+      selectedCampaignId = '';
+      lastSyncedAt = 0;
+      stopAutoRefresh();
+      setPartyStatus('Signed out.', 'info');
+      render();
+    });
+  });
   $('btnPartyViewCards').addEventListener('click', () => { partyDisplay = 'cards'; render(); });
   $('btnPartyViewTable').addEventListener('click', () => { partyDisplay = 'table'; render(); });
-  $('togglePartyAutoRefresh').addEventListener('change', syncAutoRefresh);
+  $('togglePartyAutoRefresh').addEventListener('change', e => {
+    try {
+      window.sessionStorage.setItem(AUTO_REFRESH_KEY, e.target.checked ? '1' : '0');
+    } catch { /* ignore */ }
+    syncAutoRefresh();
+  });
   $('btnRefreshParty').addEventListener('click', () => {
     if (partyMode === 'server') {
       withBusy($('btnRefreshParty'), 'Refreshing…', () => refreshServerParty({ quiet: false }));
@@ -705,7 +835,7 @@ function bindEvents() {
   });
   $('partyCampaignSelect').addEventListener('change', e => {
     selectedCampaignId = e.target.value;
-    updateUrlQuery();
+    updateUrlQuery({ push: true });
     refreshServerParty({ quiet: true });
   });
 
@@ -790,6 +920,11 @@ function bindEvents() {
 
 async function init() {
   $('siteFooter').textContent = `5echar v${APP_VERSION}`;
+  try {
+    if (window.sessionStorage.getItem(AUTO_REFRESH_KEY) === '1') {
+      $('togglePartyAutoRefresh').checked = true;
+    }
+  } catch { /* ignore */ }
   bindEvents();
 
   const params = new URLSearchParams(window.location.search);
