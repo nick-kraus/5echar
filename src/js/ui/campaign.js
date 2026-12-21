@@ -35,15 +35,6 @@ async function setCampaignAuth(auth) {
   updateCampaignHeaderUI();
 }
 
-function clearCampaignCharLink() {
-  state.currentCampaignCharId = '';
-  state.currentCampaignId = '';
-  state.currentCampaignVersion = 0;
-  state.currentSheetReadOnly = false;
-  state.currentLocalBinderId = '';
-  renderReadOnlyBanner();
-}
-
 function updateCampaignHeaderUI() {
   const link = $('btnPartyView');
   if (!link) return;
@@ -138,10 +129,6 @@ function renderPartySwitcherBar() {
   });
 }
 
-function notifyLocalBinderCharacterUpdated() {
-  // Local Party Binder lives on party.html; nothing to update in memory on index.html.
-}
-
 async function hydrateCampaignSession() {
   if (campaignAuthHydrated) return campaignAuthCache;
   campaignAuthCache = await getStoredCampaignAuth();
@@ -185,15 +172,12 @@ async function openServerCharacter(charId) {
       token: auth.token
     });
     const rawText = JSON.stringify(res.payload);
-    state.currentLocalBinderId = '';
     applyLoadedJson(rawText, null, `${res.name || 'character'}.5echar`, Date.parse(res.updatedAt || '') || 0, {
       campaignCharId: res.id,
       campaignId: res.campaignId,
       campaignVersion: Number(res.version) || 1,
       readOnly: !res.canEdit
     });
-    renderPartySwitcherBar();
-    renderReadOnlyBanner();
     showNotice(
       res.canEdit
         ? `Opened "${res.name}" from Campaign Server (v${res.version}). Save (Ctrl+S) syncs updates.`
@@ -269,7 +253,6 @@ async function maybeHandlePartyTabHash() {
       showStartError('That local character tab link was already used or expired. Open it again from Party View.');
       return true;
     }
-    clearCampaignCharLink();
     applyLoadedJson(rec.rawText, rec.handle || null, rec.fileName || '', rec.lastModified || 0);
     if (state.character) {
       showNotice(`Opened "${state.character.name || 'Unnamed'}" from Local Party Binder.`, 'info');
@@ -408,6 +391,6 @@ function initCampaignUI() {
 export {
   initCampaignUI, hydrateCampaignSession, maybeHandleServerInviteHash,
   maybeHandlePartyTabHash, restoreCampaignContextAfterSession,
-  saveCurrentCharacterToCampaign, notifyLocalBinderCharacterUpdated,
+  saveCurrentCharacterToCampaign,
   renderPartySwitcherBar, renderReadOnlyBanner, closeConflictModal
 };

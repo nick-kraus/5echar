@@ -705,10 +705,6 @@ function serializeEnvelope(char, preservedEnvelope) {
   };
 }
 
-/* -----------------------------------------------------------------------
-   3. PURE 5E (2014) DERIVED CALCULATIONS
-   ----------------------------------------------------------------------- */
-
 function computePreparedSummary(char, derived = null) {
   const d = derived || computeDerived(char);
   const sp = char?.spellcasting || createDefaultSpellcasting();
@@ -820,12 +816,8 @@ function getAvailableCastSlots(spellcasting, minLevel) {
   return options;
 }
 
-/* -----------------------------------------------------------------------
-   4. APPLICATION STATE (IN-MEMORY + FILE SYSTEM ACCESS HANDLE)
-   ----------------------------------------------------------------------- */
-
 export {
-  MIGRATIONS, createDefaultSpellcasting, createDefaultCharacter,
-  normalizeCharacter, migrateEnvelope, parseAndLoadJsonText, serializeEnvelope,
+  createDefaultSpellcasting, createDefaultCharacter,
+  normalizeCharacter, parseAndLoadJsonText, serializeEnvelope,
   computePreparedSummary, matchesSpellFilter, getAvailableCastSlots
 };

@@ -2,7 +2,7 @@ import { $, escHtml } from '../utils.js';
 import { renderMarkdown, getNoteExcerpt } from '../markdown.js';
 import { scoreNoteMatch, findNoteByWikilink } from '../notes.js';
 import { state, noteFilterState, closeLiveEditors } from '../state.js';
-import { setDirty, setActivePage, showNotice } from './core.js';
+import { setActivePage, showNotice } from './core.js';
 import { renderMirrorDiv } from './sheet.js';
 
 function resetNotesUiState() {
@@ -248,6 +248,5 @@ function renderNotes({ forceCloseLive = false } = {}) {
 
 
 export {
-  resetNotesUiState, openNoteByWikilink, renderNotesPrintList,
-  syncSelectedNoteEditor, renderNotes
+  resetNotesUiState, openNoteByWikilink, renderNotesPrintList, renderNotes
 };

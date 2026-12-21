@@ -15,7 +15,7 @@ import { idbDeleteHandle } from '../storage.js';
 import { state, history } from '../state.js';
 import {
   setDirty, showNotice, hideNotice, updateFileBadge, persistSessionNow, flushHistoryCommit,
-  rememberAndFocusModal, restoreModalFocus, ensureSessionTabId
+  rememberAndFocusModal, restoreModalFocus
 } from './core.js';
 import { buildSerializedJson, applyLoadedJson, maybeRestoreSession } from './file-io.js';
 
@@ -495,10 +495,10 @@ async function startDropboxOAuth() {
     if (state.character) persistSessionNow();
     const codeVerifier = generatePkceVerifier();
     const codeChallenge = await computePkceChallenge(codeVerifier);
-    const state = generatePkceVerifier().slice(0, 24);
+    const oauthState = generatePkceVerifier().slice(0, 24);
     const redirectUri = getDropboxRedirectUri();
-    sessionStorage.setItem(DROPBOX_OAUTH_KEY, JSON.stringify({ codeVerifier, state, redirectUri }));
-    window.location.assign(buildDropboxAuthorizeUrl({ redirectUri, codeChallenge, state }));
+    sessionStorage.setItem(DROPBOX_OAUTH_KEY, JSON.stringify({ codeVerifier, state: oauthState, redirectUri }));
+    window.location.assign(buildDropboxAuthorizeUrl({ redirectUri, codeChallenge, state: oauthState }));
   } catch (err) {
     setDropboxModalStatus(`Could not start Dropbox sign-in: ${err.message}`, 'error');
   }
@@ -1195,11 +1195,11 @@ function closeGDriveModal() {
 
 
 export {
-  getDropboxAuth, hydrateDropboxAuth, saveDropboxAuth, clearDropboxAuth,
+  hydrateDropboxAuth,
   refreshDropboxFilesList, saveCurrentCharacterToDropbox, openDropboxFileByEntry,
   startDropboxOAuth, disconnectDropbox, openDropboxModal, closeDropboxModal,
   maybeHandleDropboxCallback,
-  getGDriveAuth, hydrateGDriveAuth, saveGDriveAuth, clearGDriveAuth,
+  hydrateGDriveAuth,
   refreshGDriveFilesList, connectGDrive, disconnectGDrive,
   saveCurrentCharacterToGDrive, openGDriveFileByEntry, openGDriveModal, closeGDriveModal
 };

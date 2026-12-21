@@ -205,7 +205,7 @@ function computeDerived(char) {
   };
 
   // 7. Spellcasting
-  const sp = char.spellcasting || createDefaultSpellcasting();
+  const sp = isPlainObject(char.spellcasting) ? char.spellcasting : {};
   const spellAbility = ['int', 'wis', 'cha'].includes(sp.ability) ? sp.ability : 'int';
   const spellAbAbbr = spellAbility.toUpperCase();
   const spellAbilityMod = abilityMods[spellAbility];
@@ -221,7 +221,7 @@ function computeDerived(char) {
     .map((p, idx) => (idx === 0 ? `${p.display} (${p.label})` : `${p.value >= 0 ? '+ ' : '− '}${Math.abs(p.value)} (${p.label})`))
     .join(' ');
   const autoSpellSaveDc = dcRes.value;
-  const dcOverridden = sp.saveDcOverride !== null;
+  const dcOverridden = sp.saveDcOverride != null;
   const spellSaveDc = dcOverridden ? sp.saveDcOverride : autoSpellSaveDc;
   const spellDcBreakdown = {
     label: 'Spell Save DC',
@@ -249,7 +249,7 @@ function computeDerived(char) {
     .map((p, idx) => (idx === 0 ? `${p.display} (${p.label})` : `${p.value >= 0 ? '+ ' : '− '}${Math.abs(p.value)} (${p.label})`))
     .join(' ');
   const autoSpellAttackBonus = atkRes.value;
-  const atkOverridden = sp.attackBonusOverride !== null;
+  const atkOverridden = sp.attackBonusOverride != null;
   const spellAttackBonus = atkOverridden ? sp.attackBonusOverride : autoSpellAttackBonus;
   const spellAtkBreakdown = {
     label: 'Spell Attack Bonus',

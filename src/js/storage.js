@@ -1,5 +1,5 @@
 import { FORMAT_ID, HANDLE_DB_NAME, HANDLE_STORE } from './constants.js';
-import { isPlainObject, deepClone } from './utils.js';
+import { isPlainObject } from './utils.js';
 import { serializeEnvelope } from './model.js';
 
 function createHistoryManager(maxSteps = 50) {
@@ -67,10 +67,6 @@ function createHistoryManager(maxSteps = 50) {
     }
   };
 }
-
-/* -----------------------------------------------------------------------
-   4c. DICE ROLLER ENGINE (PURE FORMULA PARSER + IN-MEMORY SESSION LOG)
-   ----------------------------------------------------------------------- */
 
 function buildSessionSnapshot(state) {
   if (!state || !state.character) return null;
@@ -289,6 +285,6 @@ async function writeToHandle(handle, jsonText) {
 
 export {
   createHistoryManager, buildSessionSnapshot, parseSessionSnapshot,
-  idbOpenHandleDb, idbPutHandle, idbGetHandle, idbDeleteHandle,
+  idbPutHandle, idbGetHandle, idbDeleteHandle,
   isValidOfflineHtml, fetchTextWithRetry, resolveOfflineAppHtml, ensureReadWritePermission, writeToHandle
 };

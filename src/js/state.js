@@ -32,7 +32,6 @@ export const state = {
   currentCampaignId: '',
   currentCampaignVersion: 0,
   currentSheetReadOnly: false,
-  currentLocalBinderId: '',
   currentFileLastModified: 0,
   sessionTabId: '',
   isDirty: false,

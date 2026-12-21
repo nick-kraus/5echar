@@ -1,10 +1,8 @@
 import { ABILITIES, COMPANION_KINDS } from '../constants.js';
 import { $, fmtMod, toNum } from '../utils.js';
-import { normalizeCompanionEntry, makeUniqueCompanionId } from '../rules.js';
 import { renderMarkdown, toggleMarkdownTaskLine } from '../markdown.js';
 import { state, editingCompanionTraits } from '../state.js';
 import { setDirty, showNotice } from './core.js';
-import { renderMirrorDiv } from './sheet.js';
 import { rollD20Check } from './modals.js';
 import { openNoteByWikilink } from './notes-ui.js';
 

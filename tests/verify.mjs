@@ -2553,4 +2553,17 @@ await test('Extra party sample files under samples/party/ parse cleanly at curre
   assert.ok(summaries.some(s => Boolean(s.concentration)), 'Expected at least one concentrating sample');
 });
 
+await test('Phase 0 bug regressions: omitted spellcasting, Dropbox state shadowing, inventory taskLine', () => {
+  const char = api.createDefaultCharacter({ name: 'No Spells Field' });
+  delete char.spellcasting;
+  const d = api.computeDerived(char);
+  assert.equal(d.breakdowns.spellSaveDc.overridden, false);
+  assert.equal(d.breakdowns.spellAttackBonus.overridden, false);
+  const cloudSrc = fs.readFileSync(path.join(rootDir, 'src', 'js', 'ui', 'cloud.js'), 'utf8');
+  const startDbx = cloudSrc.slice(cloudSrc.indexOf('async function startDropboxOAuth()'), cloudSrc.indexOf('async function disconnectDropbox()'));
+  assert.ok(!startDbx.includes('const state ='), 'startDropboxOAuth must not shadow imported state');
+  const invSrc = fs.readFileSync(path.join(rootDir, 'src', 'js', 'ui', 'inventory-ui.js'), 'utf8');
+  assert.ok(invSrc.includes('cb.dataset.taskLine') && !invSrc.includes('cb.dataset.taskIndex'));
+});
+
 console.log(`\nAll ${passed} tests passed.`);

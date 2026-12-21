@@ -1,13 +1,12 @@
 import {
   ABILITIES, HISTORY_DEBOUNCE_MS, SESSION_KEY, LAYOUT_MAP
 } from '../constants.js';
-import { $, fmtMod, toNum } from '../utils.js';
+import { $, toNum } from '../utils.js';
 import { buildSessionSnapshot, idbDeleteHandle } from '../storage.js';
 import {
   state, history, closeLiveEditors, expandedSpells
 } from '../state.js';
-import { populateSheetInputs } from './sheet.js';
-import { closeAllInlineOverrides } from './sheet.js';
+import { populateSheetInputs, closeAllInlineOverrides } from './sheet.js';
 
 function updateUndoRedoButtons() {
   const undoBtn = $('btnUndo');
@@ -178,7 +177,6 @@ function clearSessionState() {
   state.currentCampaignId = '';
   state.currentCampaignVersion = 0;
   state.currentSheetReadOnly = false;
-  state.currentLocalBinderId = '';
   try {
     if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(SESSION_KEY);
   } catch { /* ignore */ }
@@ -441,11 +439,11 @@ function restoreModalFocus(backdrop) {
 
 
 export {
-  updateUndoRedoButtons, cancelHistoryTimer, flushHistoryCommit, scheduleHistoryCommit,
-  pruneExpandedSpells, applyHistorySnapshot, performUndo, performRedo,
-  ensureSessionTabId, cancelSessionPersistTimer, persistSessionNow, scheduleSessionPersist, clearSessionState,
+  updateUndoRedoButtons, cancelHistoryTimer, flushHistoryCommit,
+  performUndo, performRedo,
+  ensureSessionTabId, persistSessionNow, scheduleSessionPersist, clearSessionState,
   openGuideView, closeGuideView, setActivePage, renderDetailImages, compressImageFile,
   updateFileBadge, setDirty, showNotice, hideNotice, showStartError,
-  detectLayoutMode, applyLayoutMode, buildCreateAbilitiesGrid,
+  applyLayoutMode, buildCreateAbilitiesGrid,
   rememberAndFocusModal, restoreModalFocus
 };

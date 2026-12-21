@@ -1,42 +1,41 @@
 import {
-  APP_VERSION, ABILITIES, SKILLS, MODIFIER_TARGETS, RESOURCE_PRESETS, COMPANION_KINDS,
-  SESSION_KEY, DROPBOX_APP_KEY, DICE_LOG_MAX
+  APP_VERSION, ABILITIES, SKILLS, RESOURCE_PRESETS, DICE_LOG_MAX
 } from './constants.js';
 import {
-  $, escHtml, fmtMod, toNum, toNullableNum, isTextEditingElement, slugify
+  $, escHtml, fmtMod, toNum, toNullableNum, isTextEditingElement, deepClone, isPlainObject
 } from './utils.js';
+import { getNoteExcerpt } from './markdown.js';
 import { createDefaultCharacter } from './model.js';
 import { computeDerived } from './derived.js';
 import {
   applyDamageToHp, applyHealingToHp, applyDeathSaveRoll, getRollStatusHints,
   rollDiceFormula, makeUniqueResourceId, makeUniqueModId, getModifierTargetLabel,
-  normalizeResourceEntry, normalizeModifierEntry,
-  createDefaultStatus, normalizeCompanionEntry, makeUniqueCompanionId
+  createDefaultStatus, normalizeCompanionEntry, makeUniqueCompanionId, resetResourcesForRest
 } from './rules.js';
 import { makeUniqueNoteId, normalizeNoteEntry, serializeNoteToMarkdown, buildNotesZip } from './notes.js';
 import { makeUniqueItemId, formatInventorySummaryLines } from './inventory.js';
 import { idbDeleteHandle, fetchTextWithRetry } from './storage.js';
 import { normalizeGDriveFileName } from './cloud-helpers.js';
 import {
-  state, history, closeLiveEditors, expandedSpells, openSpellCastUpdaters, spellFilterState,
-  noteFilterState, editingCompanionTraits, inventoryFilterState, expandedInventoryIds, editingInventoryNotes
+  state, history, closeLiveEditors, expandedSpells, spellFilterState,
+  noteFilterState, inventoryFilterState
 } from './state.js';
 import {
   performUndo, performRedo, setDirty, showNotice, hideNotice, showStartError,
-  openGuideView, closeGuideView, setActivePage, renderDetailImages, compressImageFile,
+  openGuideView, setActivePage, renderDetailImages, compressImageFile,
   applyLayoutMode, buildCreateAbilitiesGrid, persistSessionNow, cancelHistoryTimer,
-  ensureSessionTabId, updateFileBadge, clearSessionState
+  flushHistoryCommit, ensureSessionTabId, clearSessionState
 } from './ui/core.js';
 import {
   buildStaticSheetLists, buildSpellbookShell, initMarkdownFields,
-  renderAttacks, renderClassRows, renderAllSpellLevels, renderSpellLevel,
+  renderAttacks, renderClassRows, renderSpellLevel,
   renderSpellSlotPips, refreshOpenSpellCastBars, updatePreparedSummaryUI,
   updateSpellFilterUI, renderPactMagicBar, updateDerivedDOM,
   closeAllProfOverrides, closeHpHelper, closeAllInlineOverrides,
   showSheetView, showStartScreen, resetSpellUiState, syncPrintMirrors, renderMirrorDiv
 } from './ui/sheet.js';
 import { renderCompanions } from './ui/companions.js';
-import { renderNotes, renderNotesPrintList, resetNotesUiState } from './ui/notes-ui.js';
+import { renderNotes, renderNotesPrintList } from './ui/notes-ui.js';
 import {
   ensureInventoryState, resetInventoryUiState, renderInventory, renderInventorySummary, renderInventoryPrintView
 } from './ui/inventory-ui.js';
@@ -672,7 +671,6 @@ function bindEvents() {
     state.currentCampaignId = '';
     state.currentCampaignVersion = 0;
     state.currentSheetReadOnly = false;
-    state.currentLocalBinderId = '';
     state.diceLog = [];
     renderDiceLog();
     if (state.sessionTabId) idbDeleteHandle(state.sessionTabId);

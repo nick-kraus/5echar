@@ -505,7 +505,7 @@ function renderInventory({ focusItemId = null } = {}) {
           if (cb) {
             e.preventDefault();
             e.stopPropagation();
-            const taskIdx = Number(cb.dataset.taskIndex);
+            const taskIdx = Number(cb.dataset.taskLine);
             const updated = toggleMarkdownTaskLine(item.notes || '', taskIdx);
             if (updated !== item.notes) {
               item.notes = updated;

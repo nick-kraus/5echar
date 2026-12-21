@@ -299,8 +299,8 @@ async function refreshInvites() {
   }
 }
 
-async function createAndCopyInvite(role, label = '', campaignIdOverride = '', triggerBtn = null) {
-  const targetCmpId = campaignIdOverride || selectedCampaignId;
+async function createAndCopyInvite(role, label = '', triggerBtn = null) {
+  const targetCmpId = selectedCampaignId;
   if (!auth || !isCampaignManagerRole(auth.role) || !targetCmpId) return;
   if (role === 'dm' && auth.role !== 'admin') return;
   await withBusy(triggerBtn, 'Creating…', async () => {
@@ -1264,10 +1264,10 @@ function bindEvents() {
 
   $('btnCopyDmInvite').addEventListener('click', () => {
     const cmp = campaigns.find(c => c.id === selectedCampaignId);
-    createAndCopyInvite('dm', cmp ? `${cmp.name} DM Link` : 'Campaign DM Link', '', $('btnCopyDmInvite'));
+    createAndCopyInvite('dm', cmp ? `${cmp.name} DM Link` : 'Campaign DM Link', $('btnCopyDmInvite'));
   });
-  $('btnCopyJoinInvite').addEventListener('click', () => createAndCopyInvite('join', 'Campaign Join Link', '', $('btnCopyJoinInvite')));
-  $('btnCopyViewerInvite').addEventListener('click', () => createAndCopyInvite('viewer', 'Read-Only Party Link', '', $('btnCopyViewerInvite')));
+  $('btnCopyJoinInvite').addEventListener('click', () => createAndCopyInvite('join', 'Campaign Join Link', $('btnCopyJoinInvite')));
+  $('btnCopyViewerInvite').addEventListener('click', () => createAndCopyInvite('viewer', 'Read-Only Party Link', $('btnCopyViewerInvite')));
   $('btnDeleteCampaign').addEventListener('click', () => {
     const cmp = campaigns.find(c => c.id === selectedCampaignId);
     if (cmp) deleteCampaign(cmp, $('btnDeleteCampaign'));

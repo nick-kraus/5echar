@@ -211,4 +211,4 @@ function getNoteExcerpt(body) {
 }
 
 
-export { formatMarkdownInline, renderMarkdownLine, renderMarkdown, toggleMarkdownTaskLine, getNoteExcerpt };
+export { renderMarkdownLine, renderMarkdown, toggleMarkdownTaskLine, getNoteExcerpt };

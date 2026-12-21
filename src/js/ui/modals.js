@@ -1,10 +1,10 @@
 import {
-  PUBLIC_SHARE_URL, DICE_LOG_MAX, ROLL_TOAST_MS, ABILITIES, SKILLS, CONDITIONS, EXHAUSTION_EFFECTS,
+  PUBLIC_SHARE_URL, DICE_LOG_MAX, ROLL_TOAST_MS, ABILITIES, CONDITIONS, EXHAUSTION_EFFECTS,
   RESOURCE_RESET_LABELS, RESOURCE_PRESETS, MODIFIER_TARGET_GROUPS, MODIFIER_TARGETS
 } from '../constants.js';
 import { $, escHtml, fmtMod, toNum } from '../utils.js';
 import {
-  getModifierTargetLabel, applyDamageToHp, computeEffectiveHpMax, applyHealingToHp,
+  getModifierTargetLabel, computeEffectiveHpMax,
   parseHitDicePool, formatHitDicePool, computeLongRestHitDiceRecovery, resetResourcesForRest,
   doubleDamageDice, getRollStatusHints, createDefaultStatus, computeStatusEffects, rollDiceFormula,
   parseBonusString, extractDamageFormula
@@ -18,7 +18,7 @@ import { state } from '../state.js';
 import {
   setDirty, showNotice, rememberAndFocusModal, restoreModalFocus
 } from './core.js';
-import { updateDerivedDOM, renderAllSpellLevels, populateSheetInputs } from './sheet.js';
+import { populateSheetInputs } from './sheet.js';
 import { buildSerializedJson } from './file-io.js';
 
 function clearRollToast() {
@@ -1214,20 +1214,16 @@ function closeShareModal() {
   restoreModalFocus($('shareModalBackdrop'));
 }
 
-/* -----------------------------------------------------------------------
-   DROPBOX APP FOLDER SYNC (OAuth 2.0 PKCE, zero external SDK)
-   ----------------------------------------------------------------------- */
-
 export {
-  clearRollToast, scheduleToastDismiss, showRollToast, formatRollDetailHtml,
+  clearRollToast, showRollToast,
   setDiceDrawerOpen, setDiceMode, renderDiceLog, showDiceError,
   executeRoll, rollD20Check, rollAttackRow,
   buildStatusModal, renderStatusUI, setStatusModalOpen,
   buildResourcePresets, renderResources, renderResourcesEditor, setResourcesModalOpen,
-  getBreakdownBaseConfig, positionBreakdownPopover, renderStatBreakdown,
+  renderStatBreakdown,
   openStatBreakdown, closeStatBreakdown,
-  buildModifierTargetOptions, renderModifiersStrip, renderModifiersEditor, setModifiersModalOpen,
-  getEffectiveHdCurrentPool, openRestModal, closeRestModal, renderRestModal,
+  renderModifiersStrip, renderModifiersEditor, setModifiersModalOpen,
+  openRestModal, closeRestModal, renderRestModal,
   applyShortRest, applyLongRest,
   openShareModal, closeShareModal
 };

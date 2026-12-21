@@ -320,7 +320,7 @@ function makeNoteSlug(title) {
 
 
 export {
-  normalizeNoteEntry, makeUniqueNoteId, editDistanceBounded,
+  normalizeNoteEntry, makeUniqueNoteId,
   fuzzyFieldTokenScore, scoreNoteMatch, matchesNoteFilter,
   findNoteByWikilink, crc32Bytes, buildZipBytes, buildNotesZip,
   serializeNoteToMarkdown, makeNoteSlug

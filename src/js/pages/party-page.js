@@ -829,8 +829,6 @@ function bindEvents() {
   $('btnRefreshParty').addEventListener('click', () => {
     if (partyMode === 'server') {
       withBusy($('btnRefreshParty'), 'Refreshing…', () => refreshServerParty({ quiet: false }));
-    } else {
-      refreshLocalFromDisk();
     }
   });
   $('partyCampaignSelect').addEventListener('change', e => {

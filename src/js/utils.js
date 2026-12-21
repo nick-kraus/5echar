@@ -9,8 +9,6 @@ const escHtml = s =>
   }[c]));
 const deepClone = obj => (obj === undefined ? undefined : JSON.parse(JSON.stringify(obj)));
 
-/* Minimal, zero-dependency, XSS-safe Markdown renderer (escapes HTML first) */
-
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const toNum = (v, fallback = 0) => {
   if (v === '' || v === null || v === undefined || typeof v === 'boolean') return fallback;

@@ -1,23 +1,18 @@
-import {
-  ABILITIES, SKILLS, COMPANION_KINDS, APP_VERSION
-} from '../constants.js';
+import { ABILITIES, SKILLS } from '../constants.js';
 import { $, escHtml, fmtMod, toNum, toNullableNum, isPlainObject } from '../utils.js';
 import { renderMarkdown, renderMarkdownLine, toggleMarkdownTaskLine } from '../markdown.js';
-import {
-  computeStatusEffects, getXpProgress, computeTotalGp, applyDamageToHp, computeEffectiveHpMax
-} from '../rules.js';
+import { getXpProgress, computeTotalGp } from '../rules.js';
 import { computePreparedSummary, matchesSpellFilter, getAvailableCastSlots } from '../model.js';
 import { computeDerived } from '../derived.js';
 import {
   state, closeLiveEditors, expandedSpells, openSpellCastUpdaters, spellFilterState
 } from '../state.js';
 import {
-  setDirty, showNotice, hideNotice, showStartError, setActivePage,
-  applyLayoutMode, updateFileBadge, updateUndoRedoButtons, renderDetailImages,
-  closeGuideView, scheduleSessionPersist, persistSessionNow
+  setDirty, showNotice, showStartError, setActivePage,
+  applyLayoutMode, updateFileBadge, updateUndoRedoButtons, renderDetailImages
 } from './core.js';
 import {
-  rollD20Check, rollAttackRow, renderStatusUI, renderResources, renderResourcesEditor,
+  rollAttackRow, renderStatusUI, renderResources, renderResourcesEditor,
   renderModifiersStrip, renderModifiersEditor, renderStatBreakdown, closeStatBreakdown,
   setDiceDrawerOpen, setStatusModalOpen, setResourcesModalOpen, setModifiersModalOpen,
   closeRestModal, closeShareModal
@@ -1413,15 +1408,11 @@ function showStartScreen(openCreateForm = false) {
   document.title = 'D&D 5e Character Sheet';
 }
 
-/* -----------------------------------------------------------------------
-   7. FILE I/O: IN-PLACE SAVE (draw.io pattern) + DOWNLOAD COPY
-   ----------------------------------------------------------------------- */
-
 export {
-  buildStaticSheetLists, renderMirrorDiv, syncPrintMirrors, autoSizeLineInput,
+  buildStaticSheetLists, renderMirrorDiv, syncPrintMirrors,
   initMarkdownFields, renderAttacks, renderClassRows,
   buildSpellbookShell, renderSpellSlotPips, refreshOpenSpellCastBars,
-  updatePreparedSummaryUI, updateSpellFilterUI, renderPactMagicBar, castSpellAction,
+  updatePreparedSummaryUI, updateSpellFilterUI, renderPactMagicBar,
   renderSpellLevel, resetSpellUiState, renderAllSpellLevels,
   updateDerivedDOM, closeAllProfOverrides, closeHpHelper, closeAllInlineOverrides,
   populateSheetInputs, showSheetView, showStartScreen

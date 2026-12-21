@@ -94,7 +94,6 @@ function applySpeedModifiers(baseSpeedStr, speedMods) {
   }
   const match = raw.match(/^(-?\d+)\s*(.*)$/);
   const setMods = mods.filter(m => m && m.mode === 'set');
-  const addMods = mods.filter(m => m && m.mode !== 'set');
   if (!match && setMods.length === 0) {
     return {
       value: raw,
@@ -577,7 +576,7 @@ function rollDiceFormula(rawFormula, opts = {}) {
 
 export {
   getModifierTargetLabel, normalizeModifierEntry, makeUniqueModId,
-  formatModPartValue, applyModList, applySpeedModifiers,
+  applyModList, applySpeedModifiers,
   normalizeResourceEntry, makeUniqueResourceId, resetResourcesForRest,
   parseHitDicePool, formatHitDicePool, computeLongRestHitDiceRecovery,
   getXpProgress, computeTotalGp, applyDamageToHp, computeEffectiveHpMax,

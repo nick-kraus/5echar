@@ -13,14 +13,14 @@ import {
 } from '../state.js';
 import {
   setDirty, showNotice, hideNotice, showStartError, updateFileBadge, setActivePage,
-  persistSessionNow, clearSessionState, cancelHistoryTimer, flushHistoryCommit,
+  persistSessionNow, cancelHistoryTimer, flushHistoryCommit,
   ensureSessionTabId
 } from './core.js';
-import { showSheetView, showStartScreen, resetSpellUiState } from './sheet.js';
+import { showSheetView, resetSpellUiState } from './sheet.js';
 import { resetInventoryUiState } from './inventory-ui.js';
 import { saveCurrentCharacterToDropbox, saveCurrentCharacterToGDrive } from './cloud.js';
 import {
-  saveCurrentCharacterToCampaign, notifyLocalBinderCharacterUpdated,
+  saveCurrentCharacterToCampaign,
   renderPartySwitcherBar, renderReadOnlyBanner, restoreCampaignContextAfterSession
 } from './campaign.js';
 
@@ -229,7 +229,6 @@ async function saveInPlace() {
       } else {
         showNotice('Saved earlier version, but newer edits are still unsaved. Save again when ready.', 'warning');
       }
-      notifyLocalBinderCharacterUpdated();
       return;
     } catch (err) {
       console.warn('In-place write failed:', err);
@@ -274,7 +273,6 @@ async function saveInPlace() {
       } else {
         showNotice('Saved earlier version, but newer edits are still unsaved. Save again when ready.', 'warning');
       }
-      notifyLocalBinderCharacterUpdated();
       return;
     } catch (err) {
       if (err && err.name === 'AbortError') return;
@@ -302,9 +300,6 @@ function applyLoadedJson(rawText, handle, fileName, lastModified = 0, opts = {})
     state.currentCampaignId = opts.campaignId ? String(opts.campaignId) : '';
     state.currentCampaignVersion = Number(opts.campaignVersion) || 0;
     state.currentSheetReadOnly = Boolean(opts.readOnly);
-    if (!opts.preserveStoredHandle && !opts.campaignCharId) {
-      state.currentLocalBinderId = '';
-    }
     state.currentFileLastModified = Number(lastModified) || 0;
     if (state.currentFileHandle) {
       idbPutHandle(ensureSessionTabId(), state.currentFileHandle);
@@ -439,8 +434,8 @@ async function maybeLoadFromHash() {
    ----------------------------------------------------------------------- */
 
 export {
-  checkHandleForUpdates, maybeRestoreSession,
+  maybeRestoreSession,
   buildSerializedJson, downloadJsonCopy, downloadOfflineAppHtml,
-  saveInPlace, applyLoadedJson, openLegacyFileInput, openJsonFile,
+  saveInPlace, applyLoadedJson, openJsonFile,
   shareCharacterFileNative, maybeLoadFromHash
 };

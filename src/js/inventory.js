@@ -179,7 +179,7 @@ function formatInventorySummaryLines(items) {
 }
 
 export {
-  roundWeight, normalizeWeight, createDefaultInventory, normalizeInventoryItem,
+  normalizeWeight, createDefaultInventory, normalizeInventoryItem,
   normalizeInventory, makeUniqueItemId, formatWeight, computeInventorySummary,
   filterInventoryItems, hasPrintableInventory, formatInventorySummaryLines
 };
