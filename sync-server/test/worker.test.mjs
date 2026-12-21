@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
-import { handleRequest } from '../src/worker.js';
+import { handleRequest, generateReadableSignupCode, normalizeSignupCode } from '../src/worker.js';
+import { SIGNUP_WORDS, SIGNUP_WORD_COUNT } from '../src/signup-words.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationSql = fs.readFileSync(path.join(__dirname, '..', 'migrations', '0001_init.sql'), 'utf8');
@@ -162,6 +163,17 @@ test('DM signup codes, cross-DM campaign isolation, quotas, and kill switch', as
   });
   const adminToken = setup.json.token;
 
+  // Validate curated word list entropy and format
+  assert.equal(SIGNUP_WORDS.length, 1024);
+  assert.equal(new Set(SIGNUP_WORDS).size, 1024);
+  assert.ok(SIGNUP_WORDS.every(w => /^[a-z]{3,7}$/.test(w)));
+  assert.ok(SIGNUP_WORD_COUNT * Math.log2(SIGNUP_WORDS.length) >= 40);
+  const sampleCode = generateReadableSignupCode();
+  const sampleWords = sampleCode.split('-');
+  assert.equal(sampleWords.length, SIGNUP_WORD_COUNT);
+  assert.ok(sampleWords.every(w => SIGNUP_WORDS.includes(w)));
+  assert.equal(normalizeSignupCode(sampleCode.replace(/-/g, ' ').toUpperCase()), normalizeSignupCode(sampleCode));
+
   // Create a 2-use signup code and a single-use code to revoke
   const scRes = await req(env, 'POST', '/api/admin/signup-codes', {
     token: adminToken,
@@ -169,6 +181,10 @@ test('DM signup codes, cross-DM campaign isolation, quotas, and kill switch', as
   });
   assert.equal(scRes.status, 201);
   const signupCode = scRes.json.signupCode.code;
+  const scWords = signupCode.split('-');
+  assert.equal(scWords.length, 4);
+  assert.ok(scWords.every(w => SIGNUP_WORDS.includes(w)));
+  assert.equal(scRes.json.signupCode.codeHint, `${scWords[0]}-…-${scWords[3]}`);
 
   const revCodeRes = await req(env, 'POST', '/api/admin/signup-codes', {
     token: adminToken,
@@ -180,7 +196,7 @@ test('DM signup codes, cross-DM campaign isolation, quotas, and kill switch', as
   });
   assert.equal(badCodeReg.status, 403);
 
-  // Register Alice (with lowercase/no-dash code normalization) and Bob
+  // Register Alice (with lowercase/no-dash code normalization) and Bob (spaces & mixed case)
   const aliceReg = await req(env, 'POST', '/api/auth/register', {
     body: { signupCode: signupCode.toLowerCase().replace(/-/g, ''), username: 'dm_alice', displayName: 'Alice', passphrase: 'alice-password-123' }
   });
@@ -195,7 +211,7 @@ test('DM signup codes, cross-DM campaign isolation, quotas, and kill switch', as
   assert.equal(dupUser.status, 409);
 
   const bobReg = await req(env, 'POST', '/api/auth/register', {
-    body: { signupCode, username: 'dm_bob', displayName: 'Bob', passphrase: 'bob-password-123' }
+    body: { signupCode: signupCode.replace(/-/g, ' ').toUpperCase(), username: 'dm_bob', displayName: 'Bob', passphrase: 'bob-password-123' }
   });
   assert.equal(bobReg.status, 201);
   const bobToken = bobReg.json.token;

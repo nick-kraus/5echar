@@ -1,3 +1,5 @@
+import { SIGNUP_WORDS, SIGNUP_WORD_COUNT } from './signup-words.js';
+
 const FORMAT_ID = 'dnd5e-character-sheet';
 const API_VERSION = 2;
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -10,7 +12,6 @@ const AUTH_MAX_FAILURES = 10;
 const MAX_CAMPAIGNS_PER_DM = 10;
 const MAX_CHARS_PER_CAMPAIGN = 25;
 const USERNAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,31}$/;
-const SIGNUP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const DEFAULT_ALLOWED_ORIGINS = 'https://nick-kraus.github.io,http://localhost:8000';
 const VALID_VISIBILITIES = new Set(['full', 'summary', 'none']);
 const VALID_ADMIN_INVITE_ROLES = new Set(['dm', 'join', 'player', 'viewer']);
@@ -46,13 +47,13 @@ function randomToken(byteLen = 32) {
 }
 
 function generateReadableSignupCode() {
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  let chars = '';
-  for (let i = 0; i < bytes.length; i++) {
-    chars += SIGNUP_ALPHABET[bytes[i] % SIGNUP_ALPHABET.length];
+  const rand = new Uint16Array(SIGNUP_WORD_COUNT);
+  crypto.getRandomValues(rand);
+  const words = [];
+  for (let i = 0; i < SIGNUP_WORD_COUNT; i++) {
+    words.push(SIGNUP_WORDS[rand[i] & 0x3ff]);
   }
-  return `5EC-${chars.slice(0, 4)}-${chars.slice(4, 8)}`;
+  return words.join('-');
 }
 
 function normalizeSignupCode(raw) {
@@ -858,7 +859,10 @@ export async function handleRequest(request, env) {
       if (error) return error;
       const code = generateReadableSignupCode();
       const codeHash = await sha256Base64Url(normalizeSignupCode(code));
-      const codeHint = `${code.slice(0, 3)}-…-${code.slice(-4)}`;
+      const codeParts = code.split('-');
+      const codeHint = codeParts.length >= 2
+        ? `${codeParts[0]}-…-${codeParts[codeParts.length - 1]}`
+        : `${code.slice(0, 3)}-…-${code.slice(-4)}`;
       const label = String(data.label || 'DM Signup').trim().slice(0, 80) || 'DM Signup';
       const maxUses = data.maxUses === null || data.maxUses === undefined || data.maxUses === ''
         ? null
@@ -1402,6 +1406,8 @@ export async function handleRequest(request, env) {
     return errorResponse('Internal server error.', 500, corsHeaders);
   }
 }
+
+export { generateReadableSignupCode, normalizeSignupCode };
 
 export default {
   fetch: handleRequest

@@ -2339,12 +2339,12 @@ await test('Campaign helpers: URL normalization, #server= invites, token-free #p
   const directCharUrl = api.buildServerInviteUrl({ url: 'https://my-sync.workers.dev', token: 't1', campaignId: 'c1', charId: 'chr_9' }, 'file:///C:/sheet/5echar.html');
   assert.ok(directCharUrl.startsWith(api.PUBLIC_SHARE_URL + '#server='));
 
-  const signupFrag = api.encodeServerSignupFragment({ url: 'https://my-sync.workers.dev/', code: '5EC-AB23-CD45' });
+  const signupFrag = api.encodeServerSignupFragment({ url: 'https://my-sync.workers.dev/', code: 'amber-falcon-river-torch' });
   assert.ok(signupFrag.startsWith('#signup='));
-  assert.deepEqual(api.decodeServerSignupFragment(signupFrag), { url: 'https://my-sync.workers.dev', code: '5EC-AB23-CD45' });
+  assert.deepEqual(api.decodeServerSignupFragment(signupFrag), { url: 'https://my-sync.workers.dev', code: 'amber-falcon-river-torch' });
   assert.equal(api.decodeServerSignupFragment('#server=abc'), null);
   assert.equal(api.decodeServerSignupFragment('#signup=%%%'), null);
-  assert.ok(api.buildServerSignupUrl({ url: 'https://my-sync.workers.dev', code: '5EC-AB23-CD45' }, 'http://localhost:8000/').startsWith('http://localhost:8000/server.html#signup='));
+  assert.ok(api.buildServerSignupUrl({ url: 'https://my-sync.workers.dev', code: 'amber-falcon-river-torch' }, 'http://localhost:8000/').startsWith('http://localhost:8000/server.html#signup='));
 
   const resetFrag = api.encodePasswordResetFragment({ url: 'https://my-sync.workers.dev/', token: 'rst_123', username: 'dm_alice' });
   assert.ok(resetFrag.startsWith('#reset='));
