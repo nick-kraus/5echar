@@ -35,10 +35,16 @@ function base64UrlToBytes(b64u) {
   return out;
 }
 
+class ApiError extends Error {
+  constructor(message, status, extra = {}) {
+    super(message);
+    this.status = status;
+    this.extra = extra;
+  }
+}
+
 function randomId(prefix) {
-  const bytes = new Uint8Array(12);
-  crypto.getRandomValues(bytes);
-  return `${prefix}_${bytesToBase64Url(bytes)}`;
+  return `${prefix}_${randomToken(12)}`;
 }
 
 function randomToken(byteLen = 32) {
@@ -110,9 +116,7 @@ function toNum(v, fallback = 0) {
 }
 
 function toNullableNum(v) {
-  if (typeof v === 'boolean' || v === null || v === undefined || v === '') return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
+  return toNum(v, null);
 }
 
 function parseAllowedOrigins(env) {
@@ -149,34 +153,32 @@ function errorResponse(message, status, corsHeaders, extra = {}) {
   return jsonResponse({ error: message, ...extra }, status, corsHeaders);
 }
 
-async function readJsonBody(request, corsHeaders) {
+async function parseJsonBody(request) {
   const lenHeader = request.headers.get('Content-Length');
   if (lenHeader) {
     const n = Number(lenHeader);
     if (Number.isFinite(n) && n > MAX_BODY_BYTES) {
-      return { error: errorResponse('Request exceeds 1 MB limit.', 413, corsHeaders) };
+      throw new ApiError('Request exceeds 1 MB limit.', 413);
     }
   }
   let raw = '';
   try {
     raw = await request.text();
   } catch {
-    return { error: errorResponse('Could not read request body.', 400, corsHeaders) };
+    throw new ApiError('Could not read request body.', 400);
   }
-  const byteLen = encoder.encode(raw).length;
-  if (byteLen > MAX_BODY_BYTES) {
-    return { error: errorResponse('Request exceeds 1 MB limit.', 413, corsHeaders) };
+  if (encoder.encode(raw).length > MAX_BODY_BYTES) {
+    throw new ApiError('Request exceeds 1 MB limit.', 413);
   }
-  if (!raw.trim()) return { data: {} };
+  if (!raw.trim()) return {};
+  let parsed;
   try {
-    const parsed = JSON.parse(raw);
-    if (!isPlainObject(parsed)) {
-      return { error: errorResponse('JSON body must be an object.', 400, corsHeaders) };
-    }
-    return { data: parsed };
+    parsed = JSON.parse(raw);
   } catch {
-    return { error: errorResponse('Invalid JSON body.', 400, corsHeaders) };
+    throw new ApiError('Invalid JSON body.', 400);
   }
+  if (!isPlainObject(parsed)) throw new ApiError('JSON body must be an object.', 400);
+  return parsed;
 }
 
 function getClientIpKey(request) {
@@ -187,7 +189,7 @@ function getClientIpKey(request) {
   return 'unknown';
 }
 
-async function checkRateLimit(env, keys) {
+async function enforceRateLimit(env, keys, msg = 'Too many attempts.') {
   const now = Date.now();
   for (const key of keys) {
     const row = await env.DB.prepare(
@@ -195,10 +197,55 @@ async function checkRateLimit(env, keys) {
     ).bind(key).first();
     const lockedUntil = Number(row?.locked_until) || 0;
     if (lockedUntil > now) {
-      return { limited: true, retryAfterSec: Math.max(1, Math.ceil((lockedUntil - now) / 1000)) };
+      const retryAfterSec = Math.max(1, Math.ceil((lockedUntil - now) / 1000));
+      throw new ApiError(`${msg} Try again in ${retryAfterSec}s.`, 429, { retryAfterSec });
     }
   }
-  return { limited: false, retryAfterSec: 0 };
+}
+
+async function hashNewPassphrase(passphrase) {
+  const salt = new Uint8Array(16);
+  crypto.getRandomValues(salt);
+  const hashBytes = await derivePassphraseHash(passphrase, salt);
+  return { hashB64: bytesToBase64Url(hashBytes), saltB64: bytesToBase64Url(salt) };
+}
+
+async function verifyUserPassphrase(passphrase, user) {
+  const expected = base64UrlToBytes(user.password_hash);
+  const actual = await derivePassphraseHash(passphrase, base64UrlToBytes(user.password_salt));
+  return timingSafeEqualBytes(expected, actual);
+}
+
+async function issueRecoveryCode() {
+  const code = generateRecoveryCode();
+  const hash = await sha256Base64Url(normalizeSignupCode(code));
+  return { code, hash };
+}
+
+async function revokeUserTokens(env, userId, now = new Date().toISOString()) {
+  await env.DB.prepare(
+    `UPDATE tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
+  ).bind(now, userId).run();
+}
+
+function requirePassphrase(raw, msg = 'Passphrase must be at least 8 characters.') {
+  const passphrase = String(raw || '');
+  if (passphrase.length < 8) throw new ApiError(msg, 400);
+  return passphrase;
+}
+
+function requireAdmin(token) {
+  if (!isServerAdmin(token)) throw new ApiError('Server admin access required.', 403);
+}
+
+async function requireCampaign(env, cmpId) {
+  const campaign = await env.DB.prepare(`SELECT * FROM campaigns WHERE id = ?`).bind(cmpId).first();
+  if (!campaign) throw new ApiError('Campaign not found.', 404);
+  return campaign;
+}
+
+function requireCampaignManager(token, campaign) {
+  if (!isCampaignManager(token, campaign)) throw new ApiError('Campaign manager access required.', 403);
 }
 
 async function recordAuthFailure(env, keys) {
@@ -248,9 +295,9 @@ function isCampaignManager(token, campaign) {
 function validateUsername(raw) {
   const username = String(raw || '').trim();
   if (!USERNAME_RE.test(username)) {
-    return { error: 'Username must be 2-32 characters (letters, numbers, ".", "_", or "-").' };
+    throw new ApiError('Username must be 2-32 characters (letters, numbers, ".", "_", or "-").', 400);
   }
-  return { username };
+  return username;
 }
 
 function formatUser(row) {
@@ -301,14 +348,15 @@ function extractSummary(payload, clientSummary = null) {
     })
     .join(' / ');
 
+  const abilityMod = key => Math.floor((Math.min(30, Math.max(1, Math.round(toNum(ab[key], 10)))) - 10) / 2);
   const pbAuto = Math.min(6, Math.ceil(Math.min(20, totalLevel) / 4) + 1);
   const pb = toNullableNum(c.proficiencyBonusOverride) ?? pbAuto;
-  const dexMod = Math.floor((Math.min(30, Math.max(1, Math.round(toNum(ab.dex, 10)))) - 10) / 2);
-  const wisMod = Math.floor((Math.min(30, Math.max(1, Math.round(toNum(ab.wis, 10)))) - 10) / 2);
+  const dexMod = abilityMod('dex');
+  const wisMod = abilityMod('wis');
   const percRank = Math.round(toNum(skills.perception, 0));
   const percTotal = toNullableNum(skillOv.perception) ?? (wisMod + percRank * pb);
   const spellAb = ['int', 'wis', 'cha'].includes(sp.ability) ? sp.ability : 'int';
-  const spellAbMod = Math.floor((Math.min(30, Math.max(1, Math.round(toNum(ab[spellAb], 10)))) - 10) / 2);
+  const spellAbMod = abilityMod(spellAb);
   const hasSpells = Boolean(
     String(sp.className || '').trim()
     || (Array.isArray(sp.cantrips) && sp.cantrips.length > 0)
@@ -341,8 +389,8 @@ function extractSummary(payload, clientSummary = null) {
     classSummary: String(cs.classSummary || classSummary).slice(0, 120),
     totalLevel: Math.max(1, pickInt('totalLevel', totalLevel)),
     hpCurrent: pickInt('hpCurrent', Math.round(toNum(combat.hpCurrent, 0))),
-    hpMax: Math.max(0, pickInt('hpMax', Math.max(0, Math.round(toNum(combat.hpMax, 0))))),
-    hpTemp: Math.max(0, pickInt('hpTemp', Math.max(0, Math.round(toNum(combat.hpTemp, 0))))),
+    hpMax: Math.max(0, pickInt('hpMax', Math.round(toNum(combat.hpMax, 0)))),
+    hpTemp: Math.max(0, pickInt('hpTemp', Math.round(toNum(combat.hpTemp, 0)))),
     ac: pickInt('ac', Math.round(toNum(combat.ac, 10))),
     passivePerception: pickInt('passivePerception', 10 + percTotal),
     spellSaveDc: pickNullableInt('spellSaveDc', hasSpells ? (toNullableNum(sp.saveDcOverride) ?? (8 + pb + spellAbMod)) : null),
@@ -437,13 +485,30 @@ function formatCampaignRow(row, charCount = undefined) {
   return out;
 }
 
-function formatCharListItem(row, token, campaign) {
-  let summary = {};
+function parseSummaryJson(raw) {
   try {
-    summary = JSON.parse(row.summary_json || '{}');
+    return JSON.parse(raw || '{}');
   } catch {
-    summary = {};
+    return {};
   }
+}
+
+function formatTokenRow(t, extra = {}) {
+  return {
+    id: t.id,
+    role: t.role,
+    campaignId: t.campaign_id || '',
+    characterId: t.character_id || '',
+    label: t.label || '',
+    createdAt: t.created_at,
+    expiresAt: t.expires_at || '',
+    revokedAt: t.revoked_at || '',
+    ...extra
+  };
+}
+
+function formatCharListItem(row, token, campaign) {
+  const summary = parseSummaryJson(row.summary_json);
   const isMgr = isCampaignManager(token, campaign);
   const sameCampaign = token.campaign_id === row.campaign_id;
   const isOwner = token.role === 'player' && token.character_id === row.id;
@@ -470,6 +535,763 @@ function actorLabel(token, fallback = 'DM') {
   return token?.display_name || token?.username || token?.label || fallback;
 }
 
+async function issueSessionResponse(ctx, user, { status = 200, label = '', extra = {} } = {}) {
+  const tok = await createToken(ctx.env, {
+    role: user.role,
+    userId: user.id,
+    label: String(label || user.display_name || user.username).slice(0, 80),
+    ttlMs: SESSION_TTL_MS
+  });
+  return ctx.ok({
+    token: tok.token,
+    role: user.role,
+    tokenId: tok.id,
+    ...extra,
+    user: formatUser(user)
+  }, status);
+}
+
+function conflictResponse(currentVersion, updatedAt, updatedBy) {
+  throw new ApiError('This character was updated somewhere else.', 409, {
+    currentVersion,
+    updatedAt,
+    updatedBy: updatedBy || ''
+  });
+}
+
+async function handlePublicAuth(ctx) {
+  const { request, env, pathname, method, ok } = ctx;
+
+  if (method === 'GET' && pathname === '/api/health') {
+    const initialized = await isServerInitialized(env);
+    const signupsEnabled = initialized ? await areSignupsEnabled(env) : false;
+    return ok({ ok: true, initialized, signupsEnabled, apiVersion: API_VERSION });
+  }
+
+  if (method === 'POST' && pathname === '/api/setup') {
+    if (await isServerInitialized(env)) {
+      throw new ApiError('Server is already initialized. Sign in with your account.', 409);
+    }
+    const data = await parseJsonBody(request);
+    const username = validateUsername(data.username || 'admin');
+    const passphrase = requirePassphrase(data.passphrase);
+    const displayName = String(data.displayName || username).trim().slice(0, 80) || username;
+
+    // Atomic initialization lock prevents concurrent double-setup races.
+    const lockRes = await env.DB.prepare(
+      `INSERT OR IGNORE INTO server_meta (key, value) VALUES ('initialized', '1')`
+    ).run();
+    if (!lockRes?.meta?.changes) throw new ApiError('Server is already initialized.', 409);
+    await env.DB.prepare(
+      `INSERT OR REPLACE INTO server_meta (key, value) VALUES ('signups_enabled', '1')`
+    ).run();
+
+    const { hashB64, saltB64 } = await hashNewPassphrase(passphrase);
+    const recovery = await issueRecoveryCode();
+    const userId = randomId('usr');
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      `INSERT INTO users (id, username, display_name, password_hash, password_salt, recovery_code_hash, role, disabled_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'admin', NULL, ?)`
+    ).bind(userId, username, displayName, hashB64, saltB64, recovery.hash, now).run();
+
+    const user = { id: userId, username, display_name: displayName, role: 'admin', disabled_at: '', created_at: now };
+    return issueSessionResponse(ctx, user, { status: 201, label: displayName, extra: { recoveryCode: recovery.code } });
+  }
+
+  if (method === 'POST' && pathname === '/api/auth/register') {
+    if (!(await isServerInitialized(env))) throw new ApiError('Server has not been initialized yet.', 409);
+    const data = await parseJsonBody(request);
+    const ipKey = `ip:${getClientIpKey(request)}`;
+    const rawUser = String(data.username || '').trim().toLowerCase();
+    const rateKeys = rawUser ? [ipKey, `reg:${rawUser}`] : [ipKey];
+    await enforceRateLimit(env, rateKeys);
+    if (!(await areSignupsEnabled(env))) {
+      throw new ApiError('New DM signups are currently disabled on this server.', 403);
+    }
+    const username = validateUsername(data.username);
+    const passphrase = requirePassphrase(data.passphrase);
+    const normCode = normalizeSignupCode(data.signupCode);
+    if (!normCode) throw new ApiError('A signup code is required.', 400);
+
+    const codeHash = await sha256Base64Url(normCode);
+    const codeRow = await env.DB.prepare(
+      `SELECT id, max_uses, uses_count, revoked_at FROM signup_codes WHERE code_hash = ?`
+    ).bind(codeHash).first();
+    if (!codeRow || codeRow.revoked_at || (codeRow.max_uses !== null && Number(codeRow.uses_count) >= Number(codeRow.max_uses))) {
+      await recordAuthFailure(env, rateKeys);
+      throw new ApiError('Invalid, revoked, or exhausted signup code.', 403);
+    }
+
+    const existingUser = await env.DB.prepare(`SELECT id FROM users WHERE username = ?`).bind(username).first();
+    if (existingUser) throw new ApiError('That username is already taken.', 409);
+
+    const consume = await env.DB.prepare(
+      `UPDATE signup_codes
+       SET uses_count = uses_count + 1
+       WHERE id = ? AND revoked_at IS NULL AND (max_uses IS NULL OR uses_count < max_uses)`
+    ).bind(codeRow.id).run();
+    if (!consume?.meta?.changes) {
+      await recordAuthFailure(env, rateKeys);
+      throw new ApiError('Signup code has been revoked or reached its limit.', 403);
+    }
+
+    const displayName = String(data.displayName || username).trim().slice(0, 80) || username;
+    const { hashB64, saltB64 } = await hashNewPassphrase(passphrase);
+    const recovery = await issueRecoveryCode();
+    const userId = randomId('usr');
+    const now = new Date().toISOString();
+    try {
+      await env.DB.prepare(
+        `INSERT INTO users (id, username, display_name, password_hash, password_salt, recovery_code_hash, role, disabled_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'dm', NULL, ?)`
+      ).bind(userId, username, displayName, hashB64, saltB64, recovery.hash, now).run();
+    } catch (err) {
+      // Roll back consumed signup code count if username race occurred.
+      await env.DB.prepare(
+        `UPDATE signup_codes SET uses_count = MAX(0, uses_count - 1) WHERE id = ?`
+      ).bind(codeRow.id).run();
+      if (String(err?.message || '').toLowerCase().includes('unique')) {
+        throw new ApiError('That username is already taken.', 409);
+      }
+      throw err;
+    }
+
+    await clearAuthFailures(env, [`reg:${username.toLowerCase()}`]);
+    const user = { id: userId, username, display_name: displayName, role: 'dm', disabled_at: '', created_at: now };
+    return issueSessionResponse(ctx, user, { status: 201, label: displayName, extra: { recoveryCode: recovery.code } });
+  }
+
+  if (method === 'POST' && pathname === '/api/auth/login') {
+    if (!(await isServerInitialized(env))) throw new ApiError('Server has not been initialized yet.', 409);
+    const data = await parseJsonBody(request);
+    const username = String(data.username || '').trim();
+    const passphrase = String(data.passphrase || '');
+    if (!username || !passphrase) throw new ApiError('Username and passphrase are required.', 400);
+    const ipKey = `ip:${getClientIpKey(request)}`;
+    const userKey = `user:${username.toLowerCase()}`;
+    await enforceRateLimit(env, [ipKey, userKey], 'Too many failed attempts.');
+
+    const user = await env.DB.prepare(`SELECT * FROM users WHERE username = ?`).bind(username).first();
+    if (!user) {
+      await derivePassphraseHash(passphrase, DUMMY_SALT);
+      await recordAuthFailure(env, [ipKey, userKey]);
+      throw new ApiError('Invalid username or passphrase.', 401);
+    }
+    if (!(await verifyUserPassphrase(passphrase, user))) {
+      await recordAuthFailure(env, [ipKey, userKey]);
+      throw new ApiError('Invalid username or passphrase.', 401);
+    }
+    if (user.disabled_at) throw new ApiError('This account has been disabled by the server admin.', 403);
+
+    await clearAuthFailures(env, [userKey]);
+    return issueSessionResponse(ctx, user, { label: data.label });
+  }
+
+  if (method === 'POST' && pathname === '/api/auth/reset') {
+    const data = await parseJsonBody(request);
+    const ipKey = `ip:${getClientIpKey(request)}`;
+    const rawResetToken = String(data.token || '').trim();
+    const rawRecoveryCode = String(data.recoveryCode || '').trim();
+    const rawUsername = String(data.username || '').trim();
+    const passphrase = requirePassphrase(data.passphrase, 'New passphrase must be at least 8 characters.');
+
+    let user = null;
+    let nextRecoveryCode = null;
+    let clearKeys = [];
+
+    if (rawRecoveryCode) {
+      const userKey = rawUsername ? `user:${rawUsername.toLowerCase()}` : '';
+      const rateKeys = userKey ? [ipKey, userKey] : [ipKey];
+      await enforceRateLimit(env, rateKeys);
+      if (!rawUsername) throw new ApiError('Username is required.', 400);
+      const normRecovery = normalizeSignupCode(rawRecoveryCode);
+      if (!normRecovery) throw new ApiError('Recovery code is required.', 400);
+
+      const recoveryHash = await sha256Base64Url(normRecovery);
+      user = await env.DB.prepare(`SELECT * FROM users WHERE username = ?`).bind(rawUsername).first();
+      const storedBytes = user?.recovery_code_hash ? encoder.encode(String(user.recovery_code_hash)) : encoder.encode('0'.repeat(43));
+      const matched = Boolean(user?.recovery_code_hash) && timingSafeEqualBytes(storedBytes, encoder.encode(recoveryHash));
+      if (!matched) {
+        await recordAuthFailure(env, rateKeys);
+        throw new ApiError('Invalid username or recovery code.', 401);
+      }
+
+      const { hashB64, saltB64 } = await hashNewPassphrase(passphrase);
+      const nextRecovery = await issueRecoveryCode();
+      const upd = await env.DB.prepare(
+        `UPDATE users
+         SET password_hash = ?, password_salt = ?, recovery_code_hash = ?
+         WHERE id = ? AND recovery_code_hash = ?`
+      ).bind(hashB64, saltB64, nextRecovery.hash, user.id, user.recovery_code_hash).run();
+      if (!upd?.meta?.changes) {
+        await recordAuthFailure(env, rateKeys);
+        throw new ApiError('Invalid username or recovery code.', 401);
+      }
+      nextRecoveryCode = nextRecovery.code;
+      clearKeys = userKey ? [userKey] : [];
+    } else {
+      await enforceRateLimit(env, [ipKey]);
+      if (!rawResetToken) throw new ApiError('Reset token or recovery code is required.', 400);
+
+      const resetHash = await sha256Base64Url(rawResetToken);
+      const resetRow = await env.DB.prepare(
+        `SELECT id, user_id, expires_at FROM tokens WHERE token_hash = ? AND role = 'reset' AND revoked_at IS NULL`
+      ).bind(resetHash).first();
+      if (!resetRow || !resetRow.user_id || (resetRow.expires_at && Date.parse(resetRow.expires_at) <= Date.now())) {
+        await recordAuthFailure(env, [ipKey]);
+        throw new ApiError('Invalid or expired password reset link.', 401);
+      }
+      user = await env.DB.prepare(`SELECT * FROM users WHERE id = ?`).bind(resetRow.user_id).first();
+      if (!user) throw new ApiError('User not found.', 404);
+
+      const { hashB64, saltB64 } = await hashNewPassphrase(passphrase);
+      await env.DB.prepare(
+        `UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?`
+      ).bind(hashB64, saltB64, user.id).run();
+    }
+
+    await revokeUserTokens(env, user.id);
+    if (clearKeys.length) await clearAuthFailures(env, clearKeys);
+    const extra = nextRecoveryCode ? { recoveryCode: nextRecoveryCode } : {};
+    if (user.disabled_at) {
+      return ok({
+        ok: true,
+        disabled: true,
+        ...extra,
+        message: 'Passphrase updated, but this account is currently disabled.'
+      });
+    }
+    return issueSessionResponse(ctx, user, { extra });
+  }
+
+  return null;
+}
+
+async function handleAdmin(ctx) {
+  const { request, env, pathname, method, ok, token } = ctx;
+
+  if (pathname === '/api/admin/overview' && method === 'GET') {
+    requireAdmin(token);
+    const [cmpRows, userRows, codeRows, tokRows] = await Promise.all([
+      env.DB.prepare(
+        `SELECT c.*, u.username AS owner_username, u.display_name AS owner_display_name,
+                (SELECT COUNT(*) FROM characters ch WHERE ch.campaign_id = c.id) AS char_count,
+                (SELECT COALESCE(SUM(LENGTH(ch.payload_json)), 0) FROM characters ch WHERE ch.campaign_id = c.id) AS payload_bytes,
+                (SELECT COUNT(*) FROM tokens t WHERE t.campaign_id = c.id AND t.revoked_at IS NULL AND t.role != 'reset') AS active_invite_count,
+                (SELECT COUNT(*) FROM tokens t WHERE t.campaign_id = c.id AND t.role = 'dm' AND t.revoked_at IS NULL) AS dm_count
+         FROM campaigns c
+         LEFT JOIN users u ON u.id = c.owner_user_id
+         ORDER BY c.updated_at DESC, c.name ASC`
+      ).all(),
+      env.DB.prepare(
+        `SELECT u.id, u.username, u.display_name, u.role, u.disabled_at, u.created_at,
+                (SELECT COUNT(*) FROM campaigns c WHERE c.owner_user_id = u.id) AS campaign_count
+         FROM users u
+         ORDER BY (u.role = 'admin') DESC, u.created_at ASC`
+      ).all(),
+      env.DB.prepare(
+        `SELECT id, code_hint, label, max_uses, uses_count, created_at, revoked_at
+         FROM signup_codes
+         ORDER BY (revoked_at IS NOT NULL) ASC, created_at DESC`
+      ).all(),
+      env.DB.prepare(
+        `SELECT t.id, t.role, t.user_id, t.campaign_id, t.character_id, t.label, t.created_at, t.expires_at, t.revoked_at,
+                c.name AS campaign_name, u.username AS owner_username
+         FROM tokens t
+         LEFT JOIN campaigns c ON c.id = t.campaign_id
+         LEFT JOIN users u ON u.id = t.user_id
+         ORDER BY (t.revoked_at IS NOT NULL) ASC, t.created_at DESC`
+      ).all()
+    ]);
+
+    const campaigns = (cmpRows.results || []).map(r => ({
+      ...formatCampaignRow(r, r.char_count),
+      payloadBytes: Number(r.payload_bytes) || 0,
+      activeInviteCount: Number(r.active_invite_count) || 0,
+      dmCount: Number(r.dm_count) || 0
+    }));
+    const users = (userRows.results || []).map(u => ({
+      ...formatUser(u),
+      campaignCount: Number(u.campaign_count) || 0,
+      isCurrent: u.id === token.user_id
+    }));
+    const signupCodes = (codeRows.results || []).map(s => ({
+      id: s.id,
+      codeHint: s.code_hint || '',
+      label: s.label || '',
+      maxUses: s.max_uses === null || s.max_uses === undefined ? null : Number(s.max_uses),
+      usesCount: Number(s.uses_count) || 0,
+      createdAt: s.created_at,
+      revokedAt: s.revoked_at || ''
+    }));
+    const tokens = (tokRows.results || []).map(t => formatTokenRow(t, {
+      userId: t.user_id || '',
+      username: t.owner_username || '',
+      campaignName: t.campaign_name || '',
+      isCurrent: t.id === token.id
+    }));
+    const stats = {
+      campaignCount: campaigns.length,
+      userCount: users.length,
+      characterCount: campaigns.reduce((sum, c) => sum + c.characterCount, 0),
+      activeTokenCount: tokens.filter(t => !t.revokedAt && (!t.expiresAt || Date.parse(t.expiresAt) > Date.now())).length,
+      totalPayloadBytes: campaigns.reduce((sum, c) => sum + c.payloadBytes, 0)
+    };
+    const signupsEnabled = await areSignupsEnabled(env);
+    return ok({ stats, settings: { signupsEnabled }, campaigns, users, signupCodes, tokens });
+  }
+
+  if (pathname === '/api/admin/settings' && method === 'PATCH') {
+    requireAdmin(token);
+    const data = await parseJsonBody(request);
+    if (data.signupsEnabled !== undefined) {
+      await env.DB.prepare(
+        `INSERT OR REPLACE INTO server_meta (key, value) VALUES ('signups_enabled', ?)`
+      ).bind(data.signupsEnabled ? '1' : '0').run();
+    }
+    return ok({ settings: { signupsEnabled: await areSignupsEnabled(env) } });
+  }
+
+  if (pathname === '/api/admin/signup-codes' && method === 'POST') {
+    requireAdmin(token);
+    const data = await parseJsonBody(request);
+    const code = generateReadableSignupCode();
+    const codeHash = await sha256Base64Url(normalizeSignupCode(code));
+    const codeParts = code.split('-');
+    const codeHint = codeParts.length >= 2
+      ? `${codeParts[0]}-…-${codeParts[codeParts.length - 1]}`
+      : `${code.slice(0, 3)}-…-${code.slice(-4)}`;
+    const label = String(data.label || 'DM Signup').trim().slice(0, 80) || 'DM Signup';
+    const maxUses = data.maxUses === null || data.maxUses === undefined || data.maxUses === ''
+      ? null
+      : Math.max(1, Math.min(1000, Math.round(Number(data.maxUses))));
+    if (maxUses !== null && !Number.isFinite(maxUses)) throw new ApiError('Invalid maxUses value.', 400);
+    const id = randomId('sgc');
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      `INSERT INTO signup_codes (id, code_hash, code_hint, label, max_uses, uses_count, created_by_user_id, created_at, revoked_at)
+       VALUES (?, ?, ?, ?, ?, 0, ?, ?, NULL)`
+    ).bind(id, codeHash, codeHint, label, maxUses, token.user_id || null, now).run();
+    return ok({
+      signupCode: { id, code, codeHint, label, maxUses, usesCount: 0, createdAt: now, revokedAt: '' }
+    }, 201);
+  }
+
+  const codeDelMatch = pathname.match(/^\/api\/admin\/signup-codes\/([^/]+)$/);
+  if (codeDelMatch && method === 'DELETE') {
+    requireAdmin(token);
+    const codeId = decodeURIComponent(codeDelMatch[1]);
+    const now = new Date().toISOString();
+    const upd = await env.DB.prepare(
+      `UPDATE signup_codes SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`
+    ).bind(now, codeId).run();
+    if (!upd?.meta?.changes) throw new ApiError('Signup code not found or already revoked.', 404);
+    return ok({ ok: true, revokedAt: now });
+  }
+
+  const userResetMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/reset-token$/);
+  if (userResetMatch && method === 'POST') {
+    requireAdmin(token);
+    const targetUserId = decodeURIComponent(userResetMatch[1]);
+    const user = await env.DB.prepare(`SELECT id, username, display_name FROM users WHERE id = ?`).bind(targetUserId).first();
+    if (!user) throw new ApiError('User not found.', 404);
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      `UPDATE tokens SET revoked_at = ? WHERE user_id = ? AND role = 'reset' AND revoked_at IS NULL`
+    ).bind(now, targetUserId).run();
+    const created = await createToken(env, {
+      role: 'reset',
+      userId: targetUserId,
+      label: `Password Reset (${user.username})`,
+      ttlMs: RESET_TTL_MS
+    });
+    return ok({
+      reset: { id: created.id, token: created.token, username: user.username, expiresAt: created.expiresAt }
+    }, 201);
+  }
+
+  const adminUserMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
+  if (adminUserMatch && (method === 'PATCH' || method === 'DELETE')) {
+    requireAdmin(token);
+    const targetUserId = decodeURIComponent(adminUserMatch[1]);
+    const user = await env.DB.prepare(`SELECT * FROM users WHERE id = ?`).bind(targetUserId).first();
+    if (!user) throw new ApiError('User not found.', 404);
+
+    if (method === 'PATCH') {
+      const data = await parseJsonBody(request);
+      if (targetUserId === token.user_id && data.disabled) {
+        throw new ApiError('Cannot disable your own admin account.', 400);
+      }
+      const now = new Date().toISOString();
+      const disabledAt = data.disabled ? now : null;
+      await env.DB.prepare(`UPDATE users SET disabled_at = ? WHERE id = ?`).bind(disabledAt, targetUserId).run();
+      if (disabledAt) await revokeUserTokens(env, targetUserId, now);
+      const updated = await env.DB.prepare(`SELECT * FROM users WHERE id = ?`).bind(targetUserId).first();
+      return ok({ user: formatUser(updated) });
+    }
+
+    if (targetUserId === token.user_id) throw new ApiError('Cannot delete your own admin account.', 400);
+    await env.DB.prepare(`DELETE FROM users WHERE id = ?`).bind(targetUserId).run();
+    return ok({ ok: true });
+  }
+
+  return null;
+}
+
+async function handleCampaigns(ctx) {
+  const { request, env, pathname, method, ok, token } = ctx;
+
+  if (method === 'GET' && pathname === '/api/campaigns') {
+    if (isServerAdmin(token) || isDmAccount(token)) {
+      const whereClause = isServerAdmin(token) ? '' : 'WHERE c.owner_user_id = ?';
+      const stmt = env.DB.prepare(
+        `SELECT c.*, u.username AS owner_username, u.display_name AS owner_display_name, COUNT(ch.id) AS char_count
+         FROM campaigns c
+         LEFT JOIN users u ON u.id = c.owner_user_id
+         LEFT JOIN characters ch ON ch.campaign_id = c.id
+         ${whereClause}
+         GROUP BY c.id
+         ORDER BY c.updated_at DESC, c.name ASC`
+      );
+      const rows = isServerAdmin(token) ? await stmt.all() : await stmt.bind(token.user_id).all();
+      return ok({ campaigns: (rows.results || []).map(r => formatCampaignRow(r, r.char_count)) });
+    }
+    if (!token.campaign_id) return ok({ campaigns: [] });
+    // Scoped tokens omit the users JOIN so ownerUsername/ownerDisplayName stay private.
+    const row = await env.DB.prepare(
+      `SELECT c.*, COUNT(ch.id) AS char_count
+       FROM campaigns c
+       LEFT JOIN characters ch ON ch.campaign_id = c.id
+       WHERE c.id = ?
+       GROUP BY c.id`
+    ).bind(token.campaign_id).first();
+    return ok({ campaigns: row ? [formatCampaignRow(row, row.char_count)] : [] });
+  }
+
+  if (method === 'POST' && pathname === '/api/campaigns') {
+    if (!isServerAdmin(token) && !isDmAccount(token)) {
+      throw new ApiError('Sign in with a DM or admin account to create a campaign.', 403);
+    }
+    const data = await parseJsonBody(request);
+    if (!isServerAdmin(token)) {
+      const cntRow = await env.DB.prepare(
+        `SELECT COUNT(*) AS cnt FROM campaigns WHERE owner_user_id = ?`
+      ).bind(token.user_id).first();
+      if ((Number(cntRow?.cnt) || 0) >= MAX_CAMPAIGNS_PER_DM) {
+        throw new ApiError(`Campaign limit reached (max ${MAX_CAMPAIGNS_PER_DM} per DM).`, 403);
+      }
+    }
+    const name = String(data.name || '').trim().slice(0, 120);
+    if (!name) throw new ApiError('Campaign name is required.', 400);
+    const partyVisibility = VALID_VISIBILITIES.has(data.partyVisibility) ? data.partyVisibility : 'full';
+    const allowPlayerCreate = data.allowPlayerCreate === undefined ? 1 : (data.allowPlayerCreate ? 1 : 0);
+    const id = randomId('cmp');
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      `INSERT INTO campaigns (id, name, owner_user_id, party_visibility, allow_player_create, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).bind(id, name, token.user_id || null, partyVisibility, allowPlayerCreate, now, now).run();
+    return ok({
+      campaign: {
+        id,
+        name,
+        ownerUserId: token.user_id || '',
+        ownerUsername: token.username || '',
+        ownerDisplayName: token.display_name || token.username || '',
+        partyVisibility,
+        allowPlayerCreate: Boolean(allowPlayerCreate),
+        createdAt: now,
+        updatedAt: now,
+        characterCount: 0
+      }
+    }, 201);
+  }
+
+  const cmpMatch = pathname.match(/^\/api\/campaigns\/([^/]+)$/);
+  if (cmpMatch && (method === 'PATCH' || method === 'DELETE')) {
+    const cmpId = decodeURIComponent(cmpMatch[1]);
+    const existing = await requireCampaign(env, cmpId);
+
+    if (method === 'PATCH') {
+      requireCampaignManager(token, existing);
+      const data = await parseJsonBody(request);
+      const name = data.name !== undefined ? String(data.name || '').trim().slice(0, 120) : existing.name;
+      if (!name) throw new ApiError('Campaign name cannot be empty.', 400);
+      const partyVisibility = data.partyVisibility !== undefined
+        ? (VALID_VISIBILITIES.has(data.partyVisibility) ? data.partyVisibility : null)
+        : existing.party_visibility;
+      if (!partyVisibility) throw new ApiError('Invalid partyVisibility.', 400);
+      const allowPlayerCreate = data.allowPlayerCreate !== undefined
+        ? (data.allowPlayerCreate ? 1 : 0)
+        : existing.allow_player_create;
+      const now = new Date().toISOString();
+      await env.DB.prepare(
+        `UPDATE campaigns SET name = ?, party_visibility = ?, allow_player_create = ?, updated_at = ?
+         WHERE id = ?`
+      ).bind(name, partyVisibility, allowPlayerCreate, now, cmpId).run();
+      const updated = await env.DB.prepare(`SELECT * FROM campaigns WHERE id = ?`).bind(cmpId).first();
+      return ok({ campaign: formatCampaignRow(updated) });
+    }
+
+    const canDelete = isServerAdmin(token) || (isDmAccount(token) && existing.owner_user_id === token.user_id);
+    if (!canDelete) {
+      throw new ApiError('Only the campaign owner or server admin can delete this campaign.', 403);
+    }
+    await env.DB.prepare(`DELETE FROM campaigns WHERE id = ?`).bind(cmpId).run();
+    return ok({ ok: true });
+  }
+
+  return null;
+}
+
+async function handleCharacters(ctx) {
+  const { request, env, pathname, method, ok, token } = ctx;
+
+  const cmpCharsMatch = pathname.match(/^\/api\/campaigns\/([^/]+)\/characters$/);
+  if (cmpCharsMatch && (method === 'GET' || method === 'POST')) {
+    const cmpId = decodeURIComponent(cmpCharsMatch[1]);
+    const campaign = await requireCampaign(env, cmpId);
+    const isMgr = isCampaignManager(token, campaign);
+    if (!isMgr && token.campaign_id !== cmpId) {
+      throw new ApiError('Not authorized for this campaign.', 403);
+    }
+
+    if (method === 'GET') {
+      const hideOthers = !isMgr && token.role !== 'viewer' && campaign.party_visibility === 'none';
+      if (hideOthers && token.role !== 'player') {
+        return ok({ campaign: formatCampaignRow(campaign), characters: [] });
+      }
+      const sql = `SELECT ch.id, ch.campaign_id, ch.name, ch.player_name, ch.summary_json, ch.version, ch.updated_at, ch.updated_by,
+                          c.party_visibility
+                   FROM characters ch
+                   JOIN campaigns c ON c.id = ch.campaign_id
+                   WHERE ch.campaign_id = ?${hideOthers ? ' AND ch.id = ?' : ''}
+                   ORDER BY ch.name COLLATE NOCASE ASC`;
+      const stmt = env.DB.prepare(sql);
+      const rows = hideOthers ? await stmt.bind(cmpId, token.character_id || '').all() : await stmt.bind(cmpId).all();
+      return ok({
+        campaign: formatCampaignRow(campaign),
+        characters: (rows.results || []).map(r => formatCharListItem(r, token, campaign))
+      });
+    }
+
+    if (!isMgr) {
+      if (token.role !== 'join') {
+        throw new ApiError('Only the DM or a campaign join invite can add a character.', 403);
+      }
+      if (!campaign.allow_player_create) {
+        throw new ApiError('The DM has disabled new players joining this campaign.', 403);
+      }
+    }
+    if (!isServerAdmin(token)) {
+      const cntRow = await env.DB.prepare(
+        `SELECT COUNT(*) AS cnt FROM characters WHERE campaign_id = ?`
+      ).bind(cmpId).first();
+      if ((Number(cntRow?.cnt) || 0) >= MAX_CHARS_PER_CAMPAIGN) {
+        throw new ApiError(`Character limit reached (max ${MAX_CHARS_PER_CAMPAIGN} per campaign).`, 403);
+      }
+    }
+    const data = await parseJsonBody(request);
+    const vErr = validateCharacterPayload(data.payload);
+    if (vErr) throw new ApiError(vErr, 400);
+
+    const summary = extractSummary(data.payload, data.summary);
+    const id = randomId('chr');
+    const now = new Date().toISOString();
+    const updatedBy = isMgr
+      ? actorLabel(token, isServerAdmin(token) ? 'Admin' : 'DM')
+      : (summary.playerName || summary.name);
+    await env.DB.prepare(
+      `INSERT INTO characters (id, campaign_id, name, player_name, summary_json, payload_json, version, updated_at, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`
+    ).bind(
+      id, cmpId, summary.name, summary.playerName,
+      JSON.stringify(summary), JSON.stringify(data.payload), now, updatedBy
+    ).run();
+    await env.DB.prepare(`UPDATE campaigns SET updated_at = ? WHERE id = ?`).bind(now, cmpId).run();
+
+    let playerToken = null;
+    if (token.role === 'join') {
+      const minted = await createToken(env, {
+        role: 'player',
+        campaignId: cmpId,
+        characterId: id,
+        label: summary.playerName ? `${summary.name} (${summary.playerName})` : summary.name
+      });
+      playerToken = minted.token;
+    }
+    return ok({
+      character: {
+        id,
+        campaignId: cmpId,
+        name: summary.name,
+        playerName: summary.playerName,
+        version: 1,
+        updatedAt: now,
+        updatedBy,
+        canEdit: true,
+        canViewSheet: true,
+        summary
+      },
+      playerToken
+    }, 201);
+  }
+
+  const charMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
+  if (charMatch && (method === 'GET' || method === 'PUT' || method === 'DELETE')) {
+    const charId = decodeURIComponent(charMatch[1]);
+    const row = await env.DB.prepare(
+      `SELECT ch.*, c.party_visibility, c.owner_user_id
+       FROM characters ch
+       JOIN campaigns c ON c.id = ch.campaign_id
+       WHERE ch.id = ?`
+    ).bind(charId).first();
+    if (!row) throw new ApiError('Character not found.', 404);
+
+    const cmpObj = { id: row.campaign_id, owner_user_id: row.owner_user_id };
+    const isMgr = isCampaignManager(token, cmpObj);
+    const isOwner = token.role === 'player' && token.character_id === row.id;
+    const sameCampaign = token.campaign_id === row.campaign_id;
+
+    if (method === 'GET') {
+      const canView = isMgr
+        || (token.role === 'viewer' && sameCampaign)
+        || isOwner
+        || (sameCampaign && row.party_visibility === 'full' && (token.role === 'player' || token.role === 'join'));
+      if (!canView) throw new ApiError('You do not have permission to open this full character sheet.', 403);
+      let payload;
+      try {
+        payload = JSON.parse(row.payload_json);
+      } catch {
+        throw new ApiError('Stored character payload is corrupted.', 500);
+      }
+      const { canViewSheet: _, ...charMeta } = formatCharListItem(row, token, cmpObj);
+      return ok({ ...charMeta, payload });
+    }
+
+    if (method === 'PUT') {
+      if (!isMgr && !isOwner) {
+        throw new ApiError('Read-only access: you cannot edit this character.', 403);
+      }
+      const data = await parseJsonBody(request);
+      const vErr = validateCharacterPayload(data.payload);
+      if (vErr) throw new ApiError(vErr, 400);
+
+      const currentVer = Number(row.version) || 1;
+      const expectedVer = data.expectedVersion !== undefined ? Number(data.expectedVersion) : currentVer;
+      if (!Number.isInteger(expectedVer) || expectedVer !== currentVer) {
+        conflictResponse(currentVer, row.updated_at, row.updated_by);
+      }
+
+      const summary = extractSummary(data.payload, data.summary);
+      const now = new Date().toISOString();
+      const updatedBy = isMgr
+        ? actorLabel(token, isServerAdmin(token) ? 'Admin' : 'DM')
+        : (summary.playerName || token.label || summary.name);
+      const upd = await env.DB.prepare(
+        `UPDATE characters
+         SET name = ?, player_name = ?, summary_json = ?, payload_json = ?,
+             version = version + 1, updated_at = ?, updated_by = ?
+         WHERE id = ? AND version = ?`
+      ).bind(
+        summary.name, summary.playerName, JSON.stringify(summary), JSON.stringify(data.payload),
+        now, updatedBy, charId, currentVer
+      ).run();
+
+      if (!upd?.meta?.changes) {
+        const latest = await env.DB.prepare(
+          `SELECT version, updated_at, updated_by FROM characters WHERE id = ?`
+        ).bind(charId).first();
+        conflictResponse(Number(latest?.version) || currentVer + 1, latest?.updated_at || now, latest?.updated_by);
+      }
+      await env.DB.prepare(`UPDATE campaigns SET updated_at = ? WHERE id = ?`).bind(now, row.campaign_id).run();
+      return ok({ id: charId, campaignId: row.campaign_id, version: currentVer + 1, updatedAt: now, updatedBy, summary });
+    }
+
+    requireCampaignManager(token, cmpObj);
+    await env.DB.prepare(`DELETE FROM characters WHERE id = ?`).bind(charId).run();
+    return ok({ ok: true });
+  }
+
+  return null;
+}
+
+async function handleInvites(ctx) {
+  const { request, env, pathname, method, ok, token } = ctx;
+
+  const invListMatch = pathname.match(/^\/api\/campaigns\/([^/]+)\/invites$/);
+  if (invListMatch && (method === 'GET' || method === 'POST')) {
+    const cmpId = decodeURIComponent(invListMatch[1]);
+    const campaign = await requireCampaign(env, cmpId);
+    requireCampaignManager(token, campaign);
+
+    if (method === 'GET') {
+      const roleFilter = isServerAdmin(token) ? `role != 'reset'` : `role IN ('join', 'player', 'viewer')`;
+      const rows = await env.DB.prepare(
+        `SELECT id, role, campaign_id, character_id, label, created_at, expires_at, revoked_at
+         FROM tokens WHERE campaign_id = ? AND ${roleFilter}
+         ORDER BY created_at DESC`
+      ).bind(cmpId).all();
+      return ok({ invites: (rows.results || []).map(r => formatTokenRow(r)) });
+    }
+
+    const data = await parseJsonBody(request);
+    const requestedRole = String(data.role || 'join');
+    if (requestedRole === 'dm' && !isServerAdmin(token)) {
+      throw new ApiError('Only the server admin can create scoped DM links.', 403);
+    }
+    const allowedRoles = isServerAdmin(token) ? VALID_ADMIN_INVITE_ROLES : VALID_DM_INVITE_ROLES;
+    if (!allowedRoles.has(requestedRole)) throw new ApiError('Invalid invite role.', 400);
+
+    let characterId = null;
+    if (requestedRole === 'player') {
+      characterId = String(data.characterId || '').trim() || null;
+      if (!characterId) throw new ApiError('characterId is required for player invites.', 400);
+      const ch = await env.DB.prepare(
+        `SELECT id FROM characters WHERE id = ? AND campaign_id = ?`
+      ).bind(characterId, cmpId).first();
+      if (!ch) throw new ApiError('Character not found in this campaign.', 404);
+    }
+    const defaultLabels = {
+      dm: 'Campaign DM Link',
+      join: 'Campaign Join Link',
+      viewer: 'Party Viewer Link',
+      player: 'Player Link'
+    };
+    const label = String(data.label || defaultLabels[requestedRole]).slice(0, 100);
+    const created = await createToken(env, { role: requestedRole, campaignId: cmpId, characterId, label });
+    return ok({ invite: created }, 201);
+  }
+
+  const invDelMatch = pathname.match(/^\/api\/invites\/([^/]+)$/);
+  if (invDelMatch && method === 'DELETE') {
+    const tokId = decodeURIComponent(invDelMatch[1]);
+    if (tokId === token.id) {
+      throw new ApiError('Cannot revoke your active session token. Use Sign Out instead.', 400);
+    }
+    const target = await env.DB.prepare(
+      `SELECT t.id, t.role, t.campaign_id, t.revoked_at, c.owner_user_id
+       FROM tokens t
+       LEFT JOIN campaigns c ON c.id = t.campaign_id
+       WHERE t.id = ?`
+    ).bind(tokId).first();
+    if (!target || target.revoked_at) {
+      throw new ApiError('Invite or session not found or already revoked.', 404);
+    }
+    const canRevoke = isServerAdmin(token)
+      || (VALID_DM_INVITE_ROLES.has(target.role) && target.campaign_id && isCampaignManager(token, { id: target.campaign_id, owner_user_id: target.owner_user_id }));
+    if (!canRevoke) throw new ApiError('Not authorized to revoke this token.', 403);
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      `UPDATE tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`
+    ).bind(now, tokId).run();
+    return ok({ ok: true, revokedAt: now });
+  }
+
+  return null;
+}
+
 export async function handleRequest(request, env) {
   const corsHeaders = buildCorsHeaders(request, env);
   if (request.method === 'OPTIONS') {
@@ -483,1041 +1305,86 @@ export async function handleRequest(request, env) {
     return errorResponse('Invalid URL.', 400, corsHeaders);
   }
 
-  const pathname = url.pathname.replace(/\/+$/, '') || '/';
-  const method = request.method.toUpperCase();
+  const ctx = {
+    request,
+    env,
+    url,
+    pathname: url.pathname.replace(/\/+$/, '') || '/',
+    method: request.method.toUpperCase(),
+    corsHeaders,
+    ok: (data, status = 200) => jsonResponse(data, status, corsHeaders),
+    token: null
+  };
 
   try {
-    // GET /api/health
-    if (method === 'GET' && pathname === '/api/health') {
-      const initialized = await isServerInitialized(env);
-      const signupsEnabled = initialized ? await areSignupsEnabled(env) : false;
-      return jsonResponse({ ok: true, initialized, signupsEnabled, apiVersion: API_VERSION }, 200, corsHeaders);
-    }
+    const publicRes = await handlePublicAuth(ctx);
+    if (publicRes) return publicRes;
 
-    // POST /api/setup (claim uninitialized server as Server Admin)
-    if (method === 'POST' && pathname === '/api/setup') {
-      if (await isServerInitialized(env)) {
-        return errorResponse('Server is already initialized. Sign in with your account.', 409, corsHeaders);
-      }
-      const { data, error } = await readJsonBody(request, corsHeaders);
-      if (error) return error;
-      const { username, error: uErr } = validateUsername(data.username || 'admin');
-      if (uErr) return errorResponse(uErr, 400, corsHeaders);
-      const passphrase = String(data.passphrase || '');
-      if (passphrase.length < 8) {
-        return errorResponse('Passphrase must be at least 8 characters.', 400, corsHeaders);
-      }
-      const displayName = String(data.displayName || username).trim().slice(0, 80) || username;
+    if (!ctx.pathname.startsWith('/api/')) throw new ApiError('Not found.', 404);
+    ctx.token = await getAuthenticatedToken(request, env);
+    if (!ctx.token) throw new ApiError('Authentication required or token expired/revoked.', 401);
 
-      // Atomic initialization lock prevents concurrent double-setup races.
-      const lockRes = await env.DB.prepare(
-        `INSERT OR IGNORE INTO server_meta (key, value) VALUES ('initialized', '1')`
-      ).run();
-      if (!lockRes?.meta?.changes) {
-        return errorResponse('Server is already initialized.', 409, corsHeaders);
-      }
-      await env.DB.prepare(
-        `INSERT OR REPLACE INTO server_meta (key, value) VALUES ('signups_enabled', '1')`
-      ).run();
-
-      const salt = new Uint8Array(16);
-      crypto.getRandomValues(salt);
-      const hashBytes = await derivePassphraseHash(passphrase, salt);
-      const recoveryCode = generateRecoveryCode();
-      const recoveryHash = await sha256Base64Url(normalizeSignupCode(recoveryCode));
-      const userId = randomId('usr');
-      const now = new Date().toISOString();
-      await env.DB.prepare(
-        `INSERT INTO users (id, username, display_name, password_hash, password_salt, recovery_code_hash, role, disabled_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'admin', NULL, ?)`
-      ).bind(userId, username, displayName, bytesToBase64Url(hashBytes), bytesToBase64Url(salt), recoveryHash, now).run();
-
-      const tok = await createToken(env, { role: 'admin', userId, label: displayName, ttlMs: SESSION_TTL_MS });
-      return jsonResponse({
-        token: tok.token,
-        role: 'admin',
-        tokenId: tok.id,
-        recoveryCode,
-        user: { id: userId, username, displayName, role: 'admin', disabledAt: '', createdAt: now }
-      }, 201, corsHeaders);
-    }
-
-    // POST /api/auth/register (self-serve DM account creation using a server signup code)
-    if (method === 'POST' && pathname === '/api/auth/register') {
-      if (!(await isServerInitialized(env))) {
-        return errorResponse('Server has not been initialized yet.', 409, corsHeaders);
-      }
-      const { data, error } = await readJsonBody(request, corsHeaders);
-      if (error) return error;
-      const ipKey = `ip:${getClientIpKey(request)}`;
-      const rawUser = String(data.username || '').trim().toLowerCase();
-      const rateKeys = rawUser ? [ipKey, `reg:${rawUser}`] : [ipKey];
-      const rl = await checkRateLimit(env, rateKeys);
-      if (rl.limited) {
-        return errorResponse(`Too many attempts. Try again in ${rl.retryAfterSec}s.`, 429, corsHeaders, { retryAfterSec: rl.retryAfterSec });
-      }
-      if (!(await areSignupsEnabled(env))) {
-        return errorResponse('New DM signups are currently disabled on this server.', 403, corsHeaders);
-      }
-      const { username, error: uErr } = validateUsername(data.username);
-      if (uErr) return errorResponse(uErr, 400, corsHeaders);
-      const passphrase = String(data.passphrase || '');
-      if (passphrase.length < 8) {
-        return errorResponse('Passphrase must be at least 8 characters.', 400, corsHeaders);
-      }
-      const normCode = normalizeSignupCode(data.signupCode);
-      if (!normCode) return errorResponse('A signup code is required.', 400, corsHeaders);
-
-      const codeHash = await sha256Base64Url(normCode);
-      const codeRow = await env.DB.prepare(
-        `SELECT id, max_uses, uses_count, revoked_at FROM signup_codes WHERE code_hash = ?`
-      ).bind(codeHash).first();
-      if (!codeRow || codeRow.revoked_at || (codeRow.max_uses !== null && Number(codeRow.uses_count) >= Number(codeRow.max_uses))) {
-        await recordAuthFailure(env, rateKeys);
-        return errorResponse('Invalid, revoked, or exhausted signup code.', 403, corsHeaders);
-      }
-
-      // Check username uniqueness before consuming a use of the signup code.
-      const existingUser = await env.DB.prepare(`SELECT id FROM users WHERE username = ?`).bind(username).first();
-      if (existingUser) {
-        return errorResponse('That username is already taken.', 409, corsHeaders);
-      }
-
-      const consume = await env.DB.prepare(
-        `UPDATE signup_codes
-         SET uses_count = uses_count + 1
-         WHERE id = ? AND revoked_at IS NULL AND (max_uses IS NULL OR uses_count < max_uses)`
-      ).bind(codeRow.id).run();
-      if (!consume?.meta?.changes) {
-        await recordAuthFailure(env, rateKeys);
-        return errorResponse('Signup code has been revoked or reached its limit.', 403, corsHeaders);
-      }
-
-      const displayName = String(data.displayName || username).trim().slice(0, 80) || username;
-      const salt = new Uint8Array(16);
-      crypto.getRandomValues(salt);
-      const hashBytes = await derivePassphraseHash(passphrase, salt);
-      const recoveryCode = generateRecoveryCode();
-      const recoveryHash = await sha256Base64Url(normalizeSignupCode(recoveryCode));
-      const userId = randomId('usr');
-      const now = new Date().toISOString();
-      try {
-        await env.DB.prepare(
-          `INSERT INTO users (id, username, display_name, password_hash, password_salt, recovery_code_hash, role, disabled_at, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'dm', NULL, ?)`
-        ).bind(userId, username, displayName, bytesToBase64Url(hashBytes), bytesToBase64Url(salt), recoveryHash, now).run();
-      } catch (err) {
-        // Roll back consumed signup code count if username race occurred.
-        await env.DB.prepare(
-          `UPDATE signup_codes SET uses_count = MAX(0, uses_count - 1) WHERE id = ?`
-        ).bind(codeRow.id).run();
-        if (String(err?.message || '').toLowerCase().includes('unique')) {
-          return errorResponse('That username is already taken.', 409, corsHeaders);
-        }
-        throw err;
-      }
-
-      await clearAuthFailures(env, [`reg:${username.toLowerCase()}`]);
-      const tok = await createToken(env, { role: 'dm', userId, label: displayName, ttlMs: SESSION_TTL_MS });
-      return jsonResponse({
-        token: tok.token,
-        role: 'dm',
-        tokenId: tok.id,
-        recoveryCode,
-        user: { id: userId, username, displayName, role: 'dm', disabledAt: '', createdAt: now }
-      }, 201, corsHeaders);
-    }
-
-    // POST /api/auth/login
-    if (method === 'POST' && pathname === '/api/auth/login') {
-      if (!(await isServerInitialized(env))) {
-        return errorResponse('Server has not been initialized yet.', 409, corsHeaders);
-      }
-      const { data, error } = await readJsonBody(request, corsHeaders);
-      if (error) return error;
-      const username = String(data.username || '').trim();
-      const passphrase = String(data.passphrase || '');
-      if (!username || !passphrase) {
-        return errorResponse('Username and passphrase are required.', 400, corsHeaders);
-      }
-      const ipKey = `ip:${getClientIpKey(request)}`;
-      const userKey = `user:${username.toLowerCase()}`;
-      const rl = await checkRateLimit(env, [ipKey, userKey]);
-      if (rl.limited) {
-        return errorResponse(`Too many failed attempts. Try again in ${rl.retryAfterSec}s.`, 429, corsHeaders, { retryAfterSec: rl.retryAfterSec });
-      }
-
-      const user = await env.DB.prepare(`SELECT * FROM users WHERE username = ?`).bind(username).first();
-      if (!user) {
-        await derivePassphraseHash(passphrase, DUMMY_SALT);
-        await recordAuthFailure(env, [ipKey, userKey]);
-        return errorResponse('Invalid username or passphrase.', 401, corsHeaders);
-      }
-      const expected = base64UrlToBytes(user.password_hash);
-      const actual = await derivePassphraseHash(passphrase, base64UrlToBytes(user.password_salt));
-      if (!timingSafeEqualBytes(expected, actual)) {
-        await recordAuthFailure(env, [ipKey, userKey]);
-        return errorResponse('Invalid username or passphrase.', 401, corsHeaders);
-      }
-      if (user.disabled_at) {
-        return errorResponse('This account has been disabled by the server admin.', 403, corsHeaders);
-      }
-
-      await clearAuthFailures(env, [userKey]);
-      const tok = await createToken(env, {
-        role: user.role,
-        userId: user.id,
-        label: String(data.label || user.display_name || user.username).slice(0, 80),
-        ttlMs: SESSION_TTL_MS
-      });
-      return jsonResponse({
-        token: tok.token,
-        role: user.role,
-        tokenId: tok.id,
-        user: formatUser(user)
-      }, 200, corsHeaders);
-    }
-
-    // POST /api/auth/reset (redeem single-use admin-issued reset link OR one-time 8-word recovery code)
-    if (method === 'POST' && pathname === '/api/auth/reset') {
-      const { data, error } = await readJsonBody(request, corsHeaders);
-      if (error) return error;
-      const ipKey = `ip:${getClientIpKey(request)}`;
-      const rawResetToken = String(data.token || '').trim();
-      const rawRecoveryCode = String(data.recoveryCode || '').trim();
-      const rawUsername = String(data.username || '').trim();
-      const passphrase = String(data.passphrase || '');
-      if (passphrase.length < 8) return errorResponse('New passphrase must be at least 8 characters.', 400, corsHeaders);
-
-      if (rawRecoveryCode) {
-        const userKey = rawUsername ? `user:${rawUsername.toLowerCase()}` : '';
-        const rateKeys = userKey ? [ipKey, userKey] : [ipKey];
-        const rl = await checkRateLimit(env, rateKeys);
-        if (rl.limited) {
-          return errorResponse(`Too many attempts. Try again in ${rl.retryAfterSec}s.`, 429, corsHeaders, { retryAfterSec: rl.retryAfterSec });
-        }
-        if (!rawUsername) return errorResponse('Username is required.', 400, corsHeaders);
-        const normRecovery = normalizeSignupCode(rawRecoveryCode);
-        if (!normRecovery) return errorResponse('Recovery code is required.', 400, corsHeaders);
-
-        const recoveryHash = await sha256Base64Url(normRecovery);
-        const user = await env.DB.prepare(`SELECT * FROM users WHERE username = ?`).bind(rawUsername).first();
-        const storedBytes = user?.recovery_code_hash ? encoder.encode(String(user.recovery_code_hash)) : encoder.encode('0'.repeat(43));
-        const givenBytes = encoder.encode(recoveryHash);
-        const matched = Boolean(user?.recovery_code_hash) && timingSafeEqualBytes(storedBytes, givenBytes);
-        if (!matched) {
-          await recordAuthFailure(env, rateKeys);
-          return errorResponse('Invalid username or recovery code.', 401, corsHeaders);
-        }
-
-        const salt = new Uint8Array(16);
-        crypto.getRandomValues(salt);
-        const hashBytes = await derivePassphraseHash(passphrase, salt);
-        const nextRecoveryCode = generateRecoveryCode();
-        const nextRecoveryHash = await sha256Base64Url(normalizeSignupCode(nextRecoveryCode));
-        const upd = await env.DB.prepare(
-          `UPDATE users
-           SET password_hash = ?, password_salt = ?, recovery_code_hash = ?
-           WHERE id = ? AND recovery_code_hash = ?`
-        ).bind(bytesToBase64Url(hashBytes), bytesToBase64Url(salt), nextRecoveryHash, user.id, user.recovery_code_hash).run();
-        if (!upd?.meta?.changes) {
-          await recordAuthFailure(env, rateKeys);
-          return errorResponse('Invalid username or recovery code.', 401, corsHeaders);
-        }
-
-        const now = new Date().toISOString();
-        await env.DB.prepare(
-          `UPDATE tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
-        ).bind(now, user.id).run();
-        await clearAuthFailures(env, userKey ? [userKey] : []);
-
-        if (user.disabled_at) {
-          return jsonResponse({
-            ok: true,
-            disabled: true,
-            recoveryCode: nextRecoveryCode,
-            message: 'Passphrase updated, but this account is currently disabled.'
-          }, 200, corsHeaders);
-        }
-        const tok = await createToken(env, {
-          role: user.role,
-          userId: user.id,
-          label: user.display_name || user.username,
-          ttlMs: SESSION_TTL_MS
-        });
-        return jsonResponse({
-          token: tok.token,
-          role: user.role,
-          tokenId: tok.id,
-          recoveryCode: nextRecoveryCode,
-          user: formatUser(user)
-        }, 200, corsHeaders);
-      }
-
-      const rl = await checkRateLimit(env, [ipKey]);
-      if (rl.limited) {
-        return errorResponse(`Too many attempts. Try again in ${rl.retryAfterSec}s.`, 429, corsHeaders, { retryAfterSec: rl.retryAfterSec });
-      }
-      if (!rawResetToken) return errorResponse('Reset token or recovery code is required.', 400, corsHeaders);
-
-      const resetHash = await sha256Base64Url(rawResetToken);
-      const resetRow = await env.DB.prepare(
-        `SELECT id, user_id, expires_at FROM tokens WHERE token_hash = ? AND role = 'reset' AND revoked_at IS NULL`
-      ).bind(resetHash).first();
-      if (!resetRow || !resetRow.user_id || (resetRow.expires_at && Date.parse(resetRow.expires_at) <= Date.now())) {
-        await recordAuthFailure(env, [ipKey]);
-        return errorResponse('Invalid or expired password reset link.', 401, corsHeaders);
-      }
-
-      const user = await env.DB.prepare(`SELECT * FROM users WHERE id = ?`).bind(resetRow.user_id).first();
-      if (!user) return errorResponse('User not found.', 404, corsHeaders);
-
-      const salt = new Uint8Array(16);
-      crypto.getRandomValues(salt);
-      const hashBytes = await derivePassphraseHash(passphrase, salt);
-      await env.DB.prepare(
-        `UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?`
-      ).bind(bytesToBase64Url(hashBytes), bytesToBase64Url(salt), user.id).run();
-
-      const now = new Date().toISOString();
-      // Revoke the reset token and every prior session for this user.
-      await env.DB.prepare(
-        `UPDATE tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
-      ).bind(now, user.id).run();
-
-      if (user.disabled_at) {
-        return jsonResponse({ ok: true, disabled: true, message: 'Passphrase updated, but this account is currently disabled.' }, 200, corsHeaders);
-      }
-      const tok = await createToken(env, {
-        role: user.role,
-        userId: user.id,
-        label: user.display_name || user.username,
-        ttlMs: SESSION_TTL_MS
-      });
-      return jsonResponse({
-        token: tok.token,
-        role: user.role,
-        tokenId: tok.id,
-        user: formatUser(user)
-      }, 200, corsHeaders);
-    }
-
-    // Require auth for all remaining /api/* endpoints
-    if (!pathname.startsWith('/api/')) {
-      return errorResponse('Not found.', 404, corsHeaders);
-    }
-    const token = await getAuthenticatedToken(request, env);
-    if (!token) {
-      return errorResponse('Authentication required or token expired/revoked.', 401, corsHeaders);
-    }
-
-    // POST /api/auth/logout
-    if (method === 'POST' && pathname === '/api/auth/logout') {
-      const now = new Date().toISOString();
+    if (ctx.method === 'POST' && ctx.pathname === '/api/auth/logout') {
       await env.DB.prepare(
         `UPDATE tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`
-      ).bind(now, token.id).run();
-      return jsonResponse({ ok: true }, 200, corsHeaders);
+      ).bind(new Date().toISOString(), ctx.token.id).run();
+      return ctx.ok({ ok: true });
     }
 
-    // POST /api/auth/recovery-code (generate a fresh 8-word one-time recovery code; requires current passphrase)
-    if (method === 'POST' && pathname === '/api/auth/recovery-code') {
-      if (!token.user_id || token.user_disabled_at) {
-        return errorResponse('Account session required.', 403, corsHeaders);
+    if (ctx.method === 'POST' && ctx.pathname === '/api/auth/recovery-code') {
+      if (!ctx.token.user_id || ctx.token.user_disabled_at) {
+        throw new ApiError('Account session required.', 403);
       }
-      const { data, error } = await readJsonBody(request, corsHeaders);
-      if (error) return error;
+      const data = await parseJsonBody(request);
       const passphrase = String(data.passphrase || '');
-      if (!passphrase) return errorResponse('Current passphrase is required.', 400, corsHeaders);
+      if (!passphrase) throw new ApiError('Current passphrase is required.', 400);
 
       const ipKey = `ip:${getClientIpKey(request)}`;
-      const userKey = `rec:${token.user_id}`;
-      const rl = await checkRateLimit(env, [ipKey, userKey]);
-      if (rl.limited) {
-        return errorResponse(`Too many attempts. Try again in ${rl.retryAfterSec}s.`, 429, corsHeaders, { retryAfterSec: rl.retryAfterSec });
-      }
-      const user = await env.DB.prepare(`SELECT * FROM users WHERE id = ?`).bind(token.user_id).first();
-      if (!user) return errorResponse('User not found.', 404, corsHeaders);
-      const expected = base64UrlToBytes(user.password_hash);
-      const actual = await derivePassphraseHash(passphrase, base64UrlToBytes(user.password_salt));
-      if (!timingSafeEqualBytes(expected, actual)) {
+      const userKey = `rec:${ctx.token.user_id}`;
+      await enforceRateLimit(env, [ipKey, userKey]);
+      const user = await env.DB.prepare(`SELECT * FROM users WHERE id = ?`).bind(ctx.token.user_id).first();
+      if (!user) throw new ApiError('User not found.', 404);
+      if (!(await verifyUserPassphrase(passphrase, user))) {
         await recordAuthFailure(env, [ipKey, userKey]);
-        return errorResponse('Current passphrase is incorrect.', 401, corsHeaders);
+        throw new ApiError('Current passphrase is incorrect.', 401);
       }
       await clearAuthFailures(env, [userKey]);
-      const recoveryCode = generateRecoveryCode();
-      const recoveryHash = await sha256Base64Url(normalizeSignupCode(recoveryCode));
+      const recovery = await issueRecoveryCode();
       await env.DB.prepare(
         `UPDATE users SET recovery_code_hash = ? WHERE id = ?`
-      ).bind(recoveryHash, user.id).run();
-      return jsonResponse({ recoveryCode }, 200, corsHeaders);
+      ).bind(recovery.hash, user.id).run();
+      return ctx.ok({ recoveryCode: recovery.code });
     }
 
-    // GET /api/me
-    if (method === 'GET' && pathname === '/api/me') {
+    if (ctx.method === 'GET' && ctx.pathname === '/api/me') {
       let campaign = null;
-      if (token.campaign_id) {
-        const cRow = await env.DB.prepare(`SELECT * FROM campaigns WHERE id = ?`).bind(token.campaign_id).first();
+      if (ctx.token.campaign_id) {
+        const cRow = await env.DB.prepare(`SELECT * FROM campaigns WHERE id = ?`).bind(ctx.token.campaign_id).first();
         if (cRow) campaign = formatCampaignRow(cRow);
       }
-      return jsonResponse({
-        tokenId: token.id,
-        role: token.role,
-        userId: token.user_id || '',
-        username: token.username || '',
-        displayName: token.display_name || token.username || '',
-        campaignId: token.campaign_id || '',
-        characterId: token.character_id || '',
-        label: token.label || '',
+      return ctx.ok({
+        tokenId: ctx.token.id,
+        role: ctx.token.role,
+        userId: ctx.token.user_id || '',
+        username: ctx.token.username || '',
+        displayName: ctx.token.display_name || ctx.token.username || '',
+        campaignId: ctx.token.campaign_id || '',
+        characterId: ctx.token.character_id || '',
+        label: ctx.token.label || '',
         campaign
-      }, 200, corsHeaders);
-    }
-
-    // --- Admin Routes ---
-    if (pathname === '/api/admin/overview' && method === 'GET') {
-      if (!isServerAdmin(token)) return errorResponse('Server admin access required.', 403, corsHeaders);
-      const cmpRows = await env.DB.prepare(
-        `SELECT c.*, u.username AS owner_username, u.display_name AS owner_display_name,
-                (SELECT COUNT(*) FROM characters ch WHERE ch.campaign_id = c.id) AS char_count,
-                (SELECT COALESCE(SUM(LENGTH(ch.payload_json)), 0) FROM characters ch WHERE ch.campaign_id = c.id) AS payload_bytes,
-                (SELECT COUNT(*) FROM tokens t WHERE t.campaign_id = c.id AND t.revoked_at IS NULL AND t.role != 'reset') AS active_invite_count,
-                (SELECT COUNT(*) FROM tokens t WHERE t.campaign_id = c.id AND t.role = 'dm' AND t.revoked_at IS NULL) AS dm_count
-         FROM campaigns c
-         LEFT JOIN users u ON u.id = c.owner_user_id
-         ORDER BY c.updated_at DESC, c.name ASC`
-      ).all();
-      const userRows = await env.DB.prepare(
-        `SELECT u.id, u.username, u.display_name, u.role, u.disabled_at, u.created_at,
-                (SELECT COUNT(*) FROM campaigns c WHERE c.owner_user_id = u.id) AS campaign_count
-         FROM users u
-         ORDER BY (u.role = 'admin') DESC, u.created_at ASC`
-      ).all();
-      const codeRows = await env.DB.prepare(
-        `SELECT id, code_hint, label, max_uses, uses_count, created_at, revoked_at
-         FROM signup_codes
-         ORDER BY (revoked_at IS NOT NULL) ASC, created_at DESC`
-      ).all();
-      const tokRows = await env.DB.prepare(
-        `SELECT t.id, t.role, t.user_id, t.campaign_id, t.character_id, t.label, t.created_at, t.expires_at, t.revoked_at,
-                c.name AS campaign_name, u.username AS owner_username
-         FROM tokens t
-         LEFT JOIN campaigns c ON c.id = t.campaign_id
-         LEFT JOIN users u ON u.id = t.user_id
-         ORDER BY (t.revoked_at IS NOT NULL) ASC, t.created_at DESC`
-      ).all();
-
-      const campaigns = (cmpRows.results || []).map(r => ({
-        ...formatCampaignRow(r, r.char_count),
-        payloadBytes: Number(r.payload_bytes) || 0,
-        activeInviteCount: Number(r.active_invite_count) || 0,
-        dmCount: Number(r.dm_count) || 0
-      }));
-      const users = (userRows.results || []).map(u => ({
-        id: u.id,
-        username: u.username,
-        displayName: u.display_name || u.username,
-        role: u.role,
-        disabledAt: u.disabled_at || '',
-        createdAt: u.created_at,
-        campaignCount: Number(u.campaign_count) || 0,
-        isCurrent: u.id === token.user_id
-      }));
-      const signupCodes = (codeRows.results || []).map(s => ({
-        id: s.id,
-        codeHint: s.code_hint || '',
-        label: s.label || '',
-        maxUses: s.max_uses === null || s.max_uses === undefined ? null : Number(s.max_uses),
-        usesCount: Number(s.uses_count) || 0,
-        createdAt: s.created_at,
-        revokedAt: s.revoked_at || ''
-      }));
-      const tokens = (tokRows.results || []).map(t => ({
-        id: t.id,
-        role: t.role,
-        userId: t.user_id || '',
-        username: t.owner_username || '',
-        campaignId: t.campaign_id || '',
-        campaignName: t.campaign_name || '',
-        characterId: t.character_id || '',
-        label: t.label || '',
-        createdAt: t.created_at,
-        expiresAt: t.expires_at || '',
-        revokedAt: t.revoked_at || '',
-        isCurrent: t.id === token.id
-      }));
-      const stats = {
-        campaignCount: campaigns.length,
-        userCount: users.length,
-        characterCount: campaigns.reduce((sum, c) => sum + c.characterCount, 0),
-        activeTokenCount: tokens.filter(t => !t.revokedAt && (!t.expiresAt || Date.parse(t.expiresAt) > Date.now())).length,
-        totalPayloadBytes: campaigns.reduce((sum, c) => sum + c.payloadBytes, 0)
-      };
-      const signupsEnabled = await areSignupsEnabled(env);
-      return jsonResponse({ stats, settings: { signupsEnabled }, campaigns, users, signupCodes, tokens }, 200, corsHeaders);
-    }
-
-    if (pathname === '/api/admin/settings' && method === 'PATCH') {
-      if (!isServerAdmin(token)) return errorResponse('Server admin access required.', 403, corsHeaders);
-      const { data, error } = await readJsonBody(request, corsHeaders);
-      if (error) return error;
-      if (data.signupsEnabled !== undefined) {
-        await env.DB.prepare(
-          `INSERT OR REPLACE INTO server_meta (key, value) VALUES ('signups_enabled', ?)`
-        ).bind(data.signupsEnabled ? '1' : '0').run();
-      }
-      const signupsEnabled = await areSignupsEnabled(env);
-      return jsonResponse({ settings: { signupsEnabled } }, 200, corsHeaders);
-    }
-
-    if (pathname === '/api/admin/signup-codes' && method === 'POST') {
-      if (!isServerAdmin(token)) return errorResponse('Server admin access required.', 403, corsHeaders);
-      const { data, error } = await readJsonBody(request, corsHeaders);
-      if (error) return error;
-      const code = generateReadableSignupCode();
-      const codeHash = await sha256Base64Url(normalizeSignupCode(code));
-      const codeParts = code.split('-');
-      const codeHint = codeParts.length >= 2
-        ? `${codeParts[0]}-…-${codeParts[codeParts.length - 1]}`
-        : `${code.slice(0, 3)}-…-${code.slice(-4)}`;
-      const label = String(data.label || 'DM Signup').trim().slice(0, 80) || 'DM Signup';
-      const maxUses = data.maxUses === null || data.maxUses === undefined || data.maxUses === ''
-        ? null
-        : Math.max(1, Math.min(1000, Math.round(Number(data.maxUses))));
-      if (maxUses !== null && !Number.isFinite(maxUses)) {
-        return errorResponse('Invalid maxUses value.', 400, corsHeaders);
-      }
-      const id = randomId('sgc');
-      const now = new Date().toISOString();
-      await env.DB.prepare(
-        `INSERT INTO signup_codes (id, code_hash, code_hint, label, max_uses, uses_count, created_by_user_id, created_at, revoked_at)
-         VALUES (?, ?, ?, ?, ?, 0, ?, ?, NULL)`
-      ).bind(id, codeHash, codeHint, label, maxUses, token.user_id || null, now).run();
-      return jsonResponse({
-        signupCode: { id, code, codeHint, label, maxUses, usesCount: 0, createdAt: now, revokedAt: '' }
-      }, 201, corsHeaders);
-    }
-
-    const codeDelMatch = pathname.match(/^\/api\/admin\/signup-codes\/([^/]+)$/);
-    if (codeDelMatch && method === 'DELETE') {
-      if (!isServerAdmin(token)) return errorResponse('Server admin access required.', 403, corsHeaders);
-      const codeId = decodeURIComponent(codeDelMatch[1]);
-      const now = new Date().toISOString();
-      const upd = await env.DB.prepare(
-        `UPDATE signup_codes SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`
-      ).bind(now, codeId).run();
-      if (!upd?.meta?.changes) return errorResponse('Signup code not found or already revoked.', 404, corsHeaders);
-      return jsonResponse({ ok: true, revokedAt: now }, 200, corsHeaders);
-    }
-
-    const userResetMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/reset-token$/);
-    if (userResetMatch && method === 'POST') {
-      if (!isServerAdmin(token)) return errorResponse('Server admin access required.', 403, corsHeaders);
-      const targetUserId = decodeURIComponent(userResetMatch[1]);
-      const user = await env.DB.prepare(`SELECT id, username, display_name FROM users WHERE id = ?`).bind(targetUserId).first();
-      if (!user) return errorResponse('User not found.', 404, corsHeaders);
-      const now = new Date().toISOString();
-      // Revoke any previous unused reset tokens for this user.
-      await env.DB.prepare(
-        `UPDATE tokens SET revoked_at = ? WHERE user_id = ? AND role = 'reset' AND revoked_at IS NULL`
-      ).bind(now, targetUserId).run();
-      const created = await createToken(env, {
-        role: 'reset',
-        userId: targetUserId,
-        label: `Password Reset (${user.username})`,
-        ttlMs: RESET_TTL_MS
       });
-      return jsonResponse({
-        reset: { id: created.id, token: created.token, username: user.username, expiresAt: created.expiresAt }
-      }, 201, corsHeaders);
     }
 
-    const adminUserMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
-    if (adminUserMatch) {
-      if (!isServerAdmin(token)) return errorResponse('Server admin access required.', 403, corsHeaders);
-      const targetUserId = decodeURIComponent(adminUserMatch[1]);
-      const user = await env.DB.prepare(`SELECT * FROM users WHERE id = ?`).bind(targetUserId).first();
-      if (!user) return errorResponse('User not found.', 404, corsHeaders);
-
-      if (method === 'PATCH') {
-        const { data, error } = await readJsonBody(request, corsHeaders);
-        if (error) return error;
-        if (targetUserId === token.user_id && data.disabled) {
-          return errorResponse('Cannot disable your own admin account.', 400, corsHeaders);
-        }
-        const now = new Date().toISOString();
-        const disabledAt = data.disabled ? now : null;
-        await env.DB.prepare(`UPDATE users SET disabled_at = ? WHERE id = ?`).bind(disabledAt, targetUserId).run();
-        if (disabledAt) {
-          await env.DB.prepare(
-            `UPDATE tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
-          ).bind(now, targetUserId).run();
-        }
-        const updated = await env.DB.prepare(`SELECT * FROM users WHERE id = ?`).bind(targetUserId).first();
-        return jsonResponse({ user: formatUser(updated) }, 200, corsHeaders);
-      }
-
-      if (method === 'DELETE') {
-        if (targetUserId === token.user_id) {
-          return errorResponse('Cannot delete your own admin account.', 400, corsHeaders);
-        }
-        await env.DB.prepare(`DELETE FROM users WHERE id = ?`).bind(targetUserId).run();
-        return jsonResponse({ ok: true }, 200, corsHeaders);
-      }
+    for (const handler of [handleAdmin, handleCampaigns, handleCharacters, handleInvites]) {
+      const res = await handler(ctx);
+      if (res) return res;
     }
 
-    // --- Campaign Routes ---
-    if (method === 'GET' && pathname === '/api/campaigns') {
-      if (isServerAdmin(token)) {
-        const rows = await env.DB.prepare(
-          `SELECT c.*, u.username AS owner_username, u.display_name AS owner_display_name, COUNT(ch.id) AS char_count
-           FROM campaigns c
-           LEFT JOIN users u ON u.id = c.owner_user_id
-           LEFT JOIN characters ch ON ch.campaign_id = c.id
-           GROUP BY c.id
-           ORDER BY c.updated_at DESC, c.name ASC`
-        ).all();
-        return jsonResponse({
-          campaigns: (rows.results || []).map(r => formatCampaignRow(r, r.char_count))
-        }, 200, corsHeaders);
-      }
-      if (isDmAccount(token)) {
-        const rows = await env.DB.prepare(
-          `SELECT c.*, u.username AS owner_username, u.display_name AS owner_display_name, COUNT(ch.id) AS char_count
-           FROM campaigns c
-           LEFT JOIN users u ON u.id = c.owner_user_id
-           LEFT JOIN characters ch ON ch.campaign_id = c.id
-           WHERE c.owner_user_id = ?
-           GROUP BY c.id
-           ORDER BY c.updated_at DESC, c.name ASC`
-        ).bind(token.user_id).all();
-        return jsonResponse({
-          campaigns: (rows.results || []).map(r => formatCampaignRow(r, r.char_count))
-        }, 200, corsHeaders);
-      }
-      if (!token.campaign_id) return jsonResponse({ campaigns: [] }, 200, corsHeaders);
-      const row = await env.DB.prepare(
-        `SELECT c.*, COUNT(ch.id) AS char_count
-         FROM campaigns c
-         LEFT JOIN characters ch ON ch.campaign_id = c.id
-         WHERE c.id = ?
-         GROUP BY c.id`
-      ).bind(token.campaign_id).first();
-      return jsonResponse({
-        campaigns: row ? [formatCampaignRow(row, row.char_count)] : []
-      }, 200, corsHeaders);
-    }
-
-    if (method === 'POST' && pathname === '/api/campaigns') {
-      if (!isServerAdmin(token) && !isDmAccount(token)) {
-        return errorResponse('Sign in with a DM or admin account to create a campaign.', 403, corsHeaders);
-      }
-      const { data, error } = await readJsonBody(request, corsHeaders);
-      if (error) return error;
-      if (!isServerAdmin(token)) {
-        const cntRow = await env.DB.prepare(
-          `SELECT COUNT(*) AS cnt FROM campaigns WHERE owner_user_id = ?`
-        ).bind(token.user_id).first();
-        if ((Number(cntRow?.cnt) || 0) >= MAX_CAMPAIGNS_PER_DM) {
-          return errorResponse(`Campaign limit reached (max ${MAX_CAMPAIGNS_PER_DM} per DM).`, 403, corsHeaders);
-        }
-      }
-      const name = String(data.name || '').trim().slice(0, 120);
-      if (!name) return errorResponse('Campaign name is required.', 400, corsHeaders);
-      const partyVisibility = VALID_VISIBILITIES.has(data.partyVisibility) ? data.partyVisibility : 'full';
-      const allowPlayerCreate = data.allowPlayerCreate === undefined ? 1 : (data.allowPlayerCreate ? 1 : 0);
-      const id = randomId('cmp');
-      const now = new Date().toISOString();
-      await env.DB.prepare(
-        `INSERT INTO campaigns (id, name, owner_user_id, party_visibility, allow_player_create, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      ).bind(id, name, token.user_id || null, partyVisibility, allowPlayerCreate, now, now).run();
-      return jsonResponse({
-        campaign: {
-          id,
-          name,
-          ownerUserId: token.user_id || '',
-          ownerUsername: token.username || '',
-          ownerDisplayName: token.display_name || token.username || '',
-          partyVisibility,
-          allowPlayerCreate: Boolean(allowPlayerCreate),
-          createdAt: now,
-          updatedAt: now,
-          characterCount: 0
-        }
-      }, 201, corsHeaders);
-    }
-
-    const cmpMatch = pathname.match(/^\/api\/campaigns\/([^/]+)$/);
-    if (cmpMatch) {
-      const cmpId = decodeURIComponent(cmpMatch[1]);
-      const existing = await env.DB.prepare(`SELECT * FROM campaigns WHERE id = ?`).bind(cmpId).first();
-      if (!existing) return errorResponse('Campaign not found.', 404, corsHeaders);
-
-      if (method === 'PATCH') {
-        if (!isCampaignManager(token, existing)) {
-          return errorResponse('Campaign manager access required.', 403, corsHeaders);
-        }
-        const { data, error } = await readJsonBody(request, corsHeaders);
-        if (error) return error;
-        const name = data.name !== undefined ? String(data.name || '').trim().slice(0, 120) : existing.name;
-        if (!name) return errorResponse('Campaign name cannot be empty.', 400, corsHeaders);
-        const partyVisibility = data.partyVisibility !== undefined
-          ? (VALID_VISIBILITIES.has(data.partyVisibility) ? data.partyVisibility : null)
-          : existing.party_visibility;
-        if (!partyVisibility) return errorResponse('Invalid partyVisibility.', 400, corsHeaders);
-        const allowPlayerCreate = data.allowPlayerCreate !== undefined
-          ? (data.allowPlayerCreate ? 1 : 0)
-          : existing.allow_player_create;
-        const now = new Date().toISOString();
-        await env.DB.prepare(
-          `UPDATE campaigns SET name = ?, party_visibility = ?, allow_player_create = ?, updated_at = ?
-           WHERE id = ?`
-        ).bind(name, partyVisibility, allowPlayerCreate, now, cmpId).run();
-        const updated = await env.DB.prepare(`SELECT * FROM campaigns WHERE id = ?`).bind(cmpId).first();
-        return jsonResponse({ campaign: formatCampaignRow(updated) }, 200, corsHeaders);
-      }
-
-      if (method === 'DELETE') {
-        const canDelete = isServerAdmin(token) || (isDmAccount(token) && existing.owner_user_id === token.user_id);
-        if (!canDelete) {
-          return errorResponse('Only the campaign owner or server admin can delete this campaign.', 403, corsHeaders);
-        }
-        await env.DB.prepare(`DELETE FROM campaigns WHERE id = ?`).bind(cmpId).run();
-        return jsonResponse({ ok: true }, 200, corsHeaders);
-      }
-    }
-
-    const cmpCharsMatch = pathname.match(/^\/api\/campaigns\/([^/]+)\/characters$/);
-    if (cmpCharsMatch) {
-      const cmpId = decodeURIComponent(cmpCharsMatch[1]);
-      const campaign = await env.DB.prepare(`SELECT * FROM campaigns WHERE id = ?`).bind(cmpId).first();
-      if (!campaign) return errorResponse('Campaign not found.', 404, corsHeaders);
-      const isMgr = isCampaignManager(token, campaign);
-      if (!isMgr && token.campaign_id !== cmpId) {
-        return errorResponse('Not authorized for this campaign.', 403, corsHeaders);
-      }
-
-      if (method === 'GET') {
-        let rows;
-        if (isMgr || token.role === 'viewer') {
-          rows = await env.DB.prepare(
-            `SELECT ch.id, ch.campaign_id, ch.name, ch.player_name, ch.summary_json, ch.version, ch.updated_at, ch.updated_by,
-                    c.party_visibility
-             FROM characters ch
-             JOIN campaigns c ON c.id = ch.campaign_id
-             WHERE ch.campaign_id = ?
-             ORDER BY ch.name COLLATE NOCASE ASC`
-          ).bind(cmpId).all();
-        } else if (token.role === 'player') {
-          if (campaign.party_visibility === 'none') {
-            rows = await env.DB.prepare(
-              `SELECT ch.id, ch.campaign_id, ch.name, ch.player_name, ch.summary_json, ch.version, ch.updated_at, ch.updated_by,
-                      c.party_visibility
-               FROM characters ch
-               JOIN campaigns c ON c.id = ch.campaign_id
-               WHERE ch.campaign_id = ? AND ch.id = ?`
-            ).bind(cmpId, token.character_id || '').all();
-          } else {
-            rows = await env.DB.prepare(
-              `SELECT ch.id, ch.campaign_id, ch.name, ch.player_name, ch.summary_json, ch.version, ch.updated_at, ch.updated_by,
-                      c.party_visibility
-               FROM characters ch
-               JOIN campaigns c ON c.id = ch.campaign_id
-               WHERE ch.campaign_id = ?
-               ORDER BY ch.name COLLATE NOCASE ASC`
-            ).bind(cmpId).all();
-          }
-        } else {
-          if (campaign.party_visibility === 'none') {
-            return jsonResponse({ campaign: formatCampaignRow(campaign), characters: [] }, 200, corsHeaders);
-          }
-          rows = await env.DB.prepare(
-            `SELECT ch.id, ch.campaign_id, ch.name, ch.player_name, ch.summary_json, ch.version, ch.updated_at, ch.updated_by,
-                    c.party_visibility
-             FROM characters ch
-             JOIN campaigns c ON c.id = ch.campaign_id
-             WHERE ch.campaign_id = ?
-             ORDER BY ch.name COLLATE NOCASE ASC`
-          ).bind(cmpId).all();
-        }
-        return jsonResponse({
-          campaign: formatCampaignRow(campaign),
-          characters: (rows.results || []).map(r => formatCharListItem(r, token, campaign))
-        }, 200, corsHeaders);
-      }
-
-      if (method === 'POST') {
-        if (!isMgr) {
-          if (token.role !== 'join') {
-            return errorResponse('Only the DM or a campaign join invite can add a character.', 403, corsHeaders);
-          }
-          if (!campaign.allow_player_create) {
-            return errorResponse('The DM has disabled new players joining this campaign.', 403, corsHeaders);
-          }
-        }
-        if (!isServerAdmin(token)) {
-          const cntRow = await env.DB.prepare(
-            `SELECT COUNT(*) AS cnt FROM characters WHERE campaign_id = ?`
-          ).bind(cmpId).first();
-          if ((Number(cntRow?.cnt) || 0) >= MAX_CHARS_PER_CAMPAIGN) {
-            return errorResponse(`Character limit reached (max ${MAX_CHARS_PER_CAMPAIGN} per campaign).`, 403, corsHeaders);
-          }
-        }
-        const { data, error } = await readJsonBody(request, corsHeaders);
-        if (error) return error;
-        const payload = data.payload;
-        const vErr = validateCharacterPayload(payload);
-        if (vErr) return errorResponse(vErr, 400, corsHeaders);
-
-        const summary = extractSummary(payload, data.summary);
-        const id = randomId('chr');
-        const now = new Date().toISOString();
-        const updatedBy = isMgr
-          ? actorLabel(token, isServerAdmin(token) ? 'Admin' : 'DM')
-          : (summary.playerName || summary.name);
-        await env.DB.prepare(
-          `INSERT INTO characters (id, campaign_id, name, player_name, summary_json, payload_json, version, updated_at, updated_by)
-           VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`
-        ).bind(
-          id, cmpId, summary.name, summary.playerName,
-          JSON.stringify(summary), JSON.stringify(payload), now, updatedBy
-        ).run();
-        await env.DB.prepare(`UPDATE campaigns SET updated_at = ? WHERE id = ?`).bind(now, cmpId).run();
-
-        let playerToken = null;
-        if (token.role === 'join') {
-          const minted = await createToken(env, {
-            role: 'player',
-            campaignId: cmpId,
-            characterId: id,
-            label: summary.playerName ? `${summary.name} (${summary.playerName})` : summary.name
-          });
-          playerToken = minted.token;
-        }
-        return jsonResponse({
-          character: {
-            id,
-            campaignId: cmpId,
-            name: summary.name,
-            playerName: summary.playerName,
-            version: 1,
-            updatedAt: now,
-            updatedBy,
-            canEdit: true,
-            canViewSheet: true,
-            summary
-          },
-          playerToken
-        }, 201, corsHeaders);
-      }
-    }
-
-    const charMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
-    if (charMatch) {
-      const charId = decodeURIComponent(charMatch[1]);
-      const row = await env.DB.prepare(
-        `SELECT ch.*, c.party_visibility, c.owner_user_id
-         FROM characters ch
-         JOIN campaigns c ON c.id = ch.campaign_id
-         WHERE ch.id = ?`
-      ).bind(charId).first();
-      if (!row) return errorResponse('Character not found.', 404, corsHeaders);
-
-      const cmpObj = { id: row.campaign_id, owner_user_id: row.owner_user_id };
-      const isMgr = isCampaignManager(token, cmpObj);
-      const isOwner = token.role === 'player' && token.character_id === row.id;
-      const sameCampaign = token.campaign_id === row.campaign_id;
-
-      if (method === 'GET') {
-        const canView = isMgr
-          || (token.role === 'viewer' && sameCampaign)
-          || isOwner
-          || (sameCampaign && row.party_visibility === 'full' && (token.role === 'player' || token.role === 'join'));
-        if (!canView) return errorResponse('You do not have permission to open this full character sheet.', 403, corsHeaders);
-        const canEdit = isMgr || isOwner;
-        let payload = null;
-        try {
-          payload = JSON.parse(row.payload_json);
-        } catch {
-          return errorResponse('Stored character payload is corrupted.', 500, corsHeaders);
-        }
-        let summary = {};
-        try {
-          summary = JSON.parse(row.summary_json || '{}');
-        } catch {
-          summary = {};
-        }
-        return jsonResponse({
-          id: row.id,
-          campaignId: row.campaign_id,
-          name: row.name,
-          playerName: row.player_name,
-          version: Number(row.version) || 1,
-          updatedAt: row.updated_at,
-          updatedBy: row.updated_by || '',
-          canEdit,
-          summary,
-          payload
-        }, 200, corsHeaders);
-      }
-
-      if (method === 'PUT') {
-        if (!isMgr && !isOwner) {
-          return errorResponse('Read-only access: you cannot edit this character.', 403, corsHeaders);
-        }
-        const { data, error } = await readJsonBody(request, corsHeaders);
-        if (error) return error;
-        const vErr = validateCharacterPayload(data.payload);
-        if (vErr) return errorResponse(vErr, 400, corsHeaders);
-
-        const currentVer = Number(row.version) || 1;
-        const expectedVer = data.expectedVersion !== undefined ? Number(data.expectedVersion) : currentVer;
-        if (!Number.isInteger(expectedVer) || expectedVer !== currentVer) {
-          return errorResponse('This character was updated somewhere else.', 409, corsHeaders, {
-            currentVersion: currentVer,
-            updatedAt: row.updated_at,
-            updatedBy: row.updated_by || ''
-          });
-        }
-
-        const summary = extractSummary(data.payload, data.summary);
-        const now = new Date().toISOString();
-        const updatedBy = isMgr
-          ? actorLabel(token, isServerAdmin(token) ? 'Admin' : 'DM')
-          : (summary.playerName || token.label || summary.name);
-        const upd = await env.DB.prepare(
-          `UPDATE characters
-           SET name = ?, player_name = ?, summary_json = ?, payload_json = ?,
-               version = version + 1, updated_at = ?, updated_by = ?
-           WHERE id = ? AND version = ?`
-        ).bind(
-          summary.name, summary.playerName, JSON.stringify(summary), JSON.stringify(data.payload),
-          now, updatedBy, charId, currentVer
-        ).run();
-
-        if (!upd?.meta?.changes) {
-          const latest = await env.DB.prepare(
-            `SELECT version, updated_at, updated_by FROM characters WHERE id = ?`
-          ).bind(charId).first();
-          return errorResponse('This character was updated somewhere else.', 409, corsHeaders, {
-            currentVersion: Number(latest?.version) || currentVer + 1,
-            updatedAt: latest?.updated_at || now,
-            updatedBy: latest?.updated_by || ''
-          });
-        }
-        await env.DB.prepare(`UPDATE campaigns SET updated_at = ? WHERE id = ?`).bind(now, row.campaign_id).run();
-        return jsonResponse({
-          id: charId,
-          campaignId: row.campaign_id,
-          version: currentVer + 1,
-          updatedAt: now,
-          updatedBy,
-          summary
-        }, 200, corsHeaders);
-      }
-
-      if (method === 'DELETE') {
-        if (!isMgr) return errorResponse('Campaign manager access required.', 403, corsHeaders);
-        await env.DB.prepare(`DELETE FROM characters WHERE id = ?`).bind(charId).run();
-        return jsonResponse({ ok: true }, 200, corsHeaders);
-      }
-    }
-
-    // Invites: /api/campaigns/:id/invites
-    const invListMatch = pathname.match(/^\/api\/campaigns\/([^/]+)\/invites$/);
-    if (invListMatch) {
-      const cmpId = decodeURIComponent(invListMatch[1]);
-      const campaign = await env.DB.prepare(`SELECT * FROM campaigns WHERE id = ?`).bind(cmpId).first();
-      if (!campaign) return errorResponse('Campaign not found.', 404, corsHeaders);
-      if (!isCampaignManager(token, campaign)) {
-        return errorResponse('Campaign manager access required.', 403, corsHeaders);
-      }
-
-      if (method === 'GET') {
-        const rows = isServerAdmin(token)
-          ? await env.DB.prepare(
-            `SELECT id, role, campaign_id, character_id, label, created_at, expires_at, revoked_at
-             FROM tokens WHERE campaign_id = ? AND role != 'reset'
-             ORDER BY created_at DESC`
-          ).bind(cmpId).all()
-          : await env.DB.prepare(
-            `SELECT id, role, campaign_id, character_id, label, created_at, expires_at, revoked_at
-             FROM tokens WHERE campaign_id = ? AND role IN ('join', 'player', 'viewer')
-             ORDER BY created_at DESC`
-          ).bind(cmpId).all();
-        return jsonResponse({
-          invites: (rows.results || []).map(r => ({
-            id: r.id,
-            role: r.role,
-            campaignId: r.campaign_id,
-            characterId: r.character_id || '',
-            label: r.label || '',
-            createdAt: r.created_at,
-            expiresAt: r.expires_at || '',
-            revokedAt: r.revoked_at || ''
-          }))
-        }, 200, corsHeaders);
-      }
-
-      if (method === 'POST') {
-        const { data, error } = await readJsonBody(request, corsHeaders);
-        if (error) return error;
-        const requestedRole = String(data.role || 'join');
-        if (requestedRole === 'dm' && !isServerAdmin(token)) {
-          return errorResponse('Only the server admin can create scoped DM links.', 403, corsHeaders);
-        }
-        const allowedRoles = isServerAdmin(token) ? VALID_ADMIN_INVITE_ROLES : VALID_DM_INVITE_ROLES;
-        if (!allowedRoles.has(requestedRole)) {
-          return errorResponse('Invalid invite role.', 400, corsHeaders);
-        }
-        let characterId = null;
-        if (requestedRole === 'player') {
-          characterId = String(data.characterId || '').trim() || null;
-          if (!characterId) return errorResponse('characterId is required for player invites.', 400, corsHeaders);
-          const ch = await env.DB.prepare(
-            `SELECT id FROM characters WHERE id = ? AND campaign_id = ?`
-          ).bind(characterId, cmpId).first();
-          if (!ch) return errorResponse('Character not found in this campaign.', 404, corsHeaders);
-        }
-        const defaultLabel = requestedRole === 'dm'
-          ? 'Campaign DM Link'
-          : (requestedRole === 'join' ? 'Campaign Join Link' : requestedRole === 'viewer' ? 'Party Viewer Link' : 'Player Link');
-        const label = String(data.label || defaultLabel).slice(0, 100);
-        const created = await createToken(env, { role: requestedRole, campaignId: cmpId, characterId, label });
-        return jsonResponse({ invite: created }, 201, corsHeaders);
-      }
-    }
-
-    // Revoke invite/session: DELETE /api/invites/:tokenId
-    const invDelMatch = pathname.match(/^\/api\/invites\/([^/]+)$/);
-    if (invDelMatch && method === 'DELETE') {
-      const tokId = decodeURIComponent(invDelMatch[1]);
-      if (tokId === token.id) {
-        return errorResponse('Cannot revoke your active session token. Use Sign Out instead.', 400, corsHeaders);
-      }
-      const target = await env.DB.prepare(
-        `SELECT t.id, t.role, t.campaign_id, t.revoked_at, c.owner_user_id
-         FROM tokens t
-         LEFT JOIN campaigns c ON c.id = t.campaign_id
-         WHERE t.id = ?`
-      ).bind(tokId).first();
-      if (!target || target.revoked_at) {
-        return errorResponse('Invite or session not found or already revoked.', 404, corsHeaders);
-      }
-      const canRevoke = isServerAdmin(token)
-        || (VALID_DM_INVITE_ROLES.has(target.role) && target.campaign_id && isCampaignManager(token, { id: target.campaign_id, owner_user_id: target.owner_user_id }));
-      if (!canRevoke) {
-        return errorResponse('Not authorized to revoke this token.', 403, corsHeaders);
-      }
-      const now = new Date().toISOString();
-      await env.DB.prepare(
-        `UPDATE tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`
-      ).bind(now, tokId).run();
-      return jsonResponse({ ok: true, revokedAt: now }, 200, corsHeaders);
-    }
-
-    return errorResponse('Endpoint not found.', 404, corsHeaders);
+    throw new ApiError('Endpoint not found.', 404);
   } catch (err) {
+    if (err instanceof ApiError) {
+      return errorResponse(err.message, err.status, corsHeaders, err.extra);
+    }
     console.error('Worker error:', err);
     return errorResponse('Internal server error.', 500, corsHeaders);
   }
