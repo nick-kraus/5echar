@@ -4,7 +4,8 @@ import {
 } from '../campaign-helpers.js';
 import {
   getStoredCampaignAuth, saveStoredCampaignAuth, clearStoredCampaignAuth,
-  idbTakeLocalTabHandoff, campaignFetch
+  idbTakeLocalTabHandoff, campaignFetch,
+  authenticateCampaignToken
 } from '../campaign-api.js';
 import { $ } from '../utils.js';
 import { computeDerived } from '../derived.js';
@@ -209,20 +210,13 @@ async function maybeHandleServerInviteHash() {
   } catch { /* ignore */ }
 
   try {
-    const me = await campaignFetch(invite.url, '/api/me', { token: invite.token });
-    const auth = {
-      serverUrl: invite.url,
-      token: invite.token,
-      role: me.role,
-      userId: me.userId || '',
-      username: me.username || '',
-      displayName: me.displayName || me.username || '',
-      campaignId: invite.campaignId || me.campaignId || '',
-      characterId: me.characterId || '',
-      label: me.label || ''
-    };
-    await setCampaignAuth(auth);
-
+    const { auth } = await authenticateCampaignToken(invite.url, invite.token, {
+      preferredCampaignId: invite.campaignId,
+      persist: async rec => {
+        await setCampaignAuth(rec);
+        return getCampaignAuth();
+      }
+    });
     const openCharId = invite.charId || (auth.role === 'player' ? auth.characterId : '');
     if (openCharId) {
       const opened = await openServerCharacter(openCharId);

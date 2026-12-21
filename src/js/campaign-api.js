@@ -1,78 +1,30 @@
 import {
   CAMPAIGN_AUTH_DB_NAME, CAMPAIGN_AUTH_STORE, CAMPAIGN_HANDOFF_STORE, CAMPAIGN_DB_VERSION,
-  CAMPAIGN_AUTH_RECORD_KEY, normalizeServerUrl, parseCampaignAuthStorage, buildCampaignSheetsZip
+  CAMPAIGN_AUTH_RECORD_KEY, normalizeServerUrl, parseCampaignAuthStorage,
+  buildCampaignSheetsZip, buildSameOriginPartyTabUrl
 } from './campaign-helpers.js';
+import { triggerBlobDownload } from './utils.js';
+import { createIdbKvStore } from './storage.js';
 
 const LOCAL_HANDOFF_TTL_MS = 5 * 60 * 1000;
-
-function idbOpenCampaignDb() {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      reject(new Error('IndexedDB unavailable'));
-      return;
-    }
-    const req = indexedDB.open(CAMPAIGN_AUTH_DB_NAME, CAMPAIGN_DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(CAMPAIGN_AUTH_STORE)) {
-        db.createObjectStore(CAMPAIGN_AUTH_STORE);
-      }
-      if (!db.objectStoreNames.contains(CAMPAIGN_HANDOFF_STORE)) {
-        db.createObjectStore(CAMPAIGN_HANDOFF_STORE);
-      }
-    };
-    req.onsuccess = () => {
-      const db = req.result;
-      db.onversionchange = () => db.close();
-      resolve(db);
-    };
-    req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
-  });
-}
+const campaignStore = createIdbKvStore(CAMPAIGN_AUTH_DB_NAME, CAMPAIGN_AUTH_STORE, {
+  version: CAMPAIGN_DB_VERSION,
+  extraStores: [CAMPAIGN_HANDOFF_STORE]
+});
 
 async function getStoredCampaignAuth() {
-  try {
-    const db = await idbOpenCampaignDb();
-    const val = await new Promise((resolve, reject) => {
-      const tx = db.transaction(CAMPAIGN_AUTH_STORE, 'readonly');
-      const req = tx.objectStore(CAMPAIGN_AUTH_STORE).get(CAMPAIGN_AUTH_RECORD_KEY);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => reject(req.error);
-    });
-    db.close();
-    return parseCampaignAuthStorage(val);
-  } catch {
-    return null;
-  }
+  return parseCampaignAuthStorage(await campaignStore.get(CAMPAIGN_AUTH_RECORD_KEY));
 }
 
 async function saveStoredCampaignAuth(auth) {
   const parsed = parseCampaignAuthStorage(auth);
   if (!parsed) return null;
-  try {
-    const db = await idbOpenCampaignDb();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(CAMPAIGN_AUTH_STORE, 'readwrite');
-      tx.objectStore(CAMPAIGN_AUTH_STORE).put(parsed, CAMPAIGN_AUTH_RECORD_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  } catch { /* private mode fallback: memory only */ }
+  await campaignStore.put(CAMPAIGN_AUTH_RECORD_KEY, parsed);
   return parsed;
 }
 
 async function clearStoredCampaignAuth() {
-  try {
-    const db = await idbOpenCampaignDb();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(CAMPAIGN_AUTH_STORE, 'readwrite');
-      tx.objectStore(CAMPAIGN_AUTH_STORE).delete(CAMPAIGN_AUTH_RECORD_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  } catch { /* ignore */ }
+  await campaignStore.del(CAMPAIGN_AUTH_RECORD_KEY);
 }
 
 function purgeExpiredHandoffs(store, now) {
@@ -98,7 +50,7 @@ async function idbPutLocalTabHandoff(id, record) {
     createdAt: now
   };
   const write = async includeHandle => {
-    const db = await idbOpenCampaignDb();
+    const db = await campaignStore.open();
     try {
       await new Promise((resolve, reject) => {
         const tx = db.transaction(CAMPAIGN_HANDOFF_STORE, 'readwrite');
@@ -133,7 +85,7 @@ async function idbTakeLocalTabHandoff(id) {
   if (!id) return null;
   const now = Date.now();
   try {
-    const db = await idbOpenCampaignDb();
+    const db = await campaignStore.open();
     let result = null;
     try {
       result = await new Promise((resolve, reject) => {
@@ -213,17 +165,6 @@ async function copyTextToClipboard(text) {
   }
 }
 
-function triggerBlobDownload(blob, fileName) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 async function downloadCampaignSheetsZip({
   serverUrl,
   token,
@@ -301,6 +242,125 @@ async function downloadCampaignSheetsZip({
   };
 }
 
+function bindTablistKeys(tablistEl) {
+  if (!tablistEl) return;
+  tablistEl.addEventListener('keydown', e => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
+    const tabs = Array.from(tablistEl.querySelectorAll('[role="tab"]'))
+      .filter(el => !el.disabled && !el.classList.contains('hidden'));
+    if (tabs.length < 2) return;
+    const idx = tabs.indexOf(document.activeElement);
+    if (idx < 0) return;
+    e.preventDefault();
+    let nextIdx = idx;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = tabs.length - 1;
+    tabs[nextIdx].focus();
+    tabs[nextIdx].click();
+  });
+}
+
+async function withBusy(btn, busyText, fn) {
+  if (btn?.disabled) return;
+  const prevText = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    if (busyText) btn.textContent = busyText;
+  }
+  try {
+    return await fn();
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      if (busyText) btn.textContent = prevText;
+    }
+  }
+}
+
+function setStatusMessage(el, msg, type = 'info') {
+  if (!el) return;
+  if (!msg) {
+    el.classList.add('hidden');
+    el.textContent = '';
+    return;
+  }
+  el.textContent = msg;
+  el.className = `party-status-msg${type === 'warning' ? ' warning' : type === 'error' ? ' error' : ''}`;
+}
+
+function setTabActive(btn, active, attr = 'aria-selected') {
+  if (!btn) return;
+  btn.classList.toggle('active', active);
+  btn.setAttribute(attr, active ? 'true' : 'false');
+}
+
+async function authenticateCampaignToken(serverUrl, token, { preferredCampaignId = '', knownMe = null, persist = saveStoredCampaignAuth } = {}) {
+  const normUrl = normalizeServerUrl(serverUrl);
+  if (!normUrl || !token) throw new Error('Enter a valid server URL and invite link.');
+  const me = knownMe || await campaignFetch(normUrl, '/api/me', { token });
+  const auth = await persist({
+    serverUrl: normUrl,
+    token,
+    role: me.role,
+    userId: me.userId || '',
+    username: me.username || '',
+    displayName: me.displayName || me.username || '',
+    campaignId: preferredCampaignId || me.campaignId || '',
+    characterId: me.characterId || '',
+    label: me.label || ''
+  });
+  return { auth, me };
+}
+
+function resolveCampaignCharRedirect(auth, openCharId, baseHref) {
+  const targetCharId = openCharId || (auth?.role === 'player' ? auth.characterId : '');
+  if (!targetCharId || !auth?.campaignId) return '';
+  return buildSameOriginPartyTabUrl({ mode: 'server', campaignId: auth.campaignId, charId: targetCharId }, baseHref);
+}
+
+async function signOutCampaignSession(auth) {
+  if (auth?.serverUrl && auth?.token) {
+    try {
+      await campaignFetch(auth.serverUrl, '/api/auth/logout', { method: 'POST', token: auth.token });
+    } catch { /* ignore */ }
+  }
+  await clearStoredCampaignAuth();
+}
+
+async function runZipExportFlow({ auth, scope, campaignId = '', campaignName = '', buttons = [], setStatus }) {
+  if (!auth) return;
+  const activeBtns = buttons.filter(Boolean);
+  activeBtns.forEach(b => { b.disabled = true; });
+  try {
+    setStatus(scope === 'server' ? 'Listing server campaigns…' : 'Listing campaign sheets…', 'info');
+    const res = await downloadCampaignSheetsZip({
+      serverUrl: auth.serverUrl,
+      token: auth.token,
+      scope,
+      campaignId,
+      campaignName,
+      onProgress: (done, total) => setStatus(`Exporting ${done} / ${total} character sheets…`, 'info')
+    });
+    if (res.count === 0) {
+      setStatus(scope === 'server' ? 'No character sheets on this server yet.' : `No character sheets in "${campaignName || 'campaign'}" yet.`, 'info');
+    } else {
+      setStatus(
+        scope === 'server'
+          ? `Downloaded ${res.fileName} (${res.count} sheet${res.count === 1 ? '' : 's'} across ${res.campaignCount} campaign${res.campaignCount === 1 ? '' : 's'}).`
+          : `Downloaded ${res.fileName} (${res.count} sheet${res.count === 1 ? '' : 's'}).`,
+        'info'
+      );
+    }
+  } catch (err) {
+    setStatus(`Export failed: ${err.message}`, 'error');
+  } finally {
+    activeBtns.forEach(b => { b.disabled = false; });
+  }
+}
+
 export {
   getStoredCampaignAuth,
   saveStoredCampaignAuth,
@@ -310,5 +370,13 @@ export {
   campaignFetch,
   formatBytes,
   copyTextToClipboard,
-  downloadCampaignSheetsZip
+  downloadCampaignSheetsZip,
+  bindTablistKeys,
+  withBusy,
+  setStatusMessage,
+  setTabActive,
+  authenticateCampaignToken,
+  resolveCampaignCharRedirect,
+  signOutCampaignSession,
+  runZipExportFlow
 };

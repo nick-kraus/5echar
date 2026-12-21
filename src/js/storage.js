@@ -121,67 +121,73 @@ function parseSessionSnapshot(raw) {
 }
 
 
-function idbOpenHandleDb() {
-  return new Promise((resolve, reject) => {
+function createIdbKvStore(dbName, storeName, { version = 1, extraStores = [] } = {}) {
+  const open = () => new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('IndexedDB unavailable'));
       return;
     }
-    const req = indexedDB.open(HANDLE_DB_NAME, 1);
+    const req = indexedDB.open(dbName, version);
     req.onupgradeneeded = () => {
       const db = req.result;
-      if (!db.objectStoreNames.contains(HANDLE_STORE)) {
-        db.createObjectStore(HANDLE_STORE);
+      for (const name of [storeName, ...extraStores]) {
+        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
   });
+  const runTx = async (mode, fn) => {
+    const db = await open();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, mode);
+        const req = fn(tx.objectStore(storeName));
+        if (mode === 'readonly') {
+          req.onsuccess = () => resolve(req.result ?? null);
+          req.onerror = () => reject(req.error);
+        } else {
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        }
+      });
+    } finally {
+      db.close();
+    }
+  };
+  return {
+    open,
+    async get(key) {
+      try { return await runTx('readonly', s => s.get(key)); } catch { return null; }
+    },
+    async put(key, val) {
+      try { await runTx('readwrite', s => s.put(val, key)); } catch { /* ignore */ }
+    },
+    async del(key) {
+      try { await runTx('readwrite', s => s.delete(key)); } catch { /* ignore */ }
+    }
+  };
 }
+
+const handleStore = createIdbKvStore(HANDLE_DB_NAME, HANDLE_STORE);
 
 async function idbPutHandle(tabId, handle) {
   if (!tabId || !handle) return;
-  try {
-    const db = await idbOpenHandleDb();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(HANDLE_STORE, 'readwrite');
-      tx.objectStore(HANDLE_STORE).put(handle, tabId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  } catch { /* ignore */ }
+  await handleStore.put(tabId, handle);
 }
 
 async function idbGetHandle(tabId) {
   if (!tabId) return null;
-  try {
-    const db = await idbOpenHandleDb();
-    const handle = await new Promise((resolve, reject) => {
-      const tx = db.transaction(HANDLE_STORE, 'readonly');
-      const req = tx.objectStore(HANDLE_STORE).get(tabId);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => reject(req.error);
-    });
-    db.close();
-    return handle;
-  } catch {
-    return null;
-  }
+  return handleStore.get(tabId);
 }
 
 async function idbDeleteHandle(tabId) {
   if (!tabId) return;
-  try {
-    const db = await idbOpenHandleDb();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(HANDLE_STORE, 'readwrite');
-      tx.objectStore(HANDLE_STORE).delete(tabId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  } catch { /* ignore */ }
+  await handleStore.del(tabId);
 }
 
 
@@ -285,6 +291,6 @@ async function writeToHandle(handle, jsonText) {
 
 export {
   createHistoryManager, buildSessionSnapshot, parseSessionSnapshot,
-  idbPutHandle, idbGetHandle, idbDeleteHandle,
+  createIdbKvStore, idbPutHandle, idbGetHandle, idbDeleteHandle,
   isValidOfflineHtml, fetchTextWithRetry, resolveOfflineAppHtml, ensureReadWritePermission, writeToHandle
 };

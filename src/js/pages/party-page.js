@@ -1,5 +1,5 @@
 import { APP_VERSION } from '../constants.js';
-import { $, escHtml } from '../utils.js';
+import { $, escHtml, fmtMod } from '../utils.js';
 import { computeDerived } from '../derived.js';
 import { parseAndLoadJsonText, serializeEnvelope } from '../model.js';
 import {
@@ -9,7 +9,10 @@ import {
 } from '../campaign-helpers.js';
 import {
   getStoredCampaignAuth, saveStoredCampaignAuth, clearStoredCampaignAuth,
-  idbPutLocalTabHandoff, campaignFetch, copyTextToClipboard, downloadCampaignSheetsZip
+  idbPutLocalTabHandoff, campaignFetch, copyTextToClipboard,
+  bindTablistKeys, withBusy, setStatusMessage, setTabActive,
+  authenticateCampaignToken, resolveCampaignCharRedirect,
+  signOutCampaignSession, runZipExportFlow
 } from '../campaign-api.js';
 
 const SUPPORTS_FS_OPEN = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
@@ -29,54 +32,19 @@ let lastSyncedAt = 0;
 let exportInFlight = false;
 let isLoading = true;
 
-function bindTablistKeys(tablistEl) {
-  if (!tablistEl) return;
-  tablistEl.addEventListener('keydown', e => {
-    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
-    if (!keys.includes(e.key)) return;
-    const tabs = Array.from(tablistEl.querySelectorAll('[role="tab"]'))
-      .filter(el => !el.disabled && !el.classList.contains('hidden'));
-    if (tabs.length < 2) return;
-    const idx = tabs.indexOf(document.activeElement);
-    if (idx < 0) return;
-    e.preventDefault();
-    let nextIdx = idx;
-    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
-    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
-    else if (e.key === 'Home') nextIdx = 0;
-    else if (e.key === 'End') nextIdx = tabs.length - 1;
-    tabs[nextIdx].focus();
-    tabs[nextIdx].click();
-  });
-}
+const setPartyStatus = (msg, type = 'info') => setStatusMessage($('partyStatusMsg'), msg, type);
 
-async function withBusy(btn, busyText, fn) {
-  if (btn?.disabled) return;
-  const prevText = btn ? btn.textContent : '';
-  if (btn) {
-    btn.disabled = true;
-    if (busyText) btn.textContent = busyText;
-  }
-  try {
-    return await fn();
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      if (busyText) btn.textContent = prevText;
-    }
-  }
-}
-
-function setPartyStatus(msg, type = 'info') {
-  const el = $('partyStatusMsg');
-  if (!el) return;
-  if (!msg) {
-    el.classList.add('hidden');
-    el.textContent = '';
-    return;
-  }
-  el.textContent = msg;
-  el.className = `party-status-msg${type === 'warning' ? ' warning' : type === 'error' ? ' error' : ''}`;
+async function clearSession(msg, type = 'warning', { signOut = false } = {}) {
+  if (signOut) await signOutCampaignSession(auth);
+  else await clearStoredCampaignAuth();
+  auth = null;
+  campaigns = [];
+  serverParty = [];
+  selectedCampaignId = '';
+  lastSyncedAt = 0;
+  stopAutoRefresh();
+  setPartyStatus(msg, type);
+  render();
 }
 
 function updateUrlQuery({ push = false } = {}) {
@@ -103,8 +71,7 @@ function syncAutoRefresh() {
   stopAutoRefresh();
   if (partyMode === 'server' && auth && $('togglePartyAutoRefresh').checked) {
     autoRefreshTimer = setInterval(() => {
-      if (document.hidden) return;
-      if (partyMode === 'server' && auth) refreshServerParty({ quiet: true });
+      if (!document.hidden && partyMode === 'server' && auth) refreshServerParty({ quiet: true });
     }, 30000);
   }
 }
@@ -141,9 +108,8 @@ async function openLocalEntry(entry, { newTab = false } = {}) {
 }
 
 function openServerEntry(entry, { newTab = false } = {}) {
-  if (!entry) return;
-  const campaignId = entry.campaignId || selectedCampaignId;
-  if (!campaignId || !entry.id) return;
+  const campaignId = entry?.campaignId || selectedCampaignId;
+  if (!campaignId || !entry?.id) return;
   const targetUrl = buildSameOriginPartyTabUrl({ mode: 'server', campaignId, charId: entry.id }, window.location.href);
   if (newTab) {
     const win = window.open(targetUrl, '_blank', 'noopener');
@@ -151,6 +117,19 @@ function openServerEntry(entry, { newTab = false } = {}) {
   } else {
     window.location.assign(targetUrl);
   }
+}
+
+function openPartyEntry(entry, opts = {}) {
+  if (partyMode === 'local') return openLocalEntry(entry, opts);
+  return openServerEntry(entry, opts);
+}
+
+async function parseLocalCharacterFile(file) {
+  const rawText = await file.text();
+  const loaded = parseAndLoadJsonText(rawText);
+  const summary = buildCharacterPartySummary(loaded.character, computeDerived(loaded.character));
+  const lastModified = Number(file.lastModified) || Date.now();
+  return { rawText, lastModified, updatedAt: new Date(lastModified).toISOString(), summary };
 }
 
 async function addLocalFiles(fileList, handles = []) {
@@ -161,24 +140,22 @@ async function addLocalFiles(fileList, handles = []) {
     const file = fileList[i];
     const handle = handles[i] || null;
     try {
-      const rawText = await file.text();
-      const loaded = parseAndLoadJsonText(rawText);
-      const summary = buildCharacterPartySummary(loaded.character, computeDerived(loaded.character));
+      const parsed = await parseLocalCharacterFile(file);
       const existingIdx = localEntries.findIndex(e =>
-        (handle && e.handle && e.fileName === file.name) || (!handle && e.fileName === file.name && e.name === summary.name)
+        (handle && e.handle && e.fileName === file.name) || (!handle && e.fileName === file.name && e.name === parsed.summary.name)
       );
       const entry = {
         id: existingIdx >= 0 ? localEntries[existingIdx].id : `local_${Date.now().toString(36)}_${i}`,
-        fileName: file.name || `${summary.name}.5echar`,
+        fileName: file.name || `${parsed.summary.name}.5echar`,
         handle,
-        rawText,
-        lastModified: Number(file.lastModified) || Date.now(),
-        updatedAt: new Date(Number(file.lastModified) || Date.now()).toISOString(),
-        name: summary.name,
-        playerName: summary.playerName,
+        rawText: parsed.rawText,
+        lastModified: parsed.lastModified,
+        updatedAt: parsed.updatedAt,
+        name: parsed.summary.name,
+        playerName: parsed.summary.playerName,
         canEdit: true,
         canViewSheet: true,
-        summary
+        summary: parsed.summary
       };
       if (existingIdx >= 0) localEntries[existingIdx] = entry;
       else localEntries.push(entry);
@@ -223,16 +200,16 @@ async function refreshLocalFromDisk() {
     if (!entry.handle) continue;
     try {
       const file = await entry.handle.getFile();
-      const rawText = await file.text();
-      const loaded = parseAndLoadJsonText(rawText);
-      const summary = buildCharacterPartySummary(loaded.character, computeDerived(loaded.character));
-      entry.rawText = rawText;
-      entry.fileName = file.name || entry.fileName;
-      entry.lastModified = Number(file.lastModified) || Date.now();
-      entry.updatedAt = new Date(entry.lastModified).toISOString();
-      entry.name = summary.name;
-      entry.playerName = summary.playerName;
-      entry.summary = summary;
+      const parsed = await parseLocalCharacterFile(file);
+      Object.assign(entry, {
+        rawText: parsed.rawText,
+        fileName: file.name || entry.fileName,
+        lastModified: parsed.lastModified,
+        updatedAt: parsed.updatedAt,
+        name: parsed.summary.name,
+        playerName: parsed.summary.playerName,
+        summary: parsed.summary
+      });
       refreshed++;
     } catch (err) {
       warnings.push(`${entry.fileName}: ${err.message}`);
@@ -261,12 +238,7 @@ async function refreshCampaignsAndParty({ quiet = false } = {}) {
     await refreshServerParty({ quiet });
   } catch (err) {
     if (err.status === 401) {
-      await clearStoredCampaignAuth();
-      auth = null;
-      campaigns = [];
-      serverParty = [];
-      setPartyStatus('Campaign session expired or revoked. Sign in on the Campaign Server page.', 'warning');
-      render();
+      await clearSession('Campaign session expired or revoked. Sign in on the Campaign Server page.');
       return;
     }
     if (!quiet) setPartyStatus(`Could not load campaigns: ${err.message}`, 'error');
@@ -280,9 +252,7 @@ async function refreshServerParty({ quiet = false } = {}) {
     return;
   }
   try {
-    const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(selectedCampaignId)}/characters`, {
-      token: auth.token
-    });
+    const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(selectedCampaignId)}/characters`, { token: auth.token });
     serverParty = Array.isArray(res?.characters) ? res.characters : [];
     lastSyncedAt = Date.now();
     if (res?.campaign) {
@@ -294,11 +264,7 @@ async function refreshServerParty({ quiet = false } = {}) {
     if (!quiet) setPartyStatus(`Synced ${serverParty.length} character(s).`, 'info');
   } catch (err) {
     if (err.status === 401) {
-      await clearStoredCampaignAuth();
-      auth = null;
-      serverParty = [];
-      setPartyStatus('Campaign token expired or was revoked.', 'warning');
-      render();
+      await clearSession('Campaign token expired or was revoked.');
       return;
     }
     if (!quiet) setPartyStatus(`Could not refresh party: ${err.message}`, 'error');
@@ -309,8 +275,7 @@ async function uploadFileToCampaign(file, { openAfter = false, triggerBtn = null
   if (!auth || !selectedCampaignId || !file) return;
   await withBusy(triggerBtn, 'Uploading…', async () => {
     try {
-      const text = await file.text();
-      const loaded = parseAndLoadJsonText(text);
+      const loaded = parseAndLoadJsonText(await file.text());
       const envelope = serializeEnvelope(loaded.character, loaded.preservedEnvelope);
       const summary = buildCharacterPartySummary(loaded.character, computeDerived(loaded.character));
       const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(selectedCampaignId)}/characters`, {
@@ -329,11 +294,7 @@ async function uploadFileToCampaign(file, { openAfter = false, triggerBtn = null
         });
       }
       if (openAfter && res.character?.id) {
-        window.location.assign(buildSameOriginPartyTabUrl({
-          mode: 'server',
-          campaignId: selectedCampaignId,
-          charId: res.character.id
-        }, window.location.href));
+        window.location.assign(buildSameOriginPartyTabUrl({ mode: 'server', campaignId: selectedCampaignId, charId: res.character.id }, window.location.href));
         return;
       }
       await refreshServerParty({ quiet: true });
@@ -353,12 +314,7 @@ async function copyPlayerLink(entry, triggerBtn = null) {
         token: auth.token,
         body: { role: 'player', characterId: entry.id, label: `${entry.name} Player Link` }
       });
-      const url = buildServerInviteUrl({
-        url: auth.serverUrl,
-        token: res.invite.token,
-        campaignId: selectedCampaignId,
-        charId: entry.id
-      }, window.location.href, '');
+      const url = buildServerInviteUrl({ url: auth.serverUrl, token: res.invite.token, campaignId: selectedCampaignId, charId: entry.id }, window.location.href, '');
       const copied = await copyTextToClipboard(url);
       setPartyStatus(copied ? `Copied Player Edit Link for ${entry.name}.` : 'Copy the link from the prompt.', 'info');
     } catch (err) {
@@ -372,16 +328,74 @@ async function deleteServerChar(entry, triggerBtn = null) {
   if (!confirm(`Delete "${entry.name}" from this campaign? This cannot be undone.`)) return;
   await withBusy(triggerBtn, 'Deleting…', async () => {
     try {
-      await campaignFetch(auth.serverUrl, `/api/characters/${encodeURIComponent(entry.id)}`, {
-        method: 'DELETE',
-        token: auth.token
-      });
+      await campaignFetch(auth.serverUrl, `/api/characters/${encodeURIComponent(entry.id)}`, { method: 'DELETE', token: auth.token });
       await refreshServerParty({ quiet: true });
       setPartyStatus(`Removed "${entry.name}".`, 'info');
     } catch (err) {
       setPartyStatus(`Could not delete character: ${err.message}`, 'error');
     }
   });
+}
+
+function appendEntryActions(container, entry, { isMgr, compact = false }) {
+  const s = entry.summary || {};
+  const canOpen = partyMode === 'local' || entry.canViewSheet !== false;
+  if (canOpen) {
+    const charLabel = s.name || entry.name || 'character';
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'btn btn-xs btn-primary';
+    openBtn.textContent = compact ? 'Open' : 'Open Sheet';
+    if (!compact) openBtn.title = 'Open sheet (Ctrl+click or middle-click for a new tab)';
+    openBtn.addEventListener('click', e => openPartyEntry(entry, { newTab: Boolean(e.ctrlKey || e.metaKey || e.shiftKey) }));
+    openBtn.addEventListener('auxclick', e => {
+      if (e.button !== 1) return;
+      e.preventDefault();
+      openPartyEntry(entry, { newTab: true });
+    });
+    container.appendChild(openBtn);
+
+    const newTabEl = document.createElement(partyMode === 'server' ? 'a' : 'button');
+    newTabEl.className = 'btn btn-xs';
+    newTabEl.textContent = compact ? '↗' : 'New Tab';
+    newTabEl.title = compact ? 'Open in new tab' : 'Open this sheet in a separate browser tab';
+    if (compact) newTabEl.setAttribute('aria-label', `Open ${charLabel} in new tab`);
+    if (partyMode === 'server') {
+      newTabEl.href = buildSameOriginPartyTabUrl({ mode: 'server', campaignId: entry.campaignId || selectedCampaignId, charId: entry.id }, window.location.href);
+      newTabEl.target = '_blank';
+      newTabEl.rel = 'noopener';
+    } else {
+      newTabEl.type = 'button';
+      newTabEl.addEventListener('click', () => openLocalEntry(entry, { newTab: true }));
+    }
+    container.appendChild(newTabEl);
+  }
+
+  if (isMgr) {
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn btn-xs';
+    copyBtn.textContent = 'Copy Link';
+    copyBtn.addEventListener('click', () => copyPlayerLink(entry, copyBtn));
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-xs btn-ghost';
+    delBtn.style.color = 'var(--accent)';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', () => deleteServerChar(entry, delBtn));
+    container.append(copyBtn, delBtn);
+  } else if (partyMode === 'local') {
+    const rmBtn = document.createElement('button');
+    rmBtn.type = 'button';
+    rmBtn.className = 'btn btn-xs btn-ghost';
+    rmBtn.style.color = 'var(--accent)';
+    rmBtn.textContent = 'Remove';
+    rmBtn.addEventListener('click', () => {
+      localEntries = localEntries.filter(e => e.id !== entry.id);
+      render();
+    });
+    container.appendChild(rmBtn);
+  }
 }
 
 function renderCards(items) {
@@ -392,10 +406,8 @@ function renderCards(items) {
   items.forEach(entry => {
     const s = entry.summary || {};
     const hpPct = s.hpMax > 0 ? Math.min(100, Math.max(0, Math.round((s.hpCurrent / s.hpMax) * 100))) : 0;
-    const isDown = s.hpMax > 0 && s.hpCurrent <= 0;
-
     const card = document.createElement('article');
-    card.className = `pc-card${isDown ? ' is-down' : ''}`;
+    card.className = `pc-card${s.hpMax > 0 && s.hpCurrent <= 0 ? ' is-down' : ''}`;
 
     const head = document.createElement('div');
     head.className = 'pc-card-head';
@@ -425,124 +437,38 @@ function renderCards(items) {
 
     const hpWrap = document.createElement('div');
     hpWrap.className = 'pc-hp-wrap';
-    hpWrap.innerHTML = `<div class="pc-hp-label"><span>HP</span><span>${s.hpCurrent ?? 0} / ${s.hpMax ?? 0}${s.hpTemp > 0 ? ` (+${s.hpTemp})` : ''}</span></div>`;
-    const hpTrack = document.createElement('div');
-    hpTrack.className = 'pc-hp-track';
-    const hpFill = document.createElement('div');
-    hpFill.className = `pc-hp-fill${hpPct <= 25 ? ' is-low' : hpPct <= 50 ? ' is-mid' : ''}`;
-    hpFill.style.width = `${hpPct}%`;
-    hpTrack.appendChild(hpFill);
-    hpWrap.appendChild(hpTrack);
+    hpWrap.innerHTML = `<div class="pc-hp-label"><span>HP</span><span>${s.hpCurrent ?? 0} / ${s.hpMax ?? 0}${s.hpTemp > 0 ? ` (+${s.hpTemp})` : ''}</span></div><div class="pc-hp-track"><div class="pc-hp-fill${hpPct <= 25 ? ' is-low' : hpPct <= 50 ? ' is-mid' : ''}" style="width:${hpPct}%"></div></div>`;
     card.appendChild(hpWrap);
 
     const stats = document.createElement('div');
     stats.className = 'pc-stats';
-    const initStr = `${(s.initiative ?? 0) >= 0 ? '+' : ''}${s.initiative ?? 0}`;
-    [['AC', s.ac ?? 10], ['PASSIVE', s.passivePerception ?? 10], ['SPELL DC', s.spellSaveDc ?? '—'], ['INIT', initStr]].forEach(([lbl, val]) => {
-      const box = document.createElement('div');
-      box.className = 'pc-stat-box';
-      box.innerHTML = `<div class="pc-stat-lbl">${lbl}</div><div class="pc-stat-val">${escHtml(String(val))}</div>`;
-      stats.appendChild(box);
-    });
+    stats.innerHTML = [['AC', s.ac ?? 10], ['PASSIVE', s.passivePerception ?? 10], ['SPELL DC', s.spellSaveDc ?? '—'], ['INIT', fmtMod(s.initiative ?? 0)]]
+      .map(([lbl, val]) => `<div class="pc-stat-box"><div class="pc-stat-lbl">${lbl}</div><div class="pc-stat-val">${escHtml(String(val))}</div></div>`)
+      .join('');
     card.appendChild(stats);
 
     const tags = document.createElement('div');
     tags.className = 'pc-tags';
-    if (s.concentration) {
+    const addTag = (text, cls = '') => {
       const t = document.createElement('span');
-      t.className = 'pc-tag is-conc';
-      t.textContent = `Conc: ${s.concentration}`;
+      t.className = `pc-tag${cls ? ` ${cls}` : ''}`;
+      t.textContent = text;
       tags.appendChild(t);
-    }
-    if (s.exhaustion > 0) {
-      const t = document.createElement('span');
-      t.className = 'pc-tag is-exh';
-      t.textContent = `Exhaustion ${s.exhaustion}`;
-      tags.appendChild(t);
-    }
-    (Array.isArray(s.conditions) ? s.conditions : []).forEach(cond => {
-      const t = document.createElement('span');
-      t.className = 'pc-tag';
-      t.textContent = cond;
-      tags.appendChild(t);
-    });
+    };
+    if (s.concentration) addTag(`Conc: ${s.concentration}`, 'is-conc');
+    if (s.exhaustion > 0) addTag(`Exhaustion ${s.exhaustion}`, 'is-exh');
+    (Array.isArray(s.conditions) ? s.conditions : []).forEach(cond => addTag(cond));
     card.appendChild(tags);
 
     const metaRow = document.createElement('div');
     metaRow.className = 'pc-meta-row';
-    const updTxt = entry.updatedAt ? `Updated ${formatRelativeTime(entry.updatedAt)}` : '';
     const roleTxt = partyMode === 'local' ? (entry.fileName || 'Local file') : (entry.canEdit ? 'Can edit' : 'Read-only');
-    metaRow.textContent = [roleTxt, updTxt].filter(Boolean).join(' · ');
+    metaRow.textContent = [roleTxt, entry.updatedAt ? `Updated ${formatRelativeTime(entry.updatedAt)}` : ''].filter(Boolean).join(' · ');
     card.appendChild(metaRow);
 
     const actions = document.createElement('div');
     actions.className = 'pc-actions';
-    const canOpen = partyMode === 'local' || entry.canViewSheet !== false;
-    if (canOpen) {
-      const openBtn = document.createElement('button');
-      openBtn.type = 'button';
-      openBtn.className = 'btn btn-xs btn-primary';
-      openBtn.textContent = 'Open Sheet';
-      openBtn.title = 'Open sheet (Ctrl+click or middle-click for a new tab)';
-      openBtn.addEventListener('click', e => {
-        const nt = Boolean(e.ctrlKey || e.metaKey || e.shiftKey);
-        if (partyMode === 'local') openLocalEntry(entry, { newTab: nt });
-        else openServerEntry(entry, { newTab: nt });
-      });
-      openBtn.addEventListener('auxclick', e => {
-        if (e.button !== 1) return;
-        e.preventDefault();
-        if (partyMode === 'local') openLocalEntry(entry, { newTab: true });
-        else openServerEntry(entry, { newTab: true });
-      });
-      actions.appendChild(openBtn);
-
-      if (partyMode === 'server') {
-        const tabLink = document.createElement('a');
-        tabLink.className = 'btn btn-xs';
-        tabLink.href = buildSameOriginPartyTabUrl({ mode: 'server', campaignId: entry.campaignId || selectedCampaignId, charId: entry.id }, window.location.href);
-        tabLink.target = '_blank';
-        tabLink.rel = 'noopener';
-        tabLink.textContent = 'New Tab';
-        tabLink.title = 'Open this sheet in a separate browser tab';
-        actions.appendChild(tabLink);
-      } else {
-        const tabBtn = document.createElement('button');
-        tabBtn.type = 'button';
-        tabBtn.className = 'btn btn-xs';
-        tabBtn.textContent = 'New Tab';
-        tabBtn.title = 'Open this sheet in a separate browser tab';
-        tabBtn.addEventListener('click', () => openLocalEntry(entry, { newTab: true }));
-        actions.appendChild(tabBtn);
-      }
-    }
-
-    if (isMgr) {
-      const copyBtn = document.createElement('button');
-      copyBtn.type = 'button';
-      copyBtn.className = 'btn btn-xs';
-      copyBtn.textContent = 'Copy Link';
-      copyBtn.addEventListener('click', () => copyPlayerLink(entry, copyBtn));
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn btn-xs btn-ghost';
-      delBtn.style.color = 'var(--accent)';
-      delBtn.textContent = 'Delete';
-      delBtn.addEventListener('click', () => deleteServerChar(entry, delBtn));
-      actions.append(copyBtn, delBtn);
-    } else if (partyMode === 'local') {
-      const rmBtn = document.createElement('button');
-      rmBtn.type = 'button';
-      rmBtn.className = 'btn btn-xs btn-ghost';
-      rmBtn.style.color = 'var(--accent)';
-      rmBtn.textContent = 'Remove';
-      rmBtn.addEventListener('click', () => {
-        localEntries = localEntries.filter(e => e.id !== entry.id);
-        render();
-      });
-      actions.appendChild(rmBtn);
-    }
-
+    appendEntryActions(actions, entry, { isMgr, compact: false });
     card.appendChild(actions);
     grid.appendChild(card);
   });
@@ -559,8 +485,6 @@ function renderTable(items) {
     if (s.concentration) statusParts.push(`Conc: ${s.concentration}`);
     if (s.exhaustion > 0) statusParts.push(`Exh ${s.exhaustion}`);
     if (Array.isArray(s.conditions) && s.conditions.length) statusParts.push(s.conditions.join(', '));
-    const initStr = `${(s.initiative ?? 0) >= 0 ? '+' : ''}${s.initiative ?? 0}`;
-
     tr.innerHTML = `
       <td><strong>${escHtml(s.name || entry.name || 'Unnamed')}</strong><div style="font-size:10.5px;color:var(--text-muted);">${escHtml(s.classSummary || '')}</div></td>
       <td>${escHtml(s.playerName || '—')}</td>
@@ -568,77 +492,11 @@ function renderTable(items) {
       <td class="num">${s.ac ?? 10}</td>
       <td class="num">${s.passivePerception ?? 10}</td>
       <td class="num">${s.spellSaveDc ?? '—'}</td>
-      <td class="num">${initStr}</td>
+      <td class="num">${fmtMod(s.initiative ?? 0)}</td>
       <td>${escHtml(statusParts.join(' · ') || '—')}</td>
       <td><div class="party-table-actions"></div></td>
     `;
-    const act = tr.querySelector('.party-table-actions');
-    const canOpen = partyMode === 'local' || entry.canViewSheet !== false;
-    if (canOpen) {
-      const charLabel = s.name || entry.name || 'character';
-      const openBtn = document.createElement('button');
-      openBtn.type = 'button';
-      openBtn.className = 'btn btn-xs btn-primary';
-      openBtn.textContent = 'Open';
-      openBtn.addEventListener('click', e => {
-        const nt = Boolean(e.ctrlKey || e.metaKey || e.shiftKey);
-        if (partyMode === 'local') openLocalEntry(entry, { newTab: nt });
-        else openServerEntry(entry, { newTab: nt });
-      });
-      openBtn.addEventListener('auxclick', e => {
-        if (e.button !== 1) return;
-        e.preventDefault();
-        if (partyMode === 'local') openLocalEntry(entry, { newTab: true });
-        else openServerEntry(entry, { newTab: true });
-      });
-      act.appendChild(openBtn);
-
-      if (partyMode === 'server') {
-        const tabLink = document.createElement('a');
-        tabLink.className = 'btn btn-xs';
-        tabLink.href = buildSameOriginPartyTabUrl({ mode: 'server', campaignId: entry.campaignId || selectedCampaignId, charId: entry.id }, window.location.href);
-        tabLink.target = '_blank';
-        tabLink.rel = 'noopener';
-        tabLink.textContent = '↗';
-        tabLink.title = 'Open in new tab';
-        tabLink.setAttribute('aria-label', `Open ${charLabel} in new tab`);
-        act.appendChild(tabLink);
-      } else {
-        const tabBtn = document.createElement('button');
-        tabBtn.type = 'button';
-        tabBtn.className = 'btn btn-xs';
-        tabBtn.textContent = '↗';
-        tabBtn.title = 'Open in new tab';
-        tabBtn.setAttribute('aria-label', `Open ${charLabel} in new tab`);
-        tabBtn.addEventListener('click', () => openLocalEntry(entry, { newTab: true }));
-        act.appendChild(tabBtn);
-      }
-    }
-    if (isMgr) {
-      const copyBtn = document.createElement('button');
-      copyBtn.type = 'button';
-      copyBtn.className = 'btn btn-xs';
-      copyBtn.textContent = 'Copy Link';
-      copyBtn.addEventListener('click', () => copyPlayerLink(entry, copyBtn));
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn btn-xs btn-ghost';
-      delBtn.style.color = 'var(--accent)';
-      delBtn.textContent = 'Delete';
-      delBtn.addEventListener('click', () => deleteServerChar(entry, delBtn));
-      act.append(copyBtn, delBtn);
-    } else if (partyMode === 'local') {
-      const rmBtn = document.createElement('button');
-      rmBtn.type = 'button';
-      rmBtn.className = 'btn btn-xs btn-ghost';
-      rmBtn.style.color = 'var(--accent)';
-      rmBtn.textContent = 'Remove';
-      rmBtn.addEventListener('click', () => {
-        localEntries = localEntries.filter(e => e.id !== entry.id);
-        render();
-      });
-      act.appendChild(rmBtn);
-    }
+    appendEntryActions(tr.querySelector('.party-table-actions'), entry, { isMgr, compact: true });
     tbody.appendChild(tr);
   });
 }
@@ -647,10 +505,8 @@ function render() {
   const isServer = partyMode === 'server';
   const isMgr = isCampaignManagerRole(auth?.role);
 
-  $('btnPartyModeLocal').classList.toggle('active', !isServer);
-  $('btnPartyModeLocal').setAttribute('aria-selected', isServer ? 'false' : 'true');
-  $('btnPartyModeServer').classList.toggle('active', isServer);
-  $('btnPartyModeServer').setAttribute('aria-selected', isServer ? 'true' : 'false');
+  setTabActive($('btnPartyModeLocal'), !isServer);
+  setTabActive($('btnPartyModeServer'), isServer);
   $('partyContentRegion').setAttribute('aria-labelledby', isServer ? 'btnPartyModeServer' : 'btnPartyModeLocal');
   $('localBinderBar').classList.toggle('hidden', isServer);
   $('partyServerControls').classList.toggle('hidden', !isServer);
@@ -699,55 +555,32 @@ function render() {
     $('campaignJoinInfo').textContent = `Invited to join "${cmp?.name || 'campaign'}". Upload your existing .5echar file to join.`;
   }
 
-  $('btnPartyViewCards').classList.toggle('active', partyDisplay === 'cards');
-  $('btnPartyViewCards').setAttribute('aria-pressed', partyDisplay === 'cards' ? 'true' : 'false');
-  $('btnPartyViewTable').classList.toggle('active', partyDisplay === 'table');
-  $('btnPartyViewTable').setAttribute('aria-pressed', partyDisplay === 'table' ? 'true' : 'false');
+  setTabActive($('btnPartyViewCards'), partyDisplay === 'cards', 'aria-pressed');
+  setTabActive($('btnPartyViewTable'), partyDisplay === 'table', 'aria-pressed');
 
   document.querySelectorAll('.party-sort-btn').forEach(btn => {
     if (!btn.dataset.baseLabel) btn.dataset.baseLabel = btn.textContent.trim();
-    const key = btn.dataset.sortKey || 'name';
-    const active = key === partySortKey;
+    const active = (btn.dataset.sortKey || 'name') === partySortKey;
     btn.classList.toggle('is-active', active);
-    btn.textContent = active
-      ? `${btn.dataset.baseLabel} ${partySortDir === 'asc' ? '▲' : '▼'}`
-      : btn.dataset.baseLabel;
+    btn.textContent = active ? `${btn.dataset.baseLabel} ${partySortDir === 'asc' ? '▲' : '▼'}` : btn.dataset.baseLabel;
     const th = btn.closest('th');
-    if (th) {
-      th.setAttribute('aria-sort', active ? (partySortDir === 'asc' ? 'ascending' : 'descending') : 'none');
-    }
+    if (th) th.setAttribute('aria-sort', active ? (partySortDir === 'asc' ? 'ascending' : 'descending') : 'none');
   });
 
-  const rawList = isServer ? serverParty : localEntries;
-  const sorted = sortPartySummaries(rawList, partySortKey, partySortDir);
-
+  const sorted = sortPartySummaries(isServer ? serverParty : localEntries, partySortKey, partySortDir);
   const emptyEl = $('partyEmptyState');
   const grid = $('partyCardsGrid');
   const tbl = $('partyTableWrap');
 
-  if (isLoading) {
+  if (isLoading || (isServer && !auth) || sorted.length === 0) {
     emptyEl.classList.remove('hidden');
-    emptyEl.textContent = 'Loading party…';
     grid.classList.add('hidden');
     tbl.classList.add('hidden');
-    return;
-  }
-
-  if (isServer && !auth) {
-    emptyEl.classList.remove('hidden');
-    emptyEl.innerHTML = 'Not connected to a Campaign Server yet. Go to <a href="./server.html" style="color:var(--accent);font-weight:600;">Campaign Server</a> to sign in, or <a href="./server-guide.html" style="color:var(--accent);font-weight:600;">read the setup guide</a>.';
-    grid.classList.add('hidden');
-    tbl.classList.add('hidden');
-    return;
-  }
-
-  if (sorted.length === 0) {
-    emptyEl.classList.remove('hidden');
-    emptyEl.innerHTML = isServer
+    if (isLoading) emptyEl.textContent = 'Loading party…';
+    else if (isServer && !auth) emptyEl.innerHTML = 'Not connected to a Campaign Server yet. Go to <a href="./server.html" style="color:var(--accent);font-weight:600;">Campaign Server</a> to sign in, or <a href="./server-guide.html" style="color:var(--accent);font-weight:600;">read the setup guide</a>.';
+    else emptyEl.innerHTML = isServer
       ? 'No characters in this campaign yet. Upload a <code>.5echar</code> file above or share a <strong>Join Campaign Link</strong> from <a href="./server.html#campaigns" style="color:var(--accent);font-weight:600;">Campaign &amp; Invites</a>.'
       : 'No local characters loaded yet. Drop one or more <code>.5echar</code> files above or click <strong>+ Add Character Files…</strong>.';
-    grid.classList.add('hidden');
-    tbl.classList.add('hidden');
     return;
   }
 
@@ -758,23 +591,25 @@ function render() {
   else renderTable(sorted);
 }
 
+function syncRouteFromQuery() {
+  const params = new URLSearchParams(window.location.search);
+  const modeParam = params.get('mode');
+  partyMode = modeParam === 'local' ? 'local' : modeParam === 'server' ? 'server' : (auth ? 'server' : 'local');
+  const cmpParam = params.get('c');
+  if (cmpParam) selectedCampaignId = cmpParam;
+}
+
 function bindEvents() {
   document.querySelectorAll('[role="tablist"]').forEach(bindTablistKeys);
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && partyMode === 'server' && auth && $('togglePartyAutoRefresh').checked) {
-      if (Date.now() - lastSyncedAt >= 30000) refreshServerParty({ quiet: true });
+    if (!document.hidden && partyMode === 'server' && auth && $('togglePartyAutoRefresh').checked && Date.now() - lastSyncedAt >= 30000) {
+      refreshServerParty({ quiet: true });
     }
   });
 
   window.addEventListener('popstate', async () => {
-    const p = new URLSearchParams(window.location.search);
-    const modeParam = p.get('mode');
-    if (modeParam === 'local') partyMode = 'local';
-    else if (modeParam === 'server') partyMode = 'server';
-    else partyMode = auth ? 'server' : 'local';
-    const cmpParam = p.get('c');
-    if (cmpParam) selectedCampaignId = cmpParam;
+    syncRouteFromQuery();
     if (partyMode === 'server' && auth) {
       render();
       await refreshCampaignsAndParty({ quiet: true });
@@ -801,35 +636,16 @@ function bindEvents() {
     syncAutoRefresh();
   });
   $('btnPartySignOut').addEventListener('click', () => {
-    withBusy($('btnPartySignOut'), 'Signing out…', async () => {
-      if (auth?.serverUrl && auth?.token) {
-        try {
-          await campaignFetch(auth.serverUrl, '/api/auth/logout', { method: 'POST', token: auth.token });
-        } catch { /* ignore */ }
-      }
-      await clearStoredCampaignAuth();
-      auth = null;
-      campaigns = [];
-      serverParty = [];
-      selectedCampaignId = '';
-      lastSyncedAt = 0;
-      stopAutoRefresh();
-      setPartyStatus('Signed out.', 'info');
-      render();
-    });
+    withBusy($('btnPartySignOut'), 'Signing out…', () => clearSession('Signed out.', 'info', { signOut: true }));
   });
   $('btnPartyViewCards').addEventListener('click', () => { partyDisplay = 'cards'; render(); });
   $('btnPartyViewTable').addEventListener('click', () => { partyDisplay = 'table'; render(); });
   $('togglePartyAutoRefresh').addEventListener('change', e => {
-    try {
-      window.sessionStorage.setItem(AUTO_REFRESH_KEY, e.target.checked ? '1' : '0');
-    } catch { /* ignore */ }
+    try { window.sessionStorage.setItem(AUTO_REFRESH_KEY, e.target.checked ? '1' : '0'); } catch { /* ignore */ }
     syncAutoRefresh();
   });
   $('btnRefreshParty').addEventListener('click', () => {
-    if (partyMode === 'server') {
-      withBusy($('btnRefreshParty'), 'Refreshing…', () => refreshServerParty({ quiet: false }));
-    }
+    if (partyMode === 'server') withBusy($('btnRefreshParty'), 'Refreshing…', () => refreshServerParty({ quiet: false }));
   });
   $('partyCampaignSelect').addEventListener('change', e => {
     selectedCampaignId = e.target.value;
@@ -856,78 +672,49 @@ function bindEvents() {
   });
 
   const dropzone = $('localBinderDropzone');
-  ['dragenter', 'dragover'].forEach(ev => {
-    dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('is-dragover'); });
-  });
-  ['dragleave', 'drop'].forEach(ev => {
-    dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('is-dragover'); });
-  });
+  ['dragenter', 'dragover'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('is-dragover'); }));
+  ['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('is-dragover'); }));
   dropzone.addEventListener('drop', e => {
-    const files = e.dataTransfer?.files;
-    if (files && files.length > 0) addLocalFiles(files);
+    if (e.dataTransfer?.files?.length > 0) addLocalFiles(e.dataTransfer.files);
   });
 
-  $('btnUploadFileToServer').addEventListener('click', () => {
-    const inp = $('serverUploadFileInput');
-    inp.value = '';
-    inp.click();
-  });
   $('btnDownloadCampaignZip').addEventListener('click', async () => {
     if (!auth || !isCampaignManagerRole(auth.role) || !selectedCampaignId || exportInFlight) return;
     exportInFlight = true;
-    const btn = $('btnDownloadCampaignZip');
-    btn.disabled = true;
     const activeCmp = campaigns.find(c => c.id === selectedCampaignId);
     try {
-      setPartyStatus('Listing campaign sheets…', 'info');
-      const res = await downloadCampaignSheetsZip({
-        serverUrl: auth.serverUrl,
-        token: auth.token,
+      await runZipExportFlow({
+        auth,
         scope: 'campaign',
         campaignId: selectedCampaignId,
         campaignName: activeCmp?.name || '',
-        onProgress: (done, total) => setPartyStatus(`Exporting ${done} / ${total} character sheets…`, 'info')
+        buttons: [$('btnDownloadCampaignZip')],
+        setStatus: setPartyStatus
       });
-      if (res.count === 0) {
-        setPartyStatus(`No character sheets in "${activeCmp?.name || 'campaign'}" yet.`, 'info');
-      } else {
-        setPartyStatus(`Downloaded ${res.fileName} (${res.count} sheet${res.count === 1 ? '' : 's'}).`, 'info');
-      }
-    } catch (err) {
-      setPartyStatus(`Export failed: ${err.message}`, 'error');
     } finally {
       exportInFlight = false;
-      btn.disabled = false;
     }
   });
-  $('serverUploadFileInput').addEventListener('change', e => {
-    const file = e.target.files?.[0];
-    if (file) uploadFileToCampaign(file, { openAfter: false, triggerBtn: $('btnUploadFileToServer') });
-  });
 
-  $('btnJoinWithFile').addEventListener('click', () => {
-    const inp = $('joinUploadFileInput');
-    inp.value = '';
-    inp.click();
-  });
-  $('joinUploadFileInput').addEventListener('change', e => {
-    const file = e.target.files?.[0];
-    if (file) uploadFileToCampaign(file, { openAfter: true, triggerBtn: $('btnJoinWithFile') });
-  });
+  const wireUploadBtn = (btnEl, inpEl, openAfter) => {
+    btnEl.addEventListener('click', () => { inpEl.value = ''; inpEl.click(); });
+    inpEl.addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (file) uploadFileToCampaign(file, { openAfter, triggerBtn: btnEl });
+    });
+  };
+  wireUploadBtn($('btnUploadFileToServer'), $('serverUploadFileInput'), false);
+  wireUploadBtn($('btnJoinWithFile'), $('joinUploadFileInput'), true);
 }
 
 async function init() {
   $('siteFooter').textContent = `5echar v${APP_VERSION}`;
   try {
-    if (window.sessionStorage.getItem(AUTO_REFRESH_KEY) === '1') {
-      $('togglePartyAutoRefresh').checked = true;
-    }
+    if (window.sessionStorage.getItem(AUTO_REFRESH_KEY) === '1') $('togglePartyAutoRefresh').checked = true;
   } catch { /* ignore */ }
   bindEvents();
 
-  const params = new URLSearchParams(window.location.search);
   const hash = window.location.hash || '';
-
   if (hash.startsWith('#signup=') || hash.startsWith('#reset=')) {
     window.location.replace(`./server.html${hash}`);
     return;
@@ -937,32 +724,11 @@ async function init() {
   if (invite) {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     try {
-      const me = await campaignFetch(invite.url, '/api/me', { token: invite.token });
-      auth = await saveStoredCampaignAuth({
-        serverUrl: invite.url,
-        token: invite.token,
-        role: me.role,
-        userId: me.userId || '',
-        username: me.username || '',
-        displayName: me.displayName || me.username || '',
-        campaignId: invite.campaignId || me.campaignId || '',
-        characterId: me.characterId || '',
-        label: me.label || ''
-      });
-      if (invite.charId) {
-        window.location.replace(buildSameOriginPartyTabUrl({
-          mode: 'server',
-          campaignId: invite.campaignId || auth.campaignId,
-          charId: invite.charId
-        }, window.location.href));
-        return;
-      }
-      if (auth.role === 'player' && auth.characterId) {
-        window.location.replace(buildSameOriginPartyTabUrl({
-          mode: 'server',
-          campaignId: auth.campaignId,
-          charId: auth.characterId
-        }, window.location.href));
+      const { auth: nextAuth } = await authenticateCampaignToken(invite.url, invite.token, { preferredCampaignId: invite.campaignId });
+      auth = nextAuth;
+      const charRedirect = resolveCampaignCharRedirect(auth, invite.charId, window.location.href);
+      if (charRedirect) {
+        window.location.replace(charRedirect);
         return;
       }
       partyMode = 'server';
@@ -979,14 +745,7 @@ async function init() {
   }
 
   auth = await getStoredCampaignAuth();
-  const modeParam = params.get('mode');
-  if (modeParam === 'local') partyMode = 'local';
-  else if (modeParam === 'server') partyMode = 'server';
-  else partyMode = auth ? 'server' : 'local';
-
-  const cmpParam = params.get('c');
-  if (cmpParam) selectedCampaignId = cmpParam;
-
+  syncRouteFromQuery();
   if (partyMode === 'server' && auth) {
     render();
     await refreshCampaignsAndParty({ quiet: true });
