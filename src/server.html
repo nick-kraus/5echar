@@ -56,11 +56,11 @@
       <div id="serverLoadingState" class="campaign-loading-msg">Loading…</div>
 
       <!-- Disconnected / Auth Pane -->
-      <div id="campaignConnectPane" class="dropbox-section-view hidden" style="gap:12px;">
+      <div id="campaignConnectPane" class="campaign-stack-lg hidden">
         <p class="share-meta" style="margin:0;">
           Connect to your own free Cloudflare Workers + D1 server, register a DM account with a signup code, or paste a player invite link. <a href="./server-guide.html" style="color:var(--accent);font-weight:600;">Read the setup &amp; security guide</a>
         </p>
-        <form id="formCheckServer" class="campaign-form-row" style="align-items:flex-end;" novalidate>
+        <form id="formCheckServer" class="campaign-form-row align-end" novalidate>
           <div class="campaign-field">
             <label class="campaign-field-label" for="campaignServerUrlInput">Server URL</label>
             <input type="url" id="campaignServerUrlInput" placeholder="https://5echar-sync.your-subdomain.workers.dev" />
@@ -80,7 +80,7 @@
               <input type="text" id="campaignSetupDisplayInput" placeholder="Server Owner" />
             </div>
           </div>
-          <div class="campaign-form-row" style="align-items:flex-end;">
+          <div class="campaign-form-row align-end">
             <div class="campaign-field">
               <label class="campaign-field-label" for="campaignSetupPassInput">Admin passphrase (8+ characters)</label>
               <div class="pass-field-wrap">
@@ -93,13 +93,13 @@
         </form>
 
         <div id="campaignAuthBox" class="campaign-settings-box hidden">
-          <div id="campaignAuthTabs" class="party-mode-tabs" role="tablist" aria-label="Account access" style="align-self:flex-start;">
+          <div id="campaignAuthTabs" class="party-mode-tabs self-start" role="tablist" aria-label="Account access">
             <button type="button" class="party-mode-btn active" id="btnAuthTabLogin" role="tab" aria-selected="true" aria-controls="campaignLoginPane">Sign In</button>
             <button type="button" class="party-mode-btn" id="btnAuthTabRegister" role="tab" aria-selected="false" aria-controls="campaignRegisterPane">Register DM</button>
           </div>
 
-          <form id="campaignLoginPane" role="tabpanel" aria-labelledby="btnAuthTabLogin" style="display:flex;flex-direction:column;gap:8px;" novalidate>
-            <div class="campaign-form-row" style="align-items:flex-end;">
+          <form id="campaignLoginPane" role="tabpanel" aria-labelledby="btnAuthTabLogin" class="campaign-stack" novalidate>
+            <div class="campaign-form-row align-end">
               <div class="campaign-field">
                 <label class="campaign-field-label" for="campaignLoginUserInput">Username</label>
                 <input type="text" id="campaignLoginUserInput" placeholder="Username" autocomplete="username" />
@@ -113,10 +113,10 @@
               </div>
               <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignLoginSubmit">Sign In</button>
             </div>
-            <button type="button" class="btn btn-xs btn-ghost" id="btnToggleResetPane" style="align-self:flex-start;">Forgot passphrase or have a reset link?</button>
+            <button type="button" class="btn btn-xs btn-ghost self-start" id="btnToggleResetPane">Forgot passphrase or have a reset link?</button>
           </form>
 
-          <form id="campaignRegisterPane" role="tabpanel" aria-labelledby="btnAuthTabRegister" class="hidden" style="display:flex;flex-direction:column;gap:8px;" novalidate>
+          <form id="campaignRegisterPane" role="tabpanel" aria-labelledby="btnAuthTabRegister" class="campaign-stack hidden" novalidate>
             <div id="registerPausedNotice" class="campaign-warn-note hidden" role="status">New DM signups are currently paused by this server's admin.</div>
             <div class="campaign-form-row">
               <div class="campaign-field">
@@ -134,7 +134,7 @@
                 <input type="text" id="campaignRegDisplayInput" placeholder="Display name" />
               </div>
             </div>
-            <div class="campaign-form-row" style="align-items:flex-end;">
+            <div class="campaign-form-row align-end">
               <div class="campaign-field">
                 <label class="campaign-field-label" for="campaignRegPassInput">Passphrase (8+ characters)</label>
                 <div class="pass-field-wrap">
@@ -146,15 +146,15 @@
             </div>
           </form>
 
-          <div id="campaignResetPane" class="hidden" style="display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--border);padding-top:8px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div id="campaignResetPane" class="campaign-stack campaign-divider-top hidden">
+            <div class="campaign-list-head">
               <div class="campaign-section-label">Reset Passphrase</div>
               <div class="party-mode-tabs" role="tablist" aria-label="Reset method">
                 <button type="button" class="party-mode-btn active" id="btnResetTabRecovery" role="tab" aria-selected="true" aria-controls="resetModeRecovery">Recovery Code</button>
                 <button type="button" class="party-mode-btn" id="btnResetTabLink" role="tab" aria-selected="false" aria-controls="resetModeLink">Reset Link</button>
               </div>
             </div>
-            <form id="resetModeRecovery" role="tabpanel" aria-labelledby="btnResetTabRecovery" style="display:flex;flex-direction:column;gap:8px;" novalidate>
+            <form id="resetModeRecovery" role="tabpanel" aria-labelledby="btnResetTabRecovery" class="campaign-stack" novalidate>
               <div class="campaign-form-row">
                 <div class="campaign-field">
                   <label class="campaign-field-label" for="campaignRecoveryUserInput">Username</label>
@@ -167,7 +167,7 @@
                   <input type="text" id="campaignRecoveryCodeInput" placeholder="word-word-word-word-word-word-word-word" autocomplete="off" />
                 </div>
               </div>
-              <div class="campaign-form-row" style="align-items:flex-end;">
+              <div class="campaign-form-row align-end">
                 <div class="campaign-field">
                   <label class="campaign-field-label" for="campaignRecoveryPassInput">New passphrase (8+ characters)</label>
                   <div class="pass-field-wrap">
@@ -178,14 +178,14 @@
                 <button type="submit" class="btn btn-sm btn-primary" id="btnCampaignRecoverySubmit">Reset with Recovery Code</button>
               </div>
             </form>
-            <form id="resetModeLink" role="tabpanel" aria-labelledby="btnResetTabLink" class="hidden" style="display:flex;flex-direction:column;gap:8px;" novalidate>
+            <form id="resetModeLink" role="tabpanel" aria-labelledby="btnResetTabLink" class="campaign-stack hidden" novalidate>
               <div class="campaign-form-row">
                 <div class="campaign-field">
                   <label class="campaign-field-label" for="campaignResetTokenInput">Reset link or token</label>
                   <input type="text" id="campaignResetTokenInput" placeholder="Paste #reset=... link or reset token" />
                 </div>
               </div>
-              <div class="campaign-form-row" style="align-items:flex-end;">
+              <div class="campaign-form-row align-end">
                 <div class="campaign-field">
                   <label class="campaign-field-label" for="campaignResetPassInput">New passphrase (8+ characters)</label>
                   <div class="pass-field-wrap">
@@ -199,9 +199,9 @@
           </div>
         </div>
 
-        <div style="border-top:1px dashed var(--border-strong);padding-top:10px;display:flex;flex-direction:column;gap:7px;">
-          <button type="button" class="btn btn-xs" id="btnToggleInvitePaste" style="align-self:flex-start;">Have a player or party invite link?</button>
-          <form id="campaignInvitePasteBox" class="campaign-form-row hidden" style="align-items:flex-end;" novalidate>
+        <div class="campaign-stack campaign-divider-top-strong">
+          <button type="button" class="btn btn-xs self-start" id="btnToggleInvitePaste">Have a player or party invite link?</button>
+          <form id="campaignInvitePasteBox" class="campaign-form-row align-end hidden" novalidate>
             <div class="campaign-field">
               <label class="campaign-field-label" for="campaignInviteLinkInput">Invite link</label>
               <input type="text" id="campaignInviteLinkInput" placeholder="Paste #server=... invite link" />
@@ -212,7 +212,7 @@
       </div>
 
       <!-- Connected Management Pane -->
-      <div id="campaignManagePane" class="dropbox-section-view hidden" style="gap:12px;">
+      <div id="campaignManagePane" class="campaign-stack-lg hidden">
         <div class="dropbox-account-bar">
           <span class="dropbox-account-text" id="campaignConnectedMeta">Connected</span>
           <div class="dropbox-account-actions">
@@ -225,7 +225,7 @@
         <form id="campaignRecoveryManageBox" class="campaign-settings-box hidden" novalidate>
           <div class="campaign-section-label">Generate New Recovery Code</div>
           <p class="share-meta" style="margin:0;">Replaces your previous one-time recovery code immediately.</p>
-          <div class="campaign-form-row" style="align-items:flex-end;">
+          <div class="campaign-form-row align-end">
             <div class="campaign-field">
               <label class="campaign-field-label" for="campaignRecoveryRotatePassInput">Current passphrase</label>
               <div class="pass-field-wrap">
@@ -245,17 +245,17 @@
           </div>
         </div>
 
-        <div id="campaignAdminTabs" class="party-mode-tabs hidden" role="tablist" aria-label="Server admin sections" style="align-self:flex-start;">
+        <div id="campaignAdminTabs" class="party-mode-tabs self-start hidden" role="tablist" aria-label="Server admin sections">
           <button type="button" class="party-mode-btn active" id="btnTabOverview" role="tab" aria-selected="true" aria-controls="paneOverview">Server Overview</button>
           <button type="button" class="party-mode-btn" id="btnTabUsers" role="tab" aria-selected="false" aria-controls="paneUsers">Users &amp; Signups</button>
           <button type="button" class="party-mode-btn" id="btnTabCampaigns" role="tab" aria-selected="false" aria-controls="paneCampaigns">Campaign &amp; Invites</button>
         </div>
 
         <!-- Admin Overview Tab -->
-        <div id="paneOverview" role="tabpanel" aria-labelledby="btnTabOverview" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div id="paneOverview" role="tabpanel" aria-labelledby="btnTabOverview" class="campaign-stack-lg hidden">
+          <div class="campaign-list-head">
             <div class="campaign-section-label">Server Overview</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div class="campaign-form-row">
               <button type="button" class="btn btn-xs btn-primary" id="btnDownloadAllSheetsZip" title="Download every character sheet on this server as a .zip folder">Download All Sheets (.zip)</button>
               <button type="button" class="btn btn-xs" id="btnRefreshOverview">↻ Refresh</button>
             </div>
@@ -286,11 +286,11 @@
         </div>
 
         <!-- Admin Users & Signups Tab -->
-        <div id="paneUsers" role="tabpanel" aria-labelledby="btnTabUsers" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div id="paneUsers" role="tabpanel" aria-labelledby="btnTabUsers" class="campaign-stack-lg hidden">
           <div class="campaign-settings-box">
             <div class="campaign-list-head">
               <div class="campaign-section-label">DM Signup Controls</div>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <div class="campaign-form-row">
                 <label class="party-inline-toggle">
                   <input type="checkbox" id="toggleShowRevokedCodes" />
                   <span id="lblShowRevokedCodes">Show revoked</span>
@@ -302,7 +302,7 @@
               <input type="checkbox" id="toggleSignupsEnabled" checked />
               <span>Allow new DM signups with a signup code</span>
             </label>
-            <form id="formCreateSignupCode" class="campaign-form-row" style="align-items:flex-end;" novalidate>
+            <form id="formCreateSignupCode" class="campaign-form-row align-end" novalidate>
               <div class="campaign-field">
                 <label class="campaign-field-label" for="signupLabelInput">Code label</label>
                 <input type="text" id="signupLabelInput" placeholder="e.g. Friday Group" />
@@ -328,10 +328,10 @@
         </div>
 
         <!-- Campaign & Invites Tab (Admin + DM) -->
-        <div id="paneCampaigns" role="tabpanel" aria-labelledby="btnTabCampaigns" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div id="paneCampaigns" role="tabpanel" aria-labelledby="btnTabCampaigns" class="campaign-stack-lg hidden">
           <form id="campaignCreateBox" class="campaign-settings-box hidden" novalidate>
             <div class="campaign-section-label">Create Campaign</div>
-            <div class="campaign-form-row" style="align-items:flex-end;">
+            <div class="campaign-form-row align-end">
               <div class="campaign-field">
                 <label class="campaign-field-label" for="campaignNewNameInput">Campaign name</label>
                 <input type="text" id="campaignNewNameInput" placeholder="e.g. Lost Mine of Phandelver" />
@@ -343,12 +343,12 @@
           <div id="campaignActiveSettings" class="campaign-settings-box hidden">
             <div class="campaign-list-head">
               <div class="campaign-section-label">Manage Campaign</div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <div class="campaign-form-row">
                 <button type="button" class="btn btn-xs" id="btnDownloadCampaignZip" title="Download all character sheets in this campaign as a .zip folder">Download .zip</button>
                 <a class="btn btn-xs btn-primary" id="btnOpenActiveCampaignParty" href="./party.html?mode=server">Open Party View</a>
               </div>
             </div>
-            <div class="campaign-form-row" style="align-items:flex-end;">
+            <div class="campaign-form-row align-end">
               <div class="campaign-field">
                 <label class="campaign-field-label" for="campaignSelect">Active campaign</label>
                 <select id="campaignSelect" class="party-select" style="width:100%;"></select>

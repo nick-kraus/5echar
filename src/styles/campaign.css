@@ -1,7 +1,8 @@
 /* =========================================================================
    CAMPAIGN SYNC, DM PARTY DASHBOARD & QUICK SWITCHER (HOSTED ONLY)
    ========================================================================= */
-.party-screen {
+.party-screen,
+.server-screen {
   max-width: 1220px;
   margin: 0 auto;
   padding: 16px 14px 28px;
@@ -9,6 +10,7 @@
   flex-direction: column;
   gap: 12px;
 }
+.server-screen { max-width: 960px; }
 .party-card-shell {
   background: var(--bg-card);
   border: 1.5px solid var(--border-strong);
@@ -47,25 +49,22 @@
   padding: 2px;
   gap: 2px;
 }
-.party-mode-btn {
+.party-mode-btn,
+.party-view-btn {
   border: none;
   background: transparent;
   color: var(--text-muted);
   font-size: 11.5px;
   font-weight: 700;
   padding: 4px 10px;
-  border-radius: 3px;
   cursor: pointer;
 }
-.party-mode-btn.active {
+.party-mode-btn { border-radius: 3px; }
+.party-view-btn { background: var(--bg-input); }
+.party-mode-btn.active,
+.party-view-btn.active {
   background: var(--accent);
   color: #fff;
-}
-.party-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
 }
 .party-select {
   background: var(--bg-input);
@@ -114,19 +113,6 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
-}
-.party-view-btn {
-  border: none;
-  background: var(--bg-input);
-  color: var(--text-muted);
-  font-size: 11.5px;
-  font-weight: 700;
-  padding: 4px 10px;
-  cursor: pointer;
-}
-.party-view-btn.active {
-  background: var(--accent);
-  color: #fff;
 }
 .party-status-msg {
   font-size: 12px;
@@ -314,26 +300,32 @@
   grid-template-columns: repeat(4, 1fr);
   gap: 5px;
 }
-.pc-stat-box {
+.pc-stat-box,
+.admin-stat-box {
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 4px 3px;
   text-align: center;
 }
-.pc-stat-lbl {
+.admin-stat-box { padding: 6px 8px; }
+.pc-stat-lbl,
+.admin-stat-lbl {
   font-size: 9px;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--text-muted);
   letter-spacing: 0.04em;
 }
-.pc-stat-val {
+.admin-stat-lbl { font-size: 9.5px; }
+.pc-stat-val,
+.admin-stat-val {
   font-size: 13.5px;
   font-weight: 700;
   color: var(--text-main);
   font-family: var(--font-mono);
 }
+.admin-stat-val { font-size: 14px; }
 .pc-tags {
   display: flex;
   flex-wrap: wrap;
@@ -500,17 +492,17 @@
   gap: 6px;
   align-items: center;
 }
+.campaign-form-row.align-end { align-items: flex-end; }
+.campaign-stack { display: flex; flex-direction: column; gap: 8px; }
+.campaign-stack-lg { display: flex; flex-direction: column; gap: 12px; }
+.self-start { align-self: flex-start; }
+.campaign-divider-top { border-top: 1px dashed var(--border); padding-top: 8px; }
+.campaign-divider-top-strong { border-top: 1px dashed var(--border-strong); padding-top: 10px; }
 .campaign-form-row input[type="text"],
 .campaign-form-row input[type="password"],
 .campaign-form-row input[type="url"] {
   font-size: 12.5px;
   padding: 5px 8px;
-}
-.campaign-form-row > input[type="text"],
-.campaign-form-row > input[type="password"],
-.campaign-form-row > input[type="url"] {
-  flex: 1 1 200px;
-  min-width: 140px;
 }
 .campaign-settings-box {
   background: var(--bg-page);
@@ -551,26 +543,15 @@
   color: var(--text-muted);
 }
 
-a.btn { text-decoration: none; }
-a.guide-nav-btn { text-decoration: none; }
+a.btn,
+a.guide-nav-btn,
 a.menu-item { text-decoration: none; }
 
-.server-screen {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 16px 14px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
 .topbar-nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-}
-.topbar-nav a.btn {
-  text-decoration: none;
 }
 
 .guide-pre {
@@ -612,26 +593,6 @@ a.menu-item { text-decoration: none; }
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-}
-.admin-stat-box {
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 6px 8px;
-  text-align: center;
-}
-.admin-stat-lbl {
-  font-size: 9.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-}
-.admin-stat-val {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-main);
-  font-family: var(--font-mono);
 }
 .admin-campaign-list {
   display: flex;
@@ -748,9 +709,6 @@ a.menu-item { text-decoration: none; }
   font-size: 13px;
   word-break: break-word;
   user-select: all;
-}
-.btn-danger-ghost {
-  color: var(--accent);
 }
 .campaign-loading-msg {
   font-size: 12.5px;

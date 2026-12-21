@@ -238,14 +238,11 @@
   gap: 8px;
 }
 
-.choice-actions .btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
+.choice-actions .btn { gap: 6px; }
 
-.ico-brand {
+.ico-brand,
+.ico-bed,
+.ico-gear {
   width: 15px;
   height: 15px;
   display: inline-block;
@@ -543,7 +540,9 @@
   grid-template-columns: 1fr;
 }
 
-.col-slot {
+.col-slot,
+.page2-col,
+.spell-col {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -579,14 +578,4 @@
   flex-direction: column;
   gap: 7px;
 }
-
-.fill-textarea {
-  flex: 1 1 auto;
-  min-height: 76px;
-  border: none !important;
-  background: transparent !important;
-  padding: 2px 0 !important;
-  font-size: 12px;
-}
-.fill-textarea:focus { box-shadow: none !important; background: var(--bg-input) !important; }
 

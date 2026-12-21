@@ -9,19 +9,26 @@ const srcDir = path.join(repoRoot, 'src');
 const samplesDir = path.join(repoRoot, 'samples');
 const distOfflinePath = path.join(repoRoot, 'dist', '5echar.html');
 
+function toValidPort(raw) {
+  const p = Number(raw);
+  return Number.isInteger(p) && p >= 0 && p <= 65535 ? p : null;
+}
+
 function parsePort(argv) {
   const idx = argv.indexOf('--port');
   if (idx >= 0 && argv[idx + 1]) {
-    const p = Number(argv[idx + 1]);
-    if (Number.isInteger(p) && p >= 0 && p <= 65535) return p;
+    const p = toValidPort(argv[idx + 1]);
+    if (p !== null) return p;
   }
   const flag = argv.find(a => a.startsWith('--port='));
   if (flag) {
-    const p = Number(flag.slice(7));
-    if (Number.isInteger(p) && p >= 0 && p <= 65535) return p;
+    const p = toValidPort(flag.slice(7));
+    if (p !== null) return p;
   }
-  const envPort = process.env.PORT !== undefined ? Number(process.env.PORT) : NaN;
-  if (Number.isInteger(envPort) && envPort >= 0 && envPort <= 65535) return envPort;
+  if (process.env.PORT !== undefined) {
+    const p = toValidPort(process.env.PORT);
+    if (p !== null) return p;
+  }
   return 8000;
 }
 
@@ -103,41 +110,37 @@ const server = http.createServer((req, res) => {
   }
 
   const filePath = path.resolve(baseDir, subPath);
-  if (!filePath.startsWith(baseDir + path.sep) && filePath !== path.join(baseDir, 'index.html') && filePath !== distOfflinePath) {
+  if (!filePath.startsWith(baseDir + path.sep)) {
     sendText(res, 403, 'Forbidden');
     return;
   }
 
-  try {
-    fs.stat(filePath, (err, stat) => {
-      if (err || !stat.isFile()) {
-        sendText(res, 404, missingHint);
-        return;
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-      res.writeHead(200, {
-        'Content-Type': contentType,
-        'Content-Length': String(stat.size),
-        'Cache-Control': 'no-store'
-      });
-      if (method === 'HEAD') {
-        res.end();
-        return;
-      }
-      const stream = fs.createReadStream(filePath);
-      stream.on('error', () => {
-        if (!res.headersSent) {
-          sendText(res, 500, 'Internal Server Error');
-        } else {
-          res.destroy();
-        }
-      });
-      stream.pipe(res);
+  fs.stat(filePath, (err, stat) => {
+    if (err || !stat.isFile()) {
+      sendText(res, 404, missingHint);
+      return;
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Content-Length': String(stat.size),
+      'Cache-Control': 'no-store'
     });
-  } catch {
-    sendText(res, 400, 'Bad Request');
-  }
+    if (method === 'HEAD') {
+      res.end();
+      return;
+    }
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', () => {
+      if (!res.headersSent) {
+        sendText(res, 500, 'Internal Server Error');
+      } else {
+        res.destroy();
+      }
+    });
+    stream.pipe(res);
+  });
 });
 
 server.listen(port, host, () => {

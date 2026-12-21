@@ -96,8 +96,8 @@
           <button type="button" class="menu-item" id="btnOpenDropbox" role="menuitem" title="Open or save character files in your Dropbox App folder"><span class="menu-item-label"><svg class="ico-brand" aria-hidden="true"><use href="#ico-dropbox"/></svg><span>Dropbox…</span></span></button>
           <button type="button" class="menu-item" id="btnOpenGDrive" role="menuitem" title="Open or save character files in your Google Drive 5echar folder"><span class="menu-item-label"><svg class="ico-brand" aria-hidden="true"><use href="#ico-gdrive"/></svg><span>Google Drive…</span></span></button>
           <!-- online-only:campaign:start -->
-          <a class="menu-item" id="btnOpenCampaign" href="./server.html" role="menuitem" title="Connect to a self-hosted Cloudflare campaign server or manage invites"><span>Campaign Server…</span></a>
-          <a class="menu-item" id="btnOpenPartyMenu" href="./party.html" role="menuitem" title="View multiple character sheets together (local files or campaign server)"><span>DM Party View</span></a>
+          <a class="menu-item" href="./server.html" role="menuitem" title="Connect to a self-hosted Cloudflare campaign server or manage invites"><span>Campaign Server…</span></a>
+          <a class="menu-item" href="./party.html" role="menuitem" title="View multiple character sheets together (local files or campaign server)"><span>DM Party View</span></a>
           <!-- online-only:campaign:end -->
           <div class="menu-divider" role="separator"></div>
           <button type="button" class="menu-item" id="btnExportNotesZip" role="menuitem" title="Download all notes as a zipped folder of Markdown files"><span>Export Notes (.zip)</span></button>
@@ -149,8 +149,8 @@
               <button type="button" class="btn" id="btnStartDropbox"><svg class="ico-brand" aria-hidden="true"><use href="#ico-dropbox"/></svg><span>Open from Dropbox</span></button>
               <button type="button" class="btn" id="btnStartGDrive"><svg class="ico-brand" aria-hidden="true"><use href="#ico-gdrive"/></svg><span>Open from Google Drive</span></button>
               <!-- online-only:campaign:start -->
-              <a class="btn" id="btnStartCampaign" href="./server.html">Campaign Server…</a>
-              <a class="btn" id="btnStartParty" href="./party.html">DM Party View</a>
+              <a class="btn" href="./server.html">Campaign Server…</a>
+              <a class="btn" href="./party.html">DM Party View</a>
               <!-- online-only:campaign:end -->
             </div>
           </div>
@@ -338,7 +338,7 @@
         <!-- SECTION: Other Proficiencies & Languages -->
         <div class="sec sec-grow" id="secProfs">
           <div class="box">
-            <textarea id="fieldOtherProficiencies" class="fill-textarea" rows="5" placeholder="Armor, weapons, tools, languages..."></textarea>
+            <textarea id="fieldOtherProficiencies" rows="5" placeholder="Armor, weapons, tools, languages..."></textarea>
             <div class="print-mirror" data-mirror-for="fieldOtherProficiencies"></div>
             <label class="micro-label center" for="fieldOtherProficiencies">Other Proficiencies &amp; Languages</label>
           </div>
@@ -466,7 +466,7 @@
             <div style="text-align:right;margin-bottom:4px;" class="no-print">
               <button type="button" class="btn btn-xs" id="btnAddAttack">+ Add Row</button>
             </div>
-            <textarea id="fieldAttacksNotes" class="fill-textarea" style="min-height:64px;" rows="4" placeholder="Attack properties, spellcasting summary, cantrips..."></textarea>
+            <textarea id="fieldAttacksNotes" rows="4" placeholder="Attack properties, spellcasting summary, cantrips..."></textarea>
             <div class="print-mirror" data-mirror-for="fieldAttacksNotes"></div>
             <span class="micro-label center">Attacks &amp; Spellcasting</span>
           </div>
@@ -485,7 +485,7 @@
                 <div class="coin-total-label no-print" id="coinTotalGp" title="Total wealth converted to GP (5e 2014 PHB)">0 gp</div>
               </div>
               <div style="display:flex;flex-direction:column;min-width:0;">
-                <textarea id="fieldEquipment" class="fill-textarea" rows="7" placeholder="Weapons, armor, gear, packs..."></textarea>
+                <textarea id="fieldEquipment" rows="7" placeholder="Weapons, armor, gear, packs..."></textarea>
                 <div class="print-mirror" data-mirror-for="fieldEquipment"></div>
               </div>
             </div>
@@ -522,7 +522,7 @@
         <!-- SECTION: Features & Traits -->
         <div class="sec sec-grow" id="secFeatures">
           <div class="box">
-            <textarea id="fieldFeaturesAndTraits" class="fill-textarea" rows="10" placeholder="Racial traits, class features, feats..."></textarea>
+            <textarea id="fieldFeaturesAndTraits" rows="10" placeholder="Racial traits, class features, feats..."></textarea>
             <div class="print-mirror" data-mirror-for="fieldFeaturesAndTraits"></div>
             <label class="micro-label center" for="fieldFeaturesAndTraits">Features &amp; Traits</label>
           </div>
@@ -580,13 +580,13 @@
                 <button type="button" class="btn btn-xs btn-ghost hidden" id="btnRemovePortrait">Remove</button>
               </div>
               <img id="portraitImg" class="portrait-preview hidden" alt="Character portrait" />
-              <textarea id="fieldAppearance" class="fill-textarea" style="min-height:110px;" rows="7" placeholder="Describe your character's appearance or upload a portrait..."></textarea>
+              <textarea id="fieldAppearance" rows="7" placeholder="Describe your character's appearance or upload a portrait..."></textarea>
               <div class="print-mirror" data-mirror-for="fieldAppearance"></div>
               <label class="micro-label center" for="fieldAppearance">Character Appearance</label>
             </div>
 
             <div class="box" style="flex:1 1 auto;">
-              <textarea id="fieldBackstory" class="fill-textarea" style="min-height:180px;" rows="12" placeholder="Write your character's backstory..."></textarea>
+              <textarea id="fieldBackstory" rows="12" placeholder="Write your character's backstory..."></textarea>
               <div class="print-mirror" data-mirror-for="fieldBackstory"></div>
               <label class="micro-label center" for="fieldBackstory">Character Backstory</label>
             </div>
@@ -597,7 +597,7 @@
             <div class="box page2-allies-box" style="flex:0 0 auto;">
               <div class="allies-layout">
                 <div style="display:flex;flex-direction:column;min-width:0;">
-                  <textarea id="fieldAllies" class="fill-textarea" style="min-height:120px;" rows="8" placeholder="Allies, factions, contacts, mentors..."></textarea>
+                  <textarea id="fieldAllies" rows="8" placeholder="Allies, factions, contacts, mentors..."></textarea>
                   <div class="print-mirror" data-mirror-for="fieldAllies"></div>
                 </div>
                 <div class="org-box">
@@ -620,13 +620,13 @@
             </div>
 
             <div class="box" style="flex:1 1 auto;">
-              <textarea id="fieldAdditionalFeatures" class="fill-textarea" style="min-height:110px;" rows="7" placeholder="Additional features, traits, boons, campaign notes..."></textarea>
+              <textarea id="fieldAdditionalFeatures" rows="7" placeholder="Additional features, traits, boons, campaign notes..."></textarea>
               <div class="print-mirror" data-mirror-for="fieldAdditionalFeatures"></div>
               <label class="micro-label center" for="fieldAdditionalFeatures">Additional Features &amp; Traits</label>
             </div>
 
             <div class="box page2-treasure-box" style="flex:0.75 1 auto;">
-              <textarea id="fieldTreasure" class="fill-textarea" style="min-height:95px;" rows="6" placeholder="Gems, art objects, deeds, non-coin valuables..."></textarea>
+              <textarea id="fieldTreasure" rows="6" placeholder="Gems, art objects, deeds, non-coin valuables..."></textarea>
               <div class="print-mirror" data-mirror-for="fieldTreasure"></div>
               <label class="micro-label center" for="fieldTreasure">Treasure</label>
             </div>
@@ -791,7 +791,7 @@
                   <button type="button" class="btn btn-xs" id="btnCopyNoteMd" title="Copy note as Markdown">Copy</button>
                   <button type="button" class="btn btn-xs" id="btnMoveNoteUp" title="Move note up" aria-label="Move note up">↑</button>
                   <button type="button" class="btn btn-xs" id="btnMoveNoteDown" title="Move note down" aria-label="Move note down">↓</button>
-                  <button type="button" class="btn btn-xs btn-ghost" id="btnDeleteNote" title="Delete note" aria-label="Delete note" style="color:var(--accent);">Delete</button>
+                  <button type="button" class="btn btn-xs btn-ghost btn-danger-ghost" id="btnDeleteNote" title="Delete note" aria-label="Delete note">Delete</button>
                 </div>
               </div>
               <div class="notes-body-hint">
@@ -887,7 +887,7 @@
             <div class="inv-col inv-col-val">Value</div>
             <div class="inv-col inv-col-act">Actions</div>
           </div>
-          <div class="inv-list" id="inventoryList"></div>
+          <div id="inventoryList"></div>
         </div>
 
         <div class="inv-print-view" id="inventoryPrintView"></div>
@@ -1378,7 +1378,7 @@
             <span class="dropbox-account-text" id="dropboxAccountText">Connected to Dropbox</span>
             <div class="dropbox-account-actions">
               <button type="button" class="btn btn-xs" id="btnDropboxRefresh">Refresh</button>
-              <button type="button" class="btn btn-xs btn-ghost" id="btnDropboxDisconnect" style="color:var(--accent);">Disconnect</button>
+              <button type="button" class="btn btn-xs btn-ghost btn-danger-ghost" id="btnDropboxDisconnect">Disconnect</button>
             </div>
           </div>
 
@@ -1391,7 +1391,7 @@
             <div class="share-meta" id="dropboxLinkedHint">Saves a <code>.5echar</code> file into your Dropbox App folder.</div>
           </div>
 
-          <div style="border-top:1px dashed var(--border-strong);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+          <div class="dropbox-save-section">
             <div class="status-section-title"><span>Saved Characters in Dropbox</span></div>
             <div class="dropbox-file-list" id="dropboxFilesList"></div>
           </div>
@@ -1430,7 +1430,7 @@
             <span class="dropbox-account-text" id="gdriveAccountText">Connected to Google Drive</span>
             <div class="dropbox-account-actions">
               <button type="button" class="btn btn-xs" id="btnGDriveRefresh">Refresh</button>
-              <button type="button" class="btn btn-xs btn-ghost" id="btnGDriveDisconnect" style="color:var(--accent);">Disconnect</button>
+              <button type="button" class="btn btn-xs btn-ghost btn-danger-ghost" id="btnGDriveDisconnect">Disconnect</button>
             </div>
           </div>
 
@@ -1443,7 +1443,7 @@
             <div class="share-meta" id="gdriveLinkedHint">Saves a <code>.5echar</code> file into your Google Drive <code>5echar</code> folder.</div>
           </div>
 
-          <div style="border-top:1px dashed var(--border-strong);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+          <div class="dropbox-save-section">
             <div class="status-section-title"><span>Saved Characters in Google Drive</span></div>
             <div class="dropbox-file-list" id="gdriveFilesList"></div>
           </div>

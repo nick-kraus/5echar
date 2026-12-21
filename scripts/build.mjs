@@ -49,15 +49,14 @@ function reportFile(label, buf) {
   console.log(`  ${label.padEnd(32)} ${fmtBytes(buf.length).padStart(9)} raw  | ${fmtBytes(gz).padStart(8)} gzip`);
 }
 
+const ESBUILD_OPTS = { bundle: true, minify: true, write: false, logLevel: 'silent' };
+
 async function bundleEsm(entryRelPath, outPrefix) {
   const res = await esbuild.build({
     entryPoints: [path.join(srcDir, entryRelPath)],
-    bundle: true,
-    minify: true,
+    ...ESBUILD_OPTS,
     format: 'esm',
-    target: ['es2020'],
-    write: false,
-    logLevel: 'silent'
+    target: ['es2020']
   });
   const bytes = Buffer.from(res.outputFiles[0].contents);
   const fileName = `${outPrefix}.${shortHash(bytes)}.js`;
@@ -93,10 +92,7 @@ async function build() {
   // Target 1 CSS: Full stylesheet for hosted pages
   const cssRes = await esbuild.build({
     entryPoints: [path.join(srcDir, 'styles', 'main.css')],
-    bundle: true,
-    minify: true,
-    write: false,
-    logLevel: 'silent'
+    ...ESBUILD_OPTS
   });
   const cssBytes = Buffer.from(cssRes.outputFiles[0].contents);
   const cssFileName = `styles.${shortHash(cssBytes)}.css`;
@@ -112,10 +108,7 @@ async function build() {
       sourcefile: 'main-offline.css',
       loader: 'css'
     },
-    bundle: true,
-    minify: true,
-    write: false,
-    logLevel: 'silent'
+    ...ESBUILD_OPTS
   });
   const offlineCssBytes = Buffer.from(offlineCssRes.outputFiles[0].contents);
 
@@ -134,7 +127,7 @@ async function build() {
   }
 
   const buildHostedHtml = (srcName, replacements = []) => {
-    let html = fs.readFileSync(path.join(srcDir, srcName), 'utf8');
+    let html = srcName === 'index.html' ? srcHtml : fs.readFileSync(path.join(srcDir, srcName), 'utf8');
     if (!cssLinkRe.test(html)) throw new Error(`src/${srcName} is missing expected stylesheet link`);
     html = html.replace('./styles/main.css', `./assets/${cssFileName}`);
     for (const [from, to] of replacements) html = html.replace(from, to);
@@ -151,13 +144,10 @@ async function build() {
   // Target 2: Standalone single-file offline HTML (strips all hosted pages/campaign code)
   const jsIifeRes = await esbuild.build({
     entryPoints: [path.join(srcDir, 'js', 'main.js')],
-    bundle: true,
-    minify: true,
+    ...ESBUILD_OPTS,
     format: 'iife',
     target: ['es2020'],
-    plugins: [offlineCampaignPlugin],
-    write: false,
-    logLevel: 'silent'
+    plugins: [offlineCampaignPlugin]
   });
   const safeCss = offlineCssBytes.toString('utf8').replace(/<\/style/gi, '<\\/style');
   const safeSample = escapeInlineScript(sampleMin);

@@ -19,7 +19,6 @@
   .topbar,
   .notice-bar,
   .start-screen,
-  .party-screen,
   .party-switcher,
   .readonly-banner,
   .no-print {
@@ -53,10 +52,7 @@
     height: auto !important;
     overflow: visible !important;
   }
-  #page1View {
-    page-break-after: always !important;
-    break-after: page !important;
-  }
+  #page1View,
   #page2View {
     page-break-after: always !important;
     break-after: page !important;
@@ -66,51 +62,27 @@
     break-after: auto !important;
   }
   #page4View.is-empty,
-  #page4View.hidden.is-empty {
+  #page5View.is-empty,
+  #page6View.is-empty {
     display: none !important;
   }
   #page4View:not(.is-empty),
-  #page4View.hidden:not(.is-empty) {
-    display: block !important;
-    page-break-before: always !important;
-    break-before: page !important;
-    height: auto !important;
-    overflow: visible !important;
-  }
-  #page5View.is-empty,
-  #page5View.hidden.is-empty {
-    display: none !important;
-  }
   #page5View:not(.is-empty),
-  #page5View.hidden:not(.is-empty) {
+  #page6View:not(.is-empty) {
     display: block !important;
     page-break-before: always !important;
     break-before: page !important;
     height: auto !important;
     overflow: visible !important;
   }
-  #page6View.is-empty,
-  #page6View.hidden.is-empty {
-    display: none !important;
-  }
-  #page6View:not(.is-empty),
-  #page6View.hidden:not(.is-empty) {
-    display: block !important;
-    page-break-before: always !important;
-    break-before: page !important;
-    height: auto !important;
-    overflow: visible !important;
-  }
-  .inv-toolbar,
-  .inv-encumbrance,
-  .inv-filter-bar,
-  .inv-empty,
-  .inv-table-wrap { display: none !important; }
   .inv-print-view {
     display: block !important;
     color: #111 !important;
   }
-  .inv-print-title {
+  .inv-print-title,
+  .notes-print-title,
+  .comp-print-title {
+    display: block !important;
     font-family: var(--font-serif) !important;
     font-size: 13pt !important;
     font-weight: 700 !important;
@@ -118,9 +90,10 @@
     letter-spacing: 0.04em !important;
     border-bottom: 1.5pt solid #111 !important;
     padding-bottom: 3px !important;
-    margin-bottom: 4px !important;
+    margin-bottom: 10px !important;
     color: #111 !important;
   }
+  .inv-print-title { margin-bottom: 4px !important; }
   .inv-print-meta {
     font-size: 8pt !important;
     font-weight: 600 !important;
@@ -179,20 +152,6 @@
     font-size: 8.5pt !important;
     color: #444 !important;
     font-style: italic !important;
-  }
-  .notes-toolbar,
-  .notes-workspace { display: none !important; }
-  .notes-print-title {
-    display: block !important;
-    font-family: var(--font-serif) !important;
-    font-size: 13pt !important;
-    font-weight: 700 !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.04em !important;
-    border-bottom: 1.5pt solid #111 !important;
-    padding-bottom: 3px !important;
-    margin-bottom: 10px !important;
-    color: #111 !important;
   }
   .notes-print-list {
     display: flex !important;
@@ -262,10 +221,6 @@
     height: 8px !important;
     accent-color: #111 !important;
   }
-  .companions-toolbar,
-  .comp-del-btn,
-  .comp-hp-step,
-  .comp-traits-ta,
   .comp-edit-hint { display: none !important; }
   .companions-grid {
     display: grid !important;
@@ -296,18 +251,6 @@
     background: transparent !important;
     padding: 2px 0 !important;
     font-size: 7.5pt !important;
-    color: #111 !important;
-  }
-  .comp-print-title {
-    display: block !important;
-    font-family: var(--font-serif) !important;
-    font-size: 13pt !important;
-    font-weight: 700 !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.04em !important;
-    border-bottom: 1.5pt solid #111 !important;
-    padding-bottom: 3px !important;
-    margin-bottom: 10px !important;
     color: #111 !important;
   }
 
@@ -362,7 +305,8 @@
     align-items: stretch !important;
     min-height: 0 !important;
   }
-  .col-slot {
+  .col-slot,
+  .page2-col {
     display: flex !important;
     flex-direction: column !important;
     gap: 0.08in !important;
@@ -580,13 +524,6 @@
     align-items: stretch !important;
     min-height: 0 !important;
   }
-  .page2-col {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 0.08in !important;
-    height: 100% !important;
-    min-height: 0 !important;
-  }
   .allies-layout {
     display: grid !important;
     grid-template-columns: 1.4fr 1.65in !important;
@@ -671,10 +608,8 @@
   .slot-pip.expended { background: #111 !important; color: #fff !important; }
   .spell-block-body { overflow: hidden !important; padding: 3px 6px !important; gap: 0 !important; }
   .spell-row { border-bottom: 0.6pt solid #888 !important; height: 15px !important; padding: 0 !important; }
-  .spell-row input[type="text"],
   .spell-name-btn { font-size: 7.4pt !important; color: #111 !important; padding: 0 !important; }
   .spell-name-btn.empty { color: transparent !important; }
-  .spell-detail-drawer { display: none !important; }
   .spell-prep-btn { width: 8px !important; height: 8px !important; border: 0.8pt solid #111 !important; }
   .spell-prep-btn.prepared { background: #111 !important; }
   .spell-row.is-filtered-out { display: flex !important; }
@@ -687,7 +622,6 @@
     color: #111 !important;
     padding: 0 1.5px !important;
   }
-  .spell-badge.badge-m { display: none !important; }
   .pact-magic-bar.is-empty { display: none !important; }
   .pact-magic-bar {
     background: #f5f5f5 !important;
@@ -700,7 +634,6 @@
   }
   .pact-magic-title { font-size: 7pt !important; color: #111 !important; }
   .pact-magic-tag { border-color: #555 !important; color: #222 !important; background: #fff !important; font-size: 5.5pt !important; }
-  .pact-magic-field { display: none !important; }
   .pact-print-summary { display: inline !important; font-size: 6.8pt !important; font-weight: 700 !important; color: #111 !important; }
   .spell-ruled-fill {
     display: block !important;
@@ -713,9 +646,6 @@
       #bbb 14.8px
     ) !important;
   }
-  .dice-drawer { display: none !important; }
-  .roll-toast-stack { display: none !important; }
-  .status-modal-backdrop { display: none !important; }
   .status-strip.is-empty { display: none !important; }
   .status-strip {
     border: 0.7pt solid #444 !important;
@@ -732,8 +662,6 @@
     font-size: 6.3pt !important;
     padding: 0 3px !important;
   }
-  .status-strip-btn { display: none !important; }
-  .status-warn-pill { display: none !important; }
   .resources-box.is-empty { display: none !important; }
   .resources-box {
     border: 0.7pt solid #444 !important;
@@ -741,17 +669,10 @@
     padding: 3px 6px !important;
     margin-top: 3px !important;
   }
-  .resources-head-btn { display: none !important; }
   .res-row { font-size: 6.5pt !important; padding: 1px 0 !important; border-bottom-color: #ddd !important; }
   .res-pip { width: 8px !important; height: 8px !important; border-color: #222 !important; }
   .res-pip.filled { background: #111 !important; border-color: #111 !important; }
-  .res-step-btn { display: none !important; }
   .res-reset-tag { border-color: #666 !important; color: #333 !important; background: #fff !important; font-size: 5.5pt !important; }
-  .resources-modal-backdrop { display: none !important; }
-  .modifiers-modal-backdrop { display: none !important; }
-  .stat-breakdown-popover { display: none !important; }
-  .modifiers-strip { display: none !important; }
-  .mod-base-hidden { display: none !important; }
   .mod-active,
   .mod-eff-display {
     text-decoration: none !important;
@@ -759,13 +680,5 @@
   }
   .mod-eff-display.hp-max-eff-display { font-size: 9pt !important; }
   .mod-eff-display.ability-score-eff { font-size: 8.5pt !important; width: 26px !important; }
-  .rest-modal-backdrop { display: none !important; }
-  .share-modal-backdrop { display: none !important; }
-  .dropbox-modal-backdrop { display: none !important; }
-  .hd-rest-btn { display: none !important; }
-  .hp-helper-btn,
-  .hp-helper-popover,
-  .xp-next-hint,
-  .coin-total-label { display: none !important; }
 }
 

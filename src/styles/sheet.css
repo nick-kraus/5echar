@@ -71,8 +71,6 @@
 
 .ability-score-oval input {
   width: 34px;
-  border: none;
-  background: transparent;
   text-align: center;
   font-family: var(--font-mono);
   font-weight: 700;
@@ -296,51 +294,12 @@
   border: none !important;
   background: transparent !important;
 }
-.big-input,
-.hp-main-input,
-.hd-current-input,
-.hd-total-line input,
-.ability-score-oval input,
-.coin-box input,
-.hp-max-line input,
-.spell-slots-total input,
-.spell-prep-override-wrap input,
-.pact-magic-field input,
-.prof-override input,
-.hp-helper-row input,
-.comp-hp-row input,
-.comp-ab input {
+:is(.big-input, .hp-main-input, .hd-current-input, .hd-total-line input, .ability-score-oval input, .coin-box input, .hp-max-line input, .spell-slots-total input, .spell-prep-override-wrap input, .pact-magic-field input, .prof-override input, .hp-helper-row input, .comp-hp-row input, .comp-ab input) {
   -moz-appearance: textfield;
   appearance: textfield;
 }
-.big-input::-webkit-inner-spin-button,
-.big-input::-webkit-outer-spin-button,
-.hp-main-input::-webkit-inner-spin-button,
-.hp-main-input::-webkit-outer-spin-button,
-.hd-current-input::-webkit-inner-spin-button,
-.hd-current-input::-webkit-outer-spin-button,
-.hd-total-line input::-webkit-inner-spin-button,
-.hd-total-line input::-webkit-outer-spin-button,
-.ability-score-oval input::-webkit-inner-spin-button,
-.ability-score-oval input::-webkit-outer-spin-button,
-.coin-box input::-webkit-inner-spin-button,
-.coin-box input::-webkit-outer-spin-button,
-.hp-max-line input::-webkit-inner-spin-button,
-.hp-max-line input::-webkit-outer-spin-button,
-.spell-slots-total input::-webkit-inner-spin-button,
-.spell-slots-total input::-webkit-outer-spin-button,
-.spell-prep-override-wrap input::-webkit-inner-spin-button,
-.spell-prep-override-wrap input::-webkit-outer-spin-button,
-.pact-magic-field input::-webkit-inner-spin-button,
-.pact-magic-field input::-webkit-outer-spin-button,
-.prof-override input::-webkit-inner-spin-button,
-.prof-override input::-webkit-outer-spin-button,
-.hp-helper-row input::-webkit-inner-spin-button,
-.hp-helper-row input::-webkit-outer-spin-button,
-.comp-hp-row input::-webkit-inner-spin-button,
-.comp-hp-row input::-webkit-outer-spin-button,
-.comp-ab input::-webkit-inner-spin-button,
-.comp-ab input::-webkit-outer-spin-button {
+:is(.big-input, .hp-main-input, .hd-current-input, .hd-total-line input, .ability-score-oval input, .coin-box input, .hp-max-line input, .spell-slots-total input, .spell-prep-override-wrap input, .pact-magic-field input, .prof-override input, .hp-helper-row input, .comp-hp-row input, .comp-ab input)::-webkit-inner-spin-button,
+:is(.big-input, .hp-main-input, .hd-current-input, .hd-total-line input, .ability-score-oval input, .coin-box input, .hp-max-line input, .spell-slots-total input, .spell-prep-override-wrap input, .pact-magic-field input, .prof-override input, .hp-helper-row input, .comp-hp-row input, .comp-ab input)::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
@@ -374,8 +333,6 @@
 .big-input {
   width: 100%;
   max-width: 68px;
-  border: none;
-  background: transparent;
   text-align: center;
   font-family: var(--font-mono);
   font-size: 19px;
@@ -424,8 +381,6 @@
 .hp-max-line input {
   flex: 1;
   min-width: 0;
-  border: none;
-  background: transparent;
   font-family: var(--font-mono);
   font-weight: 700;
   font-size: 13px;
@@ -435,8 +390,6 @@
 
 .hp-main-input {
   width: 100%;
-  border: none;
-  background: transparent;
   text-align: center;
   font-family: var(--font-mono);
   font-size: 22px;
@@ -467,8 +420,6 @@
   flex: 1;
   min-width: 0;
   width: 100%;
-  border: none;
-  background: transparent;
   font-size: 10px;
   font-weight: 600;
   padding: 1px 1px;
@@ -476,8 +427,6 @@
 .hd-current-input {
   width: 100%;
   min-width: 0;
-  border: none;
-  background: transparent;
   text-align: center;
   font-family: var(--font-mono);
   font-weight: 700;
@@ -606,8 +555,6 @@
 .coin-box input {
   width: 100%;
   min-width: 0;
-  border: none;
-  background: transparent;
   padding: 1px 0;
   text-align: right;
   font-family: var(--font-mono);
@@ -623,13 +570,6 @@
   border-radius: var(--radius-sm);
   padding: 5px 7px;
 }
-.personality-box textarea {
-  border: none;
-  background: transparent;
-  padding: 1px 0;
-  font-size: 11.5px;
-}
-.personality-box textarea:focus { box-shadow: none; background: var(--bg-input); }
 
 /* =========================================================================
    6B. PAGE 2 (APPEARANCE, BACKSTORY, ALLIES, ADDITIONAL FEATURES, TREASURE)
@@ -648,13 +588,6 @@
   align-items: stretch;
   flex: 1 1 auto;
   min-height: 0;
-}
-.page2-col {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  height: 100%;
 }
 
 .img-box-head {
@@ -729,8 +662,6 @@
   color: var(--text-muted);
 }
 
-.page2-appear-box .portrait-preview { max-height: 220px; }
-
 /* =========================================================================
    6C. PAGE 3 (SPELLCASTING — CLASSIC 3-COLUMN 0-2 | 3-5 | 6-9)
    ========================================================================= */
@@ -789,13 +720,6 @@
   align-items: stretch;
   flex: 1 1 auto;
   min-height: 0;
-}
-.spell-col {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  height: 100%;
 }
 .spell-block {
   background: var(--bg-card);
@@ -906,16 +830,6 @@
   border-bottom: 1px solid var(--border);
   padding: 1px 0;
 }
-.spell-row input[type="text"] {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  padding: 1px 2px;
-  font-size: 11.5px;
-  font-weight: 600;
-}
-.spell-row input[type="text"]:focus { background: var(--bg-input); box-shadow: none; }
 .spell-name-btn {
   flex: 1;
   min-width: 0;
@@ -1324,7 +1238,6 @@
   .spell-header-stats { grid-template-columns: 1fr; }
   .spell-prep-btn { width: 18px; height: 18px; }
   .slot-pip { width: 18px; height: 18px; }
-  .topbar { padding: 6px 10px; }
   .sheet-container { margin-top: 8px; padding: 0 8px; }
   .sheet-frame { padding: 9px; }
   .header-meta-box { grid-template-columns: 1fr 1fr; gap: 5px 8px; }

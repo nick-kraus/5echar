@@ -99,46 +99,46 @@ textarea {
   background: var(--bg-input);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
-.print-mirror.md-compact { min-height: 28px; font-size: 11.5px; }
+.print-mirror.md-compact,
+.md-live-editor.md-compact { min-height: 28px; font-size: 11.5px; }
 .print-mirror p { margin: 0 0 4px; }
 .print-mirror p:last-child { margin-bottom: 0; }
-.print-mirror h1,
-.print-mirror h2,
-.print-mirror h3,
-.print-mirror h4 {
-  margin: 5px 0 2px;
+.print-mirror h1, .print-mirror h2, .print-mirror h3, .print-mirror h4,
+.md-l-h1, .md-l-h2, .md-l-h3, .md-l-h4 {
   font-family: var(--font-serif);
   color: var(--accent);
-  line-height: 1.2;
+  line-height: 1.22;
 }
+.print-mirror h1, .print-mirror h2, .print-mirror h3, .print-mirror h4 { margin: 5px 0 2px; }
 .print-mirror > :first-child { margin-top: 0; }
-.print-mirror h1 { font-size: 13.5px; border-bottom: 1px solid var(--border); padding-bottom: 1px; }
-.print-mirror h2 { font-size: 12.5px; }
-.print-mirror h3,
-.print-mirror h4 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+.print-mirror h1, .md-l-h1 { font-size: 13.5px; border-bottom: 1px solid var(--border); padding-bottom: 1px; }
+.print-mirror h2, .md-l-h2 { font-size: 12.5px; }
+.print-mirror h3, .print-mirror h4, .md-l-h3, .md-l-h4 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.03em; }
 .print-mirror ul,
 .print-mirror ol { margin: 2px 0 4px; padding-left: 16px; }
 .print-mirror li { margin: 1px 0; }
-.print-mirror blockquote {
-  margin: 3px 0;
-  padding: 2px 7px;
+.print-mirror blockquote,
+.md-l-quote {
   border-left: 2.5px solid var(--accent);
   color: var(--text-muted);
   font-style: italic;
 }
-.print-mirror code {
+.print-mirror blockquote { margin: 3px 0; padding: 2px 7px; }
+.print-mirror code,
+.md-live-line code {
   font-family: var(--font-mono);
   font-size: 0.92em;
   background: var(--bg-panel);
   padding: 0 3px;
   border-radius: 3px;
 }
-.print-mirror hr {
+.print-mirror hr,
+.md-live-line hr {
   border: none;
   border-top: 1px solid var(--border-strong);
   margin: 5px 0;
 }
-.print-mirror a { color: var(--accent); text-decoration: underline; }
+.print-mirror a, .md-live-line a { color: var(--accent); text-decoration: underline; }
 .print-mirror a:hover { color: var(--accent-hover); }
 .md-placeholder { color: var(--text-muted); opacity: 0.72; font-style: italic; }
 
@@ -158,7 +158,6 @@ textarea {
   line-height: 1.38;
   color: var(--text-main);
 }
-.md-live-editor.md-compact { min-height: 28px; font-size: 11.5px; }
 .md-live-line {
   cursor: text;
   min-height: 1.35em;
@@ -187,16 +186,7 @@ textarea {
   outline: none !important;
   box-shadow: inset 2px 0 0 var(--accent) !important;
 }
-.md-l-h1, .md-l-h2, .md-l-h3, .md-l-h4 {
-  display: block;
-  font-family: var(--font-serif);
-  font-weight: 700;
-  color: var(--accent);
-  line-height: 1.22;
-}
-.md-l-h1 { font-size: 13.5px; border-bottom: 1px solid var(--border); padding-bottom: 1px; }
-.md-l-h2 { font-size: 12.5px; }
-.md-l-h3, .md-l-h4 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+.md-l-h1, .md-l-h2, .md-l-h3, .md-l-h4 { display: block; font-weight: 700; }
 .md-l-ul, .md-l-ol {
   display: grid;
   grid-template-columns: 16px 1fr;
@@ -210,26 +200,7 @@ textarea {
   user-select: none;
 }
 .md-l-num { font-size: 0.92em; font-variant-numeric: tabular-nums; }
-.md-l-quote {
-  display: block;
-  padding: 1px 7px;
-  border-left: 2.5px solid var(--accent);
-  color: var(--text-muted);
-  font-style: italic;
-}
-.md-live-line hr {
-  border: none;
-  border-top: 1px solid var(--border-strong);
-  margin: 5px 0;
-}
-.md-live-line code {
-  font-family: var(--font-mono);
-  font-size: 0.92em;
-  background: var(--bg-panel);
-  padding: 0 3px;
-  border-radius: 3px;
-}
-.md-live-line a { color: var(--accent); text-decoration: underline; }
+.md-l-quote { display: block; padding: 1px 7px; }
 .md-l-blank { display: block; min-height: 0.85em; }
 
 /* Buttons */
@@ -270,4 +241,5 @@ textarea {
   color: var(--text-muted);
 }
 .btn-ghost:hover { background: var(--bg-panel); color: var(--text-main); border-color: var(--border); }
+.btn-danger-ghost { color: var(--accent); }
 
