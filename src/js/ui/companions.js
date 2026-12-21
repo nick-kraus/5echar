@@ -1,10 +1,32 @@
 import { ABILITIES, COMPANION_KINDS } from '../constants.js';
 import { $, fmtMod, toNum } from '../utils.js';
-import { renderMarkdown, toggleMarkdownTaskLine } from '../markdown.js';
 import { state, editingCompanionTraits } from '../state.js';
 import { setDirty, showNotice } from './core.js';
 import { rollD20Check } from './modals.js';
-import { openNoteByWikilink } from './notes-ui.js';
+import { createClickToEditMarkdown } from './sheet.js';
+
+function makeCompanionInput(type, value, ariaLabel, { className = '', placeholder = '', min = null, max = null, onInput } = {}) {
+  const inp = document.createElement('input');
+  inp.type = type;
+  if (className) inp.className = className;
+  if (min !== null) inp.min = String(min);
+  if (max !== null) inp.max = String(max);
+  if (placeholder) inp.placeholder = placeholder;
+  inp.value = String(value);
+  if (ariaLabel) inp.setAttribute('aria-label', ariaLabel);
+  if (onInput) inp.addEventListener('input', () => onInput(inp));
+  return inp;
+}
+
+function makeCompanionVital(labelText, child) {
+  const wrap = document.createElement('div');
+  wrap.className = 'comp-vital';
+  const lbl = document.createElement('span');
+  lbl.className = 'comp-vital-label';
+  lbl.textContent = labelText;
+  wrap.append(lbl, child);
+  return wrap;
+}
 
 function renderCompanions() {
   if (!state.character) return;
@@ -25,15 +47,11 @@ function renderCompanions() {
     // Header
     const head = document.createElement('div');
     head.className = 'comp-head';
-    const nameInp = document.createElement('input');
-    nameInp.type = 'text';
-    nameInp.className = 'comp-name-input';
-    nameInp.value = comp.name;
-    nameInp.placeholder = 'Companion name';
-    nameInp.setAttribute('aria-label', `Companion ${idx + 1} name`);
-    nameInp.addEventListener('input', () => {
-      comp.name = nameInp.value;
-      setDirty(true);
+    const label = comp.name || 'Companion';
+    const nameInp = makeCompanionInput('text', comp.name, `Companion ${idx + 1} name`, {
+      className: 'comp-name-input',
+      placeholder: 'Companion name',
+      onInput: inp => { comp.name = inp.value; setDirty(true); }
     });
 
     const kindSel = document.createElement('select');
@@ -62,38 +80,21 @@ function renderCompanions() {
     });
     head.append(nameInp, kindSel, delBtn);
 
-    const typeInp = document.createElement('input');
-    typeInp.type = 'text';
-    typeInp.className = 'comp-type-input';
-    typeInp.value = comp.creatureType;
-    typeInp.placeholder = 'Size, type (CR)';
-    typeInp.setAttribute('aria-label', `${comp.name || 'Companion'} type and CR`);
-    typeInp.addEventListener('input', () => {
-      comp.creatureType = typeInp.value;
-      setDirty(true);
+    const typeInp = makeCompanionInput('text', comp.creatureType, `${label} type and CR`, {
+      className: 'comp-type-input',
+      placeholder: 'Size, type (CR)',
+      onInput: inp => { comp.creatureType = inp.value; setDirty(true); }
     });
 
     // Vitals (AC, HP cur/max with steppers, Speed)
     const vitals = document.createElement('div');
     vitals.className = 'comp-vitals';
 
-    const acWrap = document.createElement('div');
-    acWrap.className = 'comp-vital';
-    acWrap.innerHTML = '<span class="comp-vital-label">AC</span>';
-    const acInp = document.createElement('input');
-    acInp.type = 'number';
-    acInp.min = '0';
-    acInp.value = String(comp.ac);
-    acInp.setAttribute('aria-label', `${comp.name || 'Companion'} AC`);
-    acInp.addEventListener('input', () => {
-      comp.ac = Math.max(0, Math.round(toNum(acInp.value, 10)));
-      setDirty(true);
+    const acInp = makeCompanionInput('number', comp.ac, `${label} AC`, {
+      min: 0,
+      onInput: inp => { comp.ac = Math.max(0, Math.round(toNum(inp.value, 10))); setDirty(true); }
     });
-    acWrap.appendChild(acInp);
 
-    const hpWrap = document.createElement('div');
-    hpWrap.className = 'comp-vital';
-    hpWrap.innerHTML = '<span class="comp-vital-label">HP (Current / Max)</span>';
     const hpRow = document.createElement('div');
     hpRow.className = 'comp-hp-row';
     const minusBtn = document.createElement('button');
@@ -101,61 +102,43 @@ function renderCompanions() {
     minusBtn.className = 'comp-hp-step no-print';
     minusBtn.textContent = '−';
     minusBtn.setAttribute('aria-label', `Damage ${comp.name || 'companion'} 1 HP`);
-    const hpCurInp = document.createElement('input');
-    hpCurInp.type = 'number';
-    hpCurInp.min = '0';
-    hpCurInp.value = String(comp.hpCurrent);
-    hpCurInp.setAttribute('aria-label', `${comp.name || 'Companion'} current HP`);
+    const hpCurInp = makeCompanionInput('number', comp.hpCurrent, `${label} current HP`, {
+      min: 0,
+      onInput: inp => { comp.hpCurrent = Math.max(0, Math.round(toNum(inp.value, 0))); setDirty(true); }
+    });
     const slash = document.createElement('span');
     slash.textContent = '/';
     slash.style.fontSize = '11px';
     slash.style.color = 'var(--text-muted)';
-    const hpMaxInp = document.createElement('input');
-    hpMaxInp.type = 'number';
-    hpMaxInp.min = '0';
-    hpMaxInp.value = String(comp.hpMax);
-    hpMaxInp.setAttribute('aria-label', `${comp.name || 'Companion'} max HP`);
+    const hpMaxInp = makeCompanionInput('number', comp.hpMax, `${label} max HP`, {
+      min: 0,
+      onInput: inp => { comp.hpMax = Math.max(0, Math.round(toNum(inp.value, 0))); setDirty(true); }
+    });
     const plusBtn = document.createElement('button');
     plusBtn.type = 'button';
     plusBtn.className = 'comp-hp-step no-print';
     plusBtn.textContent = '+';
     plusBtn.setAttribute('aria-label', `Heal ${comp.name || 'companion'} 1 HP`);
 
-    minusBtn.addEventListener('click', () => {
-      comp.hpCurrent = Math.max(0, comp.hpCurrent - 1);
+    const stepHp = delta => {
+      const raw = comp.hpCurrent + delta;
+      comp.hpCurrent = delta > 0 && comp.hpMax > 0 ? Math.min(comp.hpMax, raw) : Math.max(0, raw);
       hpCurInp.value = String(comp.hpCurrent);
       setDirty(true, undefined, { immediate: true });
-    });
-    plusBtn.addEventListener('click', () => {
-      comp.hpCurrent = comp.hpMax > 0 ? Math.min(comp.hpMax, comp.hpCurrent + 1) : comp.hpCurrent + 1;
-      hpCurInp.value = String(comp.hpCurrent);
-      setDirty(true, undefined, { immediate: true });
-    });
-    hpCurInp.addEventListener('input', () => {
-      comp.hpCurrent = Math.max(0, Math.round(toNum(hpCurInp.value, 0)));
-      setDirty(true);
-    });
-    hpMaxInp.addEventListener('input', () => {
-      comp.hpMax = Math.max(0, Math.round(toNum(hpMaxInp.value, 0)));
-      setDirty(true);
-    });
+    };
+    minusBtn.addEventListener('click', () => stepHp(-1));
+    plusBtn.addEventListener('click', () => stepHp(1));
     hpRow.append(minusBtn, hpCurInp, slash, hpMaxInp, plusBtn);
-    hpWrap.appendChild(hpRow);
 
-    const spdWrap = document.createElement('div');
-    spdWrap.className = 'comp-vital';
-    spdWrap.innerHTML = '<span class="comp-vital-label">Speed</span>';
-    const spdInp = document.createElement('input');
-    spdInp.type = 'text';
-    spdInp.value = comp.speed;
-    spdInp.setAttribute('aria-label', `${comp.name || 'Companion'} speed`);
-    spdInp.addEventListener('input', () => {
-      comp.speed = spdInp.value;
-      setDirty(true);
+    const spdInp = makeCompanionInput('text', comp.speed, `${label} speed`, {
+      onInput: inp => { comp.speed = inp.value; setDirty(true); }
     });
-    spdWrap.appendChild(spdInp);
 
-    vitals.append(acWrap, hpWrap, spdWrap);
+    vitals.append(
+      makeCompanionVital('AC', acInp),
+      makeCompanionVital('HP (Current / Max)', hpRow),
+      makeCompanionVital('Speed', spdInp)
+    );
 
     // 6 Ability scores + auto mods + d20 check buttons
     const abGrid = document.createElement('div');
@@ -221,64 +204,21 @@ function renderCompanions() {
     traitsHead.className = 'comp-edit-hint';
     traitsHead.innerHTML = '<span><strong>TRAITS &amp; ACTIONS</strong></span><span>Click to edit (Markdown)</span>';
 
-    const traitsDiv = document.createElement('div');
-    traitsDiv.className = 'comp-traits-rendered';
-    const renderTraitsHtml = () => {
-      traitsDiv.innerHTML = comp.traits && comp.traits.trim()
-        ? renderMarkdown(comp.traits)
-        : '<span class="md-placeholder">Click to add traits, attacks, or notes (Markdown supported)</span>';
-    };
-    renderTraitsHtml();
-
-    const traitsTa = document.createElement('textarea');
-    traitsTa.className = 'comp-traits-ta hidden no-print';
-    traitsTa.value = comp.traits || '';
-    traitsTa.placeholder = '- **Bite:** Melee +4 to hit, **2d4+2 piercing**';
-
-    const isEditing = editingCompanionTraits.has(comp.id);
-    traitsDiv.classList.toggle('hidden', isEditing);
-    traitsTa.classList.toggle('hidden', !isEditing);
-
-    traitsDiv.addEventListener('click', e => {
-      if (e.target && e.target.closest) {
-        if (e.target.closest('a')) return;
-        const wikiBtn = e.target.closest('.md-wikilink');
-        if (wikiBtn) {
-          e.preventDefault();
-          e.stopPropagation();
-          openNoteByWikilink(wikiBtn.dataset.wikilink || '');
-          return;
-        }
-        const cb = e.target.closest('.md-task-cb');
-        if (cb) {
-          e.stopPropagation();
-          const lineIdx = Number(cb.dataset.taskLine);
-          if (Number.isInteger(lineIdx)) {
-            comp.traits = toggleMarkdownTaskLine(comp.traits, lineIdx);
-            traitsTa.value = comp.traits;
-            renderTraitsHtml();
-            setDirty(true, undefined, { immediate: true });
-          }
-          return;
-        }
+    const traitsEditor = createClickToEditMarkdown({
+      getValue: () => comp.traits || '',
+      setValue: v => { comp.traits = v; },
+      placeholder: 'Click to add traits, attacks, or notes (Markdown supported)',
+      inputPlaceholder: '- **Bite:** Melee +4 to hit, **2d4+2 piercing**',
+      viewClass: 'comp-traits-rendered',
+      textareaClass: 'comp-traits-ta no-print',
+      isEditing: () => editingCompanionTraits.has(comp.id),
+      setEditing: on => {
+        if (on) editingCompanionTraits.add(comp.id);
+        else editingCompanionTraits.delete(comp.id);
       }
-      editingCompanionTraits.add(comp.id);
-      traitsDiv.classList.add('hidden');
-      traitsTa.classList.remove('hidden');
-      traitsTa.focus();
-    });
-    traitsTa.addEventListener('input', () => {
-      comp.traits = traitsTa.value;
-      setDirty(true);
-    });
-    traitsTa.addEventListener('blur', () => {
-      editingCompanionTraits.delete(comp.id);
-      renderTraitsHtml();
-      traitsTa.classList.add('hidden');
-      traitsDiv.classList.remove('hidden');
     });
 
-    traitsBox.append(traitsHead, traitsDiv, traitsTa);
+    traitsBox.append(traitsHead, traitsEditor.view, traitsEditor.textarea);
 
     card.append(head, typeInp, vitals, abGrid, meta, traitsBox);
     grid.appendChild(card);

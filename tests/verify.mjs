@@ -2563,7 +2563,9 @@ await test('Phase 0 bug regressions: omitted spellcasting, Dropbox state shadowi
   const startDbx = cloudSrc.slice(cloudSrc.indexOf('async function startDropboxOAuth()'), cloudSrc.indexOf('async function disconnectDropbox()'));
   assert.ok(!startDbx.includes('const state ='), 'startDropboxOAuth must not shadow imported state');
   const invSrc = fs.readFileSync(path.join(rootDir, 'src', 'js', 'ui', 'inventory-ui.js'), 'utf8');
-  assert.ok(invSrc.includes('cb.dataset.taskLine') && !invSrc.includes('cb.dataset.taskIndex'));
+  const sheetSrc = fs.readFileSync(path.join(rootDir, 'src', 'js', 'ui', 'sheet.js'), 'utf8');
+  assert.ok(invSrc.includes('createClickToEditMarkdown(') && !invSrc.includes('cb.dataset.taskIndex'));
+  assert.ok(sheetSrc.includes('cb.dataset.taskLine') && !sheetSrc.includes('cb.dataset.taskIndex'));
 });
 
 console.log(`\nAll ${passed} tests passed.`);

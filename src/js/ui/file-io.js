@@ -1,7 +1,7 @@
 import {
   SCHEMA_VERSION, SESSION_KEY, OFFLINE_APP_FILENAME
 } from '../constants.js';
-import { $, slugify } from '../utils.js';
+import { $, slugify, triggerBlobDownload } from '../utils.js';
 import { parseAndLoadJsonText, serializeEnvelope } from '../model.js';
 import {
   parseSessionSnapshot, idbPutHandle, idbGetHandle, idbDeleteHandle,
@@ -13,11 +13,10 @@ import {
 } from '../state.js';
 import {
   setDirty, showNotice, hideNotice, showStartError, updateFileBadge, setActivePage,
-  persistSessionNow, cancelHistoryTimer, flushHistoryCommit,
+  persistSessionNow, flushHistoryCommit, completeSaveRevision, resetTransientUiState,
   ensureSessionTabId
 } from './core.js';
-import { showSheetView, resetSpellUiState } from './sheet.js';
-import { resetInventoryUiState } from './inventory-ui.js';
+import { showSheetView } from './sheet.js';
 import { saveCurrentCharacterToDropbox, saveCurrentCharacterToGDrive } from './cloud.js';
 import {
   saveCurrentCharacterToCampaign,
@@ -143,15 +142,7 @@ function downloadJsonCopy() {
   const { envelope, jsonText, suggestedName } = buildSerializedJson();
   state.preservedEnvelope = envelope;
 
-  const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = suggestedName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  triggerBlobDownload(new Blob([jsonText], { type: 'application/json;charset=utf-8' }), suggestedName);
 
   // If no local or cloud file is linked, treat Download as satisfying the save state
   if (!state.currentFileHandle && !state.currentDropboxPath && !state.currentGDriveFileId) {
@@ -168,16 +159,27 @@ async function downloadOfflineAppHtml() {
     showNotice('Unable to package an offline copy from this page.', 'error');
     return;
   }
-  const blob = new Blob([result.html], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = OFFLINE_APP_FILENAME;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  triggerBlobDownload(new Blob([result.html], { type: 'text/html;charset=utf-8' }), OFFLINE_APP_FILENAME);
   showNotice(`Downloaded offline copy as "${OFFLINE_APP_FILENAME}". Open it directly in any browser without internet.`, 'info');
+}
+
+async function commitSavedHandle(handle, fileName, envelope, saveRev) {
+  state.currentFileHandle = handle;
+  state.currentFileName = fileName;
+  try {
+    const updatedFile = await handle.getFile();
+    state.currentFileLastModified = Number(updatedFile.lastModified) || Date.now();
+  } catch {
+    state.currentFileLastModified = Date.now();
+  }
+  idbPutHandle(ensureSessionTabId(), handle);
+  state.preservedEnvelope = envelope;
+  updateFileBadge();
+  completeSaveRevision(
+    saveRev,
+    t => `✓ Saved ${t}`,
+    'Saved earlier version, but newer edits are still unsaved. Save again when ready.'
+  );
 }
 
 async function saveInPlace() {
@@ -212,23 +214,7 @@ async function saveInPlace() {
         return;
       }
       await writeToHandle(state.currentFileHandle, jsonText);
-      try {
-        const updatedFile = await state.currentFileHandle.getFile();
-        state.currentFileLastModified = Number(updatedFile.lastModified) || Date.now();
-      } catch {
-        state.currentFileLastModified = Date.now();
-      }
-      idbPutHandle(ensureSessionTabId(), state.currentFileHandle);
-      state.preservedEnvelope = envelope;
-      if (state.editRevision === saveRev) {
-        flushHistoryCommit();
-        history.markSaved(state.character);
-        const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        setDirty(false, `✓ Saved ${t}`);
-        hideNotice();
-      } else {
-        showNotice('Saved earlier version, but newer edits are still unsaved. Save again when ready.', 'warning');
-      }
+      await commitSavedHandle(state.currentFileHandle, state.currentFileName, envelope, saveRev);
       return;
     } catch (err) {
       console.warn('In-place write failed:', err);
@@ -253,26 +239,7 @@ async function saveInPlace() {
         excludeAcceptAllOption: false
       });
       await writeToHandle(handle, jsonText);
-      state.currentFileHandle = handle;
-      state.currentFileName = handle.name || suggestedName;
-      try {
-        const updatedFile = await handle.getFile();
-        state.currentFileLastModified = Number(updatedFile.lastModified) || Date.now();
-      } catch {
-        state.currentFileLastModified = Date.now();
-      }
-      idbPutHandle(ensureSessionTabId(), handle);
-      state.preservedEnvelope = envelope;
-      updateFileBadge();
-      if (state.editRevision === saveRev) {
-        flushHistoryCommit();
-        history.markSaved(state.character);
-        const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        setDirty(false, `✓ Saved ${t}`);
-        hideNotice();
-      } else {
-        showNotice('Saved earlier version, but newer edits are still unsaved. Save again when ready.', 'warning');
-      }
+      await commitSavedHandle(handle, handle.name || suggestedName, envelope, saveRev);
       return;
     } catch (err) {
       if (err && err.name === 'AbortError') return;
@@ -306,9 +273,7 @@ function applyLoadedJson(rawText, handle, fileName, lastModified = 0, opts = {})
     } else if (state.sessionTabId && !opts.preserveStoredHandle) {
       idbDeleteHandle(state.sessionTabId);
     }
-    cancelHistoryTimer();
-    resetSpellUiState();
-    resetInventoryUiState();
+    resetTransientUiState();
     history.reset(state.character, result.migratedFrom === null);
     setDirty(false, '✓ Saved', { skipSession: true });
     showSheetView(Boolean(opts.preserveActivePage));

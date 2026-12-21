@@ -1,8 +1,9 @@
 import {
-  APP_VERSION, ABILITIES, SKILLS, RESOURCE_PRESETS, DICE_LOG_MAX
+  APP_VERSION, ABILITIES, SKILLS, RESOURCE_PRESETS
 } from './constants.js';
 import {
-  $, escHtml, fmtMod, toNum, toNullableNum, isTextEditingElement, deepClone, isPlainObject
+  $, escHtml, fmtMod, toNum, toNullableNum, isTextEditingElement,
+  deepClone, isPlainObject, triggerBlobDownload
 } from './utils.js';
 import { getNoteExcerpt } from './markdown.js';
 import { createDefaultCharacter } from './model.js';
@@ -13,7 +14,7 @@ import {
   createDefaultStatus, normalizeCompanionEntry, makeUniqueCompanionId, resetResourcesForRest
 } from './rules.js';
 import { makeUniqueNoteId, normalizeNoteEntry, serializeNoteToMarkdown, buildNotesZip } from './notes.js';
-import { makeUniqueItemId, formatInventorySummaryLines } from './inventory.js';
+import { makeUniqueItemId, formatInventorySummaryLines, hasPrintableInventory } from './inventory.js';
 import { idbDeleteHandle, fetchTextWithRetry } from './storage.js';
 import { normalizeGDriveFileName } from './cloud-helpers.js';
 import {
@@ -22,26 +23,26 @@ import {
 } from './state.js';
 import {
   performUndo, performRedo, setDirty, showNotice, hideNotice, showStartError,
-  openGuideView, setActivePage, renderDetailImages, compressImageFile,
-  applyLayoutMode, buildCreateAbilitiesGrid, persistSessionNow, cancelHistoryTimer,
-  flushHistoryCommit, ensureSessionTabId, clearSessionState
+  openGuideView, closeGuideView, setActivePage, renderDetailImages, compressImageFile,
+  applyLayoutMode, buildCreateAbilitiesGrid, persistSessionNow, flushHistoryCommit,
+  ensureSessionTabId, clearSessionState, copyToClipboard, resetTransientUiState
 } from './ui/core.js';
 import {
   buildStaticSheetLists, buildSpellbookShell, initMarkdownFields,
-  renderAttacks, renderClassRows, renderSpellLevel,
+  getSheetFieldBindings, renderAttacks, renderClassRows, renderSpellLevel,
   renderSpellSlotPips, refreshOpenSpellCastBars, updatePreparedSummaryUI,
-  updateSpellFilterUI, renderPactMagicBar, updateDerivedDOM,
+  updateSpellFilterUI, renderPactMagicBar, updateDerivedDOM, renderAllSpellLevels,
   closeAllProfOverrides, closeHpHelper, closeAllInlineOverrides,
-  showSheetView, showStartScreen, resetSpellUiState, syncPrintMirrors, renderMirrorDiv
+  showSheetView, showStartScreen, renderMirrorDiv
 } from './ui/sheet.js';
 import { renderCompanions } from './ui/companions.js';
 import { renderNotes, renderNotesPrintList } from './ui/notes-ui.js';
 import {
-  ensureInventoryState, resetInventoryUiState, renderInventory, renderInventorySummary, renderInventoryPrintView
+  ensureInventoryState, renderInventory, renderInventorySummary, renderInventoryPrintView
 } from './ui/inventory-ui.js';
 import {
-  setDiceDrawerOpen, setDiceMode, renderDiceLog, showDiceError, executeRoll, rollD20Check,
-  showRollToast, clearRollToast,
+  setDiceDrawerOpen, setDiceMode, renderDiceLog, showDiceError,
+  recordRollEntry, executeRoll, rollD20Check, showRollToast, clearRollToast,
   buildStatusModal, renderStatusUI, setStatusModalOpen,
   buildResourcePresets, renderResources, renderResourcesEditor, setResourcesModalOpen,
   openStatBreakdown, closeStatBreakdown, renderModifiersEditor, setModifiersModalOpen,
@@ -64,12 +65,23 @@ import {
   maybeHandlePartyTabHash, closeConflictModal
 } from './ui/campaign.js';
 
-function bindEvents() {
+function bindModalClose(backdropId, closeBtnId, closeFn) {
+  $(closeBtnId)?.addEventListener('click', closeFn);
+  $(backdropId)?.addEventListener('click', e => {
+    if (e.target === $(backdropId)) closeFn();
+  });
+}
+
+function flashButtonLabel(btn, doneLabel, resetLabel) {
+  btn.textContent = doneLabel;
+  setTimeout(() => { btn.textContent = resetLabel; }, 1800);
+}
+
+function bindDiceAndCombatEvents() {
   $('btnUndo').addEventListener('click', performUndo);
   $('btnRedo').addEventListener('click', performRedo);
   $('btnDiceDrawer').addEventListener('click', () => {
-    const isOpen = !$('diceDrawer').classList.contains('hidden');
-    setDiceDrawerOpen(!isOpen);
+    setDiceDrawerOpen($('diceDrawer').classList.contains('hidden'));
   });
   $('btnCloseDiceDrawer').addEventListener('click', () => setDiceDrawerOpen(false));
   $('btnClearDiceLog').addEventListener('click', () => {
@@ -93,12 +105,10 @@ function bindEvents() {
     executeRoll(val, val);
   });
   $('btnRollInit').addEventListener('click', () => {
-    if (!state.character) return;
-    rollD20Check('Initiative', computeDerived(state.character).initiative, { rollKind: 'init' });
+    if (state.character) rollD20Check('Initiative', computeDerived(state.character).initiative, { rollKind: 'init' });
   });
   $('btnRollSpellAtk').addEventListener('click', () => {
-    if (!state.character) return;
-    rollD20Check('Spell Attack', computeDerived(state.character).spellAttackBonus, { rollKind: 'attack' });
+    if (state.character) rollD20Check('Spell Attack', computeDerived(state.character).spellAttackBonus, { rollKind: 'attack' });
   });
   $('btnRollDeathSave').addEventListener('click', () => {
     if (!state.character) return;
@@ -115,17 +125,35 @@ function bindEvents() {
       if (uIdx >= 0) state.character.status.conditions.splice(uIdx, 1);
     }
     entry.outcome = res.outcome;
-    state.diceLog.unshift(entry);
-    if (state.diceLog.length > DICE_LOG_MAX) state.diceLog.length = DICE_LOG_MAX;
-    renderDiceLog();
+    recordRollEntry(entry);
     renderStatusUI();
     updateDerivedDOM();
     setDirty(true, undefined, { immediate: true });
-    const drawerOpen = !$('diceDrawer').classList.contains('hidden');
-    if (!drawerOpen) showRollToast([entry]);
+    if ($('diceDrawer').classList.contains('hidden')) showRollToast([entry]);
   });
 
-  // Quick HP Damage / Heal / Temp HP Popover
+  const bindDeathPips = (containerId, attr, field) => {
+    $(containerId).addEventListener('click', e => {
+      const n = Number(e.target.dataset[attr]);
+      if (!n || !state.character) return;
+      const ds = state.character.combat.deathSaves;
+      ds[field] = ds[field] === n ? n - 1 : n;
+      updateDerivedDOM();
+      setDirty(true, undefined, { immediate: true });
+    });
+  };
+  bindDeathPips('deathSuccessPips', 'deathSucc', 'successes');
+  bindDeathPips('deathFailurePips', 'deathFail', 'failures');
+
+  $('btnAddAttack').addEventListener('click', () => {
+    if (!state.character) return;
+    state.character.attacks.push({ name: '', atkBonus: '', damageType: '' });
+    renderAttacks();
+    setDirty(true, undefined, { immediate: true });
+  });
+}
+
+function bindHpHelperEvents() {
   const showHpFeedback = (msgHtml, buttons = []) => {
     const fb = $('hpHelperFeedback');
     if (!fb) return;
@@ -145,6 +173,7 @@ function bindEvents() {
     }
     fb.classList.remove('hidden');
   };
+
   $('btnToggleHpHelper').addEventListener('click', e => {
     e.stopPropagation();
     const pop = $('hpHelperPopover');
@@ -267,89 +296,75 @@ function bindEvents() {
       ]);
     }
   });
-  const setFileMenuOpen = open => {
-    const menu = $('fileMenu');
-    if (open) {
-      const hasChar = Boolean(state.character);
-      const hasNotes = Boolean(hasChar && Array.isArray(state.character.notes) && state.character.notes.length > 0);
-      $('btnSaveJson').disabled = !hasChar;
-      $('btnDownloadJson').disabled = !hasChar;
-      $('btnOpenShare').disabled = !hasChar;
-      $('btnExportNotesZip').disabled = !hasNotes;
-      $('btnPrint').disabled = !hasChar;
-      menu.classList.remove('hidden');
-      const btnRect = $('btnFileMenu').getBoundingClientRect();
-      const menuW = Math.min(menu.offsetWidth || 232, window.innerWidth - 16);
-      const margin = 8;
-      const top = Math.min(window.innerHeight - 120, Math.round(btnRect.bottom + 6));
-      let left = Math.round(btnRect.right - menuW);
-      left = Math.max(margin, Math.min(window.innerWidth - menuW - margin, left));
-      menu.style.top = `${Math.max(margin, top)}px`;
-      menu.style.left = `${left}px`;
-      menu.style.maxHeight = `${Math.max(140, window.innerHeight - Math.max(margin, top) - margin)}px`;
-    } else {
-      menu.classList.add('hidden');
-    }
-    $('btnFileMenu').setAttribute('aria-expanded', open ? 'true' : 'false');
-  };
+}
+
+function bindCloudModal({
+  openBtnId, startBtnId, closeBtnId, backdropId, connectBtnId, disconnectBtnId,
+  refreshBtnId, saveBtnId, filesListId, openSelector, openDatasetKey, filesKey,
+  openModal, closeModal, onConnect, onDisconnect, onRefresh, onSave, onOpenEntry, setFileMenuOpen
+}) {
+  $(openBtnId).addEventListener('click', () => { setFileMenuOpen(false); openModal(); });
+  $(startBtnId).addEventListener('click', () => openModal());
+  bindModalClose(backdropId, closeBtnId, closeModal);
+  $(connectBtnId).addEventListener('click', onConnect);
+  $(disconnectBtnId).addEventListener('click', onDisconnect);
+  $(refreshBtnId).addEventListener('click', onRefresh);
+  $(saveBtnId).addEventListener('click', onSave);
+  $(filesListId).addEventListener('click', e => {
+    const btn = e.target.closest(openSelector);
+    if (!btn) return;
+    const idx = Number(btn.dataset[openDatasetKey]);
+    if (idx >= 0 && idx < state[filesKey].length) onOpenEntry(state[filesKey][idx]);
+  });
+}
+
+function bindFileMenuAndCloudEvents(setFileMenuOpen) {
   $('btnFileMenu').addEventListener('click', e => {
     e.stopPropagation();
-    const willOpen = $('fileMenu').classList.contains('hidden');
-    setFileMenuOpen(willOpen);
+    setFileMenuOpen($('fileMenu').classList.contains('hidden'));
   });
   $('btnStartTopLoad').addEventListener('click', openJsonFile);
   $('btnLoadJson').addEventListener('click', () => { setFileMenuOpen(false); openJsonFile(); });
   $('btnSaveJson').addEventListener('click', () => { setFileMenuOpen(false); saveInPlace(); });
   $('btnDownloadJson').addEventListener('click', () => { setFileMenuOpen(false); downloadJsonCopy(); });
   $('btnOpenShare').addEventListener('click', () => { setFileMenuOpen(false); openShareModal(); });
-  $('btnOpenDropbox').addEventListener('click', () => { setFileMenuOpen(false); openDropboxModal(); });
-  $('btnStartDropbox').addEventListener('click', () => openDropboxModal());
-  $('btnCloseDropboxModal').addEventListener('click', closeDropboxModal);
-  $('dropboxModalBackdrop').addEventListener('click', e => {
-    if (e.target === $('dropboxModalBackdrop')) closeDropboxModal();
+
+  bindCloudModal({
+    openBtnId: 'btnOpenDropbox', startBtnId: 'btnStartDropbox',
+    closeBtnId: 'btnCloseDropboxModal', backdropId: 'dropboxModalBackdrop',
+    connectBtnId: 'btnDropboxConnect', disconnectBtnId: 'btnDropboxDisconnect',
+    refreshBtnId: 'btnDropboxRefresh', saveBtnId: 'btnDropboxSaveCurrent',
+    filesListId: 'dropboxFilesList', openSelector: '[data-dropbox-open-idx]',
+    openDatasetKey: 'dropboxOpenIdx', filesKey: 'dropboxFilesCache',
+    openModal: openDropboxModal, closeModal: closeDropboxModal,
+    onConnect: startDropboxOAuth, onDisconnect: disconnectDropbox,
+    onRefresh: () => refreshDropboxFilesList(),
+    onSave: () => saveCurrentCharacterToDropbox($('dropboxSaveNameInput').value, { fromModal: true }),
+    onOpenEntry: openDropboxFileByEntry, setFileMenuOpen
   });
-  $('btnDropboxConnect').addEventListener('click', startDropboxOAuth);
-  $('btnDropboxDisconnect').addEventListener('click', disconnectDropbox);
-  $('btnDropboxRefresh').addEventListener('click', () => refreshDropboxFilesList());
-  $('btnDropboxSaveCurrent').addEventListener('click', () => {
-    const rawName = $('dropboxSaveNameInput').value;
-    saveCurrentCharacterToDropbox(rawName, { fromModal: true });
+  bindCloudModal({
+    openBtnId: 'btnOpenGDrive', startBtnId: 'btnStartGDrive',
+    closeBtnId: 'btnCloseGDriveModal', backdropId: 'gdriveModalBackdrop',
+    connectBtnId: 'btnGDriveConnect', disconnectBtnId: 'btnGDriveDisconnect',
+    refreshBtnId: 'btnGDriveRefresh', saveBtnId: 'btnGDriveSaveCurrent',
+    filesListId: 'gdriveFilesList', openSelector: '[data-gdrive-open-idx]',
+    openDatasetKey: 'gdriveOpenIdx', filesKey: 'gdriveFilesCache',
+    openModal: openGDriveModal, closeModal: closeGDriveModal,
+    onConnect: connectGDrive, onDisconnect: disconnectGDrive,
+    onRefresh: () => refreshGDriveFilesList(),
+    onSave: () => {
+      const rawName = $('gdriveSaveNameInput').value;
+      const normName = normalizeGDriveFileName(rawName, state.character?.name || 'character');
+      saveCurrentCharacterToGDrive(rawName, {
+        existingFileId: state.currentGDriveFileId && normName.toLowerCase() === state.currentFileName.toLowerCase()
+          ? state.currentGDriveFileId
+          : '',
+        fromModal: true
+      });
+    },
+    onOpenEntry: openGDriveFileByEntry, setFileMenuOpen
   });
-  $('dropboxFilesList').addEventListener('click', e => {
-    const btn = e.target.closest('[data-dropbox-open-idx]');
-    if (!btn) return;
-    const idx = Number(btn.dataset.dropboxOpenIdx);
-    if (idx >= 0 && idx < state.dropboxFilesCache.length) {
-      openDropboxFileByEntry(state.dropboxFilesCache[idx]);
-    }
-  });
-  $('btnOpenGDrive').addEventListener('click', () => { setFileMenuOpen(false); openGDriveModal(); });
-  $('btnStartGDrive').addEventListener('click', () => openGDriveModal());
-  $('btnCloseGDriveModal').addEventListener('click', closeGDriveModal);
-  $('gdriveModalBackdrop').addEventListener('click', e => {
-    if (e.target === $('gdriveModalBackdrop')) closeGDriveModal();
-  });
-  $('btnGDriveConnect').addEventListener('click', connectGDrive);
-  $('btnGDriveDisconnect').addEventListener('click', disconnectGDrive);
-  $('btnGDriveRefresh').addEventListener('click', () => refreshGDriveFilesList());
-  $('btnGDriveSaveCurrent').addEventListener('click', () => {
-    const rawName = $('gdriveSaveNameInput').value;
-    const normName = normalizeGDriveFileName(rawName, state.character?.name || 'character');
-    saveCurrentCharacterToGDrive(rawName, {
-      existingFileId: state.currentGDriveFileId && normName.toLowerCase() === state.currentFileName.toLowerCase()
-        ? state.currentGDriveFileId
-        : '',
-      fromModal: true
-    });
-  });
-  $('gdriveFilesList').addEventListener('click', e => {
-    const btn = e.target.closest('[data-gdrive-open-idx]');
-    if (!btn) return;
-    const idx = Number(btn.dataset.gdriveOpenIdx);
-    if (idx >= 0 && idx < state.gdriveFilesCache.length) {
-      openGDriveFileByEntry(state.gdriveFilesCache[idx]);
-    }
-  });
+
   $('btnExportNotesZip').addEventListener('click', () => {
     setFileMenuOpen(false);
     if (!state.character || !Array.isArray(state.character.notes) || state.character.notes.length === 0) {
@@ -357,25 +372,11 @@ function bindEvents() {
       return;
     }
     const { fileName, fileNames, bytes } = buildNotesZip(state.character.name, state.character.notes);
-    const blob = new Blob([bytes], { type: 'application/zip' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    triggerBlobDownload(new Blob([bytes], { type: 'application/zip' }), fileName);
     showNotice(`Exported ${fileNames.length} note${fileNames.length === 1 ? '' : 's'} to "${fileName}".`, 'info');
   });
-  $('btnDownloadAppHtml').addEventListener('click', () => {
-    setFileMenuOpen(false);
-    downloadOfflineAppHtml();
-  });
-  $('btnOpenGuide').addEventListener('click', () => {
-    setFileMenuOpen(false);
-    openGuideView();
-  });
+  $('btnDownloadAppHtml').addEventListener('click', () => { setFileMenuOpen(false); downloadOfflineAppHtml(); });
+  $('btnOpenGuide').addEventListener('click', () => { setFileMenuOpen(false); openGuideView(); });
   $('btnCloseGuideTop').addEventListener('click', () => closeGuideView());
   $('btnCloseGuideBottom').addEventListener('click', () => closeGuideView());
   $('guideView').addEventListener('click', e => {
@@ -384,32 +385,22 @@ function bindEvents() {
     const target = $(btn.dataset.guideJump);
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
-  $('btnCloseShareModal').addEventListener('click', closeShareModal);
-  $('shareModalBackdrop').addEventListener('click', e => {
-    if (e.target === $('shareModalBackdrop')) closeShareModal();
+  $('btnPrint').addEventListener('click', () => {
+    setFileMenuOpen(false);
+    if (state.guideOpen) closeGuideView({ restoreFocus: false });
+    window.print();
   });
-  const copyPlainFallback = (text, btn, doneLabel, resetLabel) => {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      return navigator.clipboard.writeText(text).then(() => {
-        btn.textContent = doneLabel;
-        setTimeout(() => { btn.textContent = resetLabel; }, 1800);
-      });
-    }
-    const tmp = document.createElement('textarea');
-    tmp.value = text;
-    tmp.style.position = 'fixed';
-    tmp.style.opacity = '0';
-    document.body.appendChild(tmp);
-    tmp.select();
-    document.execCommand('copy');
-    tmp.remove();
-    btn.textContent = doneLabel;
-    setTimeout(() => { btn.textContent = resetLabel; }, 1800);
-    return Promise.resolve();
+  $('noticeClose').addEventListener('click', hideNotice);
+}
+
+function bindShareAndRestEvents() {
+  bindModalClose('shareModalBackdrop', 'btnCloseShareModal', closeShareModal);
+  const copyPlain = async (text, btn, resetLabel) => {
+    await copyToClipboard(text);
+    flashButtonLabel(btn, '✓ Copied!', resetLabel);
   };
   $('btnCopyShareLink').addEventListener('click', async () => {
     const btn = $('btnCopyShareLink');
-    const input = $('shareLinkInput');
     if (!state.activeSharePayloads) return;
     try {
       if (typeof ClipboardItem === 'function' && navigator.clipboard && typeof navigator.clipboard.write === 'function') {
@@ -419,16 +410,15 @@ function bindEvents() {
             'text/plain': new Blob([state.activeSharePayloads.plain], { type: 'text/plain' })
           })
         ]);
-        btn.textContent = '✓ Copied!';
-        setTimeout(() => { btn.textContent = 'Copy Link'; }, 1800);
+        flashButtonLabel(btn, '✓ Copied!', 'Copy Link');
         return;
       }
-      await copyPlainFallback(state.activeSharePayloads.plain, btn, '✓ Copied!', 'Copy Link');
+      await copyPlain(state.activeSharePayloads.plain, btn, 'Copy Link');
     } catch {
       try {
-        await copyPlainFallback(state.activeSharePayloads.plain, btn, '✓ Copied!', 'Copy Link');
+        await copyPlain(state.activeSharePayloads.plain, btn, 'Copy Link');
       } catch {
-        input.select();
+        $('shareLinkInput').select();
         btn.textContent = 'Select & Ctrl+C';
       }
     }
@@ -436,50 +426,42 @@ function bindEvents() {
   $('btnCopyShareMarkdown').addEventListener('click', async () => {
     const btn = $('btnCopyShareMarkdown');
     if (!state.activeSharePayloads) return;
-    try {
-      await copyPlainFallback(state.activeSharePayloads.markdown, btn, '✓ Copied!', 'Copy Markdown');
-    } catch {
-      btn.textContent = 'Copy failed';
-    }
+    try { await copyPlain(state.activeSharePayloads.markdown, btn, 'Copy Markdown'); }
+    catch { btn.textContent = 'Copy failed'; }
   });
   $('btnCopyShareRaw').addEventListener('click', async () => {
     const btn = $('btnCopyShareRaw');
-    const input = $('shareLinkInput');
     if (!state.activeSharePayloads) return;
-    try {
-      await copyPlainFallback(state.activeSharePayloads.plain, btn, '✓ Copied!', 'Copy Raw URL');
-    } catch {
-      input.select();
-      btn.textContent = 'Select & Ctrl+C';
-    }
+    try { await copyPlain(state.activeSharePayloads.plain, btn, 'Copy Raw URL'); }
+    catch { $('shareLinkInput').select(); btn.textContent = 'Select & Ctrl+C'; }
   });
   $('btnNativeShareFile').addEventListener('click', shareCharacterFileNative);
   $('btnShareDownload').addEventListener('click', downloadJsonCopy);
+
   $('btnRestModal').addEventListener('click', () => openRestModal('short'));
   $('btnOpenRest').addEventListener('click', () => openRestModal('short'));
-  $('btnCloseRestModal').addEventListener('click', closeRestModal);
+  bindModalClose('restModalBackdrop', 'btnCloseRestModal', closeRestModal);
   $('btnCancelRest').addEventListener('click', closeRestModal);
-  $('restModalBackdrop').addEventListener('click', e => {
-    if (e.target === $('restModalBackdrop')) closeRestModal();
-  });
   document.querySelectorAll('[data-rest-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
       state.restModalTab = btn.dataset.restTab;
       renderRestModal();
     });
   });
+
+  const queueShortRestHitDie = (sides, rolled, conMod) => {
+    const gain = Math.max(0, rolled + conMod);
+    state.restPendingSpend.set(sides, (state.restPendingSpend.get(sides) || 0) + 1);
+    state.restPendingHealed += gain;
+    state.restRollLog.push(`d${sides} (${rolled}${fmtMod(conMod)}) = +${gain}`);
+    renderRestModal();
+  };
   $('restModalBody').addEventListener('click', e => {
     const rollBtn = e.target.closest('[data-spend-roll]');
     if (rollBtn && state.character) {
       const sides = Number(rollBtn.dataset.spendRoll);
-      const conMod = computeDerived(state.character).abilityMods.con;
       const entry = executeRoll(`1d${sides}`, `Short Rest Hit Die (d${sides})`, { ignoreMode: true, openDrawer: false });
-      const rolled = entry ? entry.total : 1;
-      const gain = Math.max(0, rolled + conMod);
-      state.restPendingSpend.set(sides, (state.restPendingSpend.get(sides) || 0) + 1);
-      state.restPendingHealed += gain;
-      state.restRollLog.push(`d${sides} (${rolled}${fmtMod(conMod)}) = +${gain}`);
-      renderRestModal();
+      queueShortRestHitDie(sides, entry ? entry.total : 1, computeDerived(state.character).abilityMods.con);
       return;
     }
     const manualBtn = e.target.closest('[data-spend-manual]');
@@ -494,36 +476,36 @@ function bindEvents() {
         if (inp) inp.focus();
         return;
       }
-      const conMod = computeDerived(state.character).abilityMods.con;
-      const gain = Math.max(0, rawRoll + conMod);
-      state.restPendingSpend.set(sides, (state.restPendingSpend.get(sides) || 0) + 1);
-      state.restPendingHealed += gain;
-      state.restRollLog.push(`d${sides} (${rawRoll}${fmtMod(conMod)}) = +${gain}`);
-      renderRestModal();
+      queueShortRestHitDie(sides, rawRoll, computeDerived(state.character).abilityMods.con);
     }
   });
+
+  const REST_OPT_MAP = {
+    optClearTempHp: 'clearTempHp',
+    optReduceExhaustion: 'reduceExhaustion',
+    optClearConcentration: 'clearConcentration'
+  };
   $('restModalBody').addEventListener('change', e => {
-    if (e.target.id === 'optClearTempHp') {
-      state.restOpts.clearTempHp = e.target.checked;
-      renderRestModal();
-    } else if (e.target.id === 'optReduceExhaustion') {
-      state.restOpts.reduceExhaustion = e.target.checked;
-      renderRestModal();
-    } else if (e.target.id === 'optClearConcentration') {
-      state.restOpts.clearConcentration = e.target.checked;
-      renderRestModal();
-    }
+    const optKey = REST_OPT_MAP[e.target.id];
+    if (!optKey) return;
+    state.restOpts[optKey] = e.target.checked;
+    renderRestModal();
   });
   $('btnApplyRest').addEventListener('click', () => {
     if (state.restModalTab === 'short') applyShortRest();
     else applyLongRest();
   });
-  $('btnPrint').addEventListener('click', () => {
-    setFileMenuOpen(false);
-    if (state.guideOpen) closeGuideView({ restoreFocus: false });
-    window.print();
-  });
-  $('noticeClose').addEventListener('click', hideNotice);
+}
+
+function bindStartAndCreateEvents(setFileMenuOpen) {
+  const resetCreateCharacterForm = () => {
+    const form = $('createCharacterForm');
+    if (form) form.reset();
+    ABILITIES.forEach(a => {
+      const modEl = $(`newAbMod_${a.key}`);
+      if (modEl) modEl.textContent = '+0';
+    });
+  };
 
   $('btnNewCharacter').addEventListener('click', () => {
     setFileMenuOpen(false);
@@ -541,8 +523,7 @@ function bindEvents() {
     state.currentGDriveFileId = '';
     state.isDirty = false;
     clearSessionState();
-    cancelHistoryTimer();
-    resetSpellUiState();
+    resetTransientUiState();
     history.clear();
     state.diceLog = [];
     clearRollToast();
@@ -568,16 +549,6 @@ function bindEvents() {
     reader.readAsText(file);
   });
 
-  const resetCreateCharacterForm = () => {
-    const form = $('createCharacterForm');
-    if (form) form.reset();
-    ABILITIES.forEach(a => {
-      const modEl = $(`newAbMod_${a.key}`);
-      if (modEl) modEl.textContent = '+0';
-    });
-  };
-
-  // Start screen
   $('btnStartCreate').addEventListener('click', () => {
     resetCreateCharacterForm();
     $('startChoiceView').classList.add('hidden');
@@ -604,9 +575,7 @@ function bindEvents() {
       btn.disabled = true;
       btn.textContent = 'Loading sample...';
       try {
-        rawSample = await fetchTextWithRetry('./samples/lyra-vance.5echar', {
-          fetchOptions: { cache: 'default' }
-        });
+        rawSample = await fetchTextWithRetry('./samples/lyra-vance.5echar', { fetchOptions: { cache: 'default' } });
       } catch (err) {
         showStartError(`Could not load sample character (${err.message}).`);
         return;
@@ -616,7 +585,6 @@ function bindEvents() {
         sampleLoading = false;
       }
     }
-    // Load as an unlinked copy so saving never overwrites samples/lyra-vance.5echar
     applyLoadedJson(rawSample, null, '');
     if (state.character) {
       if (!sampleEl?.textContent?.trim()) cachedSampleRaw = rawSample;
@@ -631,7 +599,6 @@ function bindEvents() {
     $('startChoiceView').classList.remove('hidden');
     showStartError('');
   });
-
   $('createAbilitiesGrid').addEventListener('input', e => {
     const key = e.target.dataset.newAb;
     if (!key) return;
@@ -643,12 +610,7 @@ function bindEvents() {
     e.preventDefault();
     const c = createDefaultCharacter();
     c.name = $('newName').value.trim() || 'Unnamed Character';
-    c.classes = [
-      {
-        name: $('newClass').value.trim(),
-        level: Math.min(20, Math.max(1, Math.round(toNum($('newLevel').value, 1))))
-      }
-    ];
+    c.classes = [{ name: $('newClass').value.trim(), level: Math.min(20, Math.max(1, Math.round(toNum($('newLevel').value, 1)))) }];
     c.race = $('newRace').value.trim();
     c.background = $('newBackground').value.trim();
     c.playerName = $('newPlayerName').value.trim();
@@ -675,50 +637,26 @@ function bindEvents() {
     renderDiceLog();
     if (state.sessionTabId) idbDeleteHandle(state.sessionTabId);
     ensureSessionTabId();
-    cancelHistoryTimer();
-    resetSpellUiState();
-    resetInventoryUiState();
+    resetTransientUiState();
     history.reset(state.character, false);
     hideNotice();
     showSheetView();
     setDirty(true, undefined, { skipHistory: true });
   });
+}
 
-  // Direct text/number bindings (focus-safe)
-  const bindInput = (id, setter, recalc = false) => {
-    $(id).addEventListener('input', e => {
+function bindSheetFields() {
+  getSheetFieldBindings().forEach(({ id, el, set, recalc }) => {
+    if (!el) return;
+    el.addEventListener('input', e => {
       if (!state.character) return;
-      setter(state.character, e.target.value);
+      set(state.character, e.target.value);
       if (recalc) updateDerivedDOM();
       const mirror = document.querySelector(`.print-mirror[data-mirror-for="${id}"]`);
       if (mirror && !mirror.classList.contains('hidden')) renderMirrorDiv(mirror);
       setDirty(true);
     });
-  };
-
-  bindInput('fieldName', (c, v) => {
-    c.name = v;
-    $('fieldNameP2').value = v;
-    document.title = v ? `${v} — D&D 5e Character Sheet` : 'D&D 5e Character Sheet';
   });
-  bindInput('fieldNameP2', (c, v) => {
-    c.name = v;
-    $('fieldName').value = v;
-    document.title = v ? `${v} — D&D 5e Character Sheet` : 'D&D 5e Character Sheet';
-  });
-  bindInput('fieldAge', (c, v) => { c.details.age = v; });
-  bindInput('fieldHeight', (c, v) => { c.details.height = v; });
-  bindInput('fieldWeight', (c, v) => { c.details.weight = v; });
-  bindInput('fieldEyes', (c, v) => { c.details.eyes = v; });
-  bindInput('fieldSkin', (c, v) => { c.details.skin = v; });
-  bindInput('fieldHair', (c, v) => { c.details.hair = v; });
-  bindInput('fieldAppearance', (c, v) => { c.details.appearance = v; });
-  bindInput('fieldBackstory', (c, v) => { c.details.backstory = v; });
-  bindInput('fieldAllies', (c, v) => { c.details.allies = v; });
-  bindInput('fieldOrgName', (c, v) => { c.details.organizationName = v; });
-  bindInput('fieldAdditionalFeatures', (c, v) => { c.details.additionalFeatures = v; });
-  bindInput('fieldTreasure', (c, v) => { c.details.treasure = v; });
-  bindInput('fieldSpellClass', (c, v) => { c.spellcasting.className = v; });
 
   $('fieldSpellAbility').addEventListener('change', e => {
     if (!state.character) return;
@@ -726,59 +664,181 @@ function bindEvents() {
     updateDerivedDOM();
     setDirty(true, undefined, { immediate: true });
   });
+}
 
-  // Spell Save DC & Spell Attack Bonus overrides
-  $('spellSaveDcDisplay').addEventListener('click', () => {
-    $('spellDcOverrideWrap').classList.toggle('hidden');
-    if (!$('spellDcOverrideWrap').classList.contains('hidden')) {
-      $('fieldSpellDcOverride').focus();
-      openStatBreakdown('spellSaveDc', $('spellDcOverrideWrap'));
-    } else if (state.activeBreakdownKey === 'spellSaveDc') {
+function bindInlineOverride({ displayId, wrapId, inputId, resetBtnId, breakdownKey, setVal, onReset = null }) {
+  $(displayId).addEventListener('click', () => {
+    const wrap = $(wrapId);
+    wrap.classList.toggle('hidden');
+    if (!wrap.classList.contains('hidden')) {
+      $(inputId).focus();
+      if (breakdownKey) openStatBreakdown(breakdownKey, wrap);
+    } else if (breakdownKey && state.activeBreakdownKey === breakdownKey) {
       closeStatBreakdown();
     }
   });
-  $('fieldSpellDcOverride').addEventListener('input', e => {
+  $(inputId).addEventListener('input', e => {
     if (!state.character) return;
-    state.character.spellcasting.saveDcOverride = toNullableNum(e.target.value);
+    setVal(state.character, toNullableNum(e.target.value));
+    if (onReset) onReset();
+    else updateDerivedDOM();
+    setDirty(true);
+  });
+  $(resetBtnId).addEventListener('click', () => {
+    if (!state.character) return;
+    setVal(state.character, null);
+    $(inputId).value = '';
+    $(wrapId).classList.add('hidden');
+    if (breakdownKey && state.activeBreakdownKey === breakdownKey) closeStatBreakdown();
+    if (onReset) onReset();
+    else updateDerivedDOM();
+    setDirty(true, undefined, { immediate: true });
+  });
+}
+
+function bindProficiencyList({
+  listId, items, toggleKey, ovToggleKey, resetKey, ovInputKey, rollKey,
+  onToggle, ovMapKey, wrapPrefix, totalPrefix, inputPrefix, breakdownPrefix,
+  rollKind, getLabel, getVal, getAbility
+}) {
+  const listEl = $(listId);
+  listEl.addEventListener('click', e => {
+    const tKey = e.target.dataset[toggleKey];
+    if (tKey && state.character) {
+      onToggle(state.character, tKey);
+      updateDerivedDOM();
+      setDirty(true, undefined, { immediate: true });
+      return;
+    }
+    const ovKey = e.target.dataset[ovToggleKey];
+    if (ovKey && state.character) {
+      closeAllProfOverrides();
+      const wrap = $(`${wrapPrefix}_${ovKey}`);
+      const inp = $(`${inputPrefix}_${ovKey}`);
+      $(`${totalPrefix}_${ovKey}`).classList.add('hidden');
+      wrap.classList.remove('hidden');
+      inp.value = toNullableNum(state.character[ovMapKey]?.[ovKey]) ?? '';
+      inp.focus();
+      inp.select();
+      openStatBreakdown(`${breakdownPrefix}:${ovKey}`, wrap);
+      return;
+    }
+    const rKey = e.target.dataset[resetKey];
+    if (rKey && state.character) {
+      if (state.character[ovMapKey]) delete state.character[ovMapKey][rKey];
+      $(`${inputPrefix}_${rKey}`).value = '';
+      closeAllProfOverrides();
+      updateDerivedDOM();
+      setDirty(true, undefined, { immediate: true });
+      return;
+    }
+    const rollBtn = e.target.closest(`[data-roll-${breakdownPrefix}]`);
+    if (!rollBtn || !state.character) return;
+    const rk = rollBtn.dataset[rollKey];
+    const item = items.find(x => x.key === rk);
+    if (!item) return;
+    rollD20Check(getLabel(item), getVal(computeDerived(state.character), rk), { rollKind, abilityKey: getAbility(item) });
+  });
+  listEl.addEventListener('input', e => {
+    const key = e.target.dataset[ovInputKey];
+    if (!key || !state.character) return;
+    if (!isPlainObject(state.character[ovMapKey])) state.character[ovMapKey] = {};
+    const val = toNullableNum(e.target.value);
+    if (val === null) delete state.character[ovMapKey][key];
+    else state.character[ovMapKey][key] = Math.round(val);
     updateDerivedDOM();
     setDirty(true);
   });
-  $('btnResetSpellDc').addEventListener('click', () => {
+  listEl.addEventListener('keydown', e => {
+    if (e.target.dataset[ovInputKey] && (e.key === 'Enter' || e.key === 'Escape')) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeAllProfOverrides();
+    }
+  });
+}
+
+function bindStatAndProficiencyEvents() {
+  bindInlineOverride({ displayId: 'pbDisplay', wrapId: 'pbOverrideWrap', inputId: 'fieldPbOverride', resetBtnId: 'btnResetPb', breakdownKey: 'pb', setVal: (c, v) => { c.proficiencyBonusOverride = v; } });
+  bindInlineOverride({ displayId: 'initDisplay', wrapId: 'initOverrideWrap', inputId: 'fieldInitOverride', resetBtnId: 'btnResetInit', breakdownKey: 'initiative', setVal: (c, v) => { c.combat.initiativeOverride = v; } });
+  bindInlineOverride({ displayId: 'spellSaveDcDisplay', wrapId: 'spellDcOverrideWrap', inputId: 'fieldSpellDcOverride', resetBtnId: 'btnResetSpellDc', breakdownKey: 'spellSaveDc', setVal: (c, v) => { c.spellcasting.saveDcOverride = v; } });
+  bindInlineOverride({ displayId: 'spellAttackDisplay', wrapId: 'spellAtkOverrideWrap', inputId: 'fieldSpellAtkOverride', resetBtnId: 'btnResetSpellAtk', breakdownKey: 'spellAttackBonus', setVal: (c, v) => { c.spellcasting.attackBonusOverride = v; } });
+  bindInlineOverride({
+    displayId: 'spellPrepSummary', wrapId: 'spellPrepOverrideWrap', inputId: 'fieldPrepMaxOverride', resetBtnId: 'btnResetPrepMax', breakdownKey: null,
+    setVal: (c, v) => { c.spellcasting.preparedMaxOverride = v !== null ? Math.max(0, Math.round(v)) : null; },
+    onReset: updatePreparedSummaryUI
+  });
+
+  $('btnInspiration').addEventListener('click', () => {
     if (!state.character) return;
-    state.character.spellcasting.saveDcOverride = null;
-    $('fieldSpellDcOverride').value = '';
-    $('spellDcOverrideWrap').classList.add('hidden');
-    if (state.activeBreakdownKey === 'spellSaveDc') closeStatBreakdown();
+    state.character.inspiration = !state.character.inspiration;
     updateDerivedDOM();
     setDirty(true, undefined, { immediate: true });
   });
 
-  $('spellAttackDisplay').addEventListener('click', () => {
-    $('spellAtkOverrideWrap').classList.toggle('hidden');
-    if (!$('spellAtkOverrideWrap').classList.contains('hidden')) {
-      $('fieldSpellAtkOverride').focus();
-      openStatBreakdown('spellAttackBonus', $('spellAtkOverrideWrap'));
-    } else if (state.activeBreakdownKey === 'spellAttackBonus') {
-      closeStatBreakdown();
-    }
-  });
-  $('fieldSpellAtkOverride').addEventListener('input', e => {
-    if (!state.character) return;
-    state.character.spellcasting.attackBonusOverride = toNullableNum(e.target.value);
+  $('abilitiesStrip').addEventListener('input', e => {
+    const key = e.target.dataset.ability;
+    if (!key || !state.character) return;
+    state.character.abilities[key] = Math.min(30, Math.max(1, Math.round(toNum(e.target.value, 10))));
     updateDerivedDOM();
     setDirty(true);
   });
-  $('btnResetSpellAtk').addEventListener('click', () => {
-    if (!state.character) return;
-    state.character.spellcasting.attackBonusOverride = null;
-    $('fieldSpellAtkOverride').value = '';
-    $('spellAtkOverrideWrap').classList.add('hidden');
-    if (state.activeBreakdownKey === 'spellAttackBonus') closeStatBreakdown();
-    updateDerivedDOM();
-    setDirty(true, undefined, { immediate: true });
+  $('abilitiesStrip').addEventListener('change', e => {
+    const key = e.target.dataset.ability;
+    if (key && state.character) e.target.value = state.character.abilities[key];
+  });
+  $('abilitiesStrip').addEventListener('click', e => {
+    const effBtn = e.target.closest('[data-ability-eff]');
+    if (effBtn && state.character) {
+      openStatBreakdown(`ability:${effBtn.dataset.abilityEff}`, effBtn);
+      return;
+    }
+    const btn = e.target.closest('[data-roll-ability]');
+    if (!btn || !state.character) return;
+    const key = btn.dataset.rollAbility;
+    const ab = ABILITIES.find(a => a.key === key);
+    if (ab) rollD20Check(`${ab.name} Check`, computeDerived(state.character).abilityMods[key], { rollKind: 'ability', abilityKey: key });
   });
 
-  // Delegated spellbook events (Add spell, Slots Total)
+  bindProficiencyList({
+    listId: 'savingThrowsList', items: ABILITIES,
+    toggleKey: 'saveToggle', ovToggleKey: 'saveOverrideToggle', resetKey: 'saveReset', ovInputKey: 'saveOverrideInput', rollKey: 'rollSave',
+    onToggle: (c, k) => { c.savingThrows[k] = !c.savingThrows[k]; },
+    ovMapKey: 'savingThrowOverrides', wrapPrefix: 'saveOverrideWrap', totalPrefix: 'saveTotal', inputPrefix: 'fieldSaveOverride', breakdownPrefix: 'save',
+    rollKind: 'save', getLabel: a => `${a.name} Save`, getVal: (d, k) => d.savingThrows[k], getAbility: a => a.key
+  });
+  bindProficiencyList({
+    listId: 'skillsList', items: SKILLS,
+    toggleKey: 'skillCycle', ovToggleKey: 'skillOverrideToggle', resetKey: 'skillReset', ovInputKey: 'skillOverrideInput', rollKey: 'rollSkill',
+    onToggle: (c, k) => { c.skills[k] = ((c.skills[k] || 0) + 1) % 3; },
+    ovMapKey: 'skillOverrides', wrapPrefix: 'skillOverrideWrap', totalPrefix: 'skillTotal', inputPrefix: 'fieldSkillOverride', breakdownPrefix: 'skill',
+    rollKind: 'ability', getLabel: s => s.name, getVal: (d, k) => d.skills[k], getAbility: s => s.ability
+  });
+
+  $('classDisplay').addEventListener('click', () => {
+    const pop = $('classPopover');
+    const willOpen = pop.classList.contains('hidden');
+    if (willOpen) {
+      renderClassRows();
+      pop.classList.remove('hidden');
+      pop.querySelector('input')?.focus();
+    } else {
+      pop.classList.add('hidden');
+    }
+  });
+  $('btnAddClass').addEventListener('click', () => {
+    if (!state.character) return;
+    state.character.classes.push({ name: '', level: 1 });
+    renderClassRows();
+    updateDerivedDOM();
+    setDirty(true, undefined, { immediate: true });
+    const inputs = $('classRows').querySelectorAll('input[type="text"]');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  });
+  $('btnCloseClassPopover').addEventListener('click', () => $('classPopover').classList.add('hidden'));
+}
+
+function bindSpellbookEvents() {
   $('spellbookGrid').addEventListener('click', e => {
     const addBtn = e.target.closest('[data-add-spell]');
     if (!addBtn || !state.character) return;
@@ -786,17 +846,7 @@ function bindEvents() {
     const list = lvl === 0
       ? state.character.spellcasting.cantrips
       : state.character.spellcasting.levels[String(lvl)].spells;
-    const blankDetails = {
-      school: '',
-      castingTime: '',
-      range: '',
-      components: '',
-      duration: '',
-      description: '',
-      ritual: false,
-      concentration: false,
-      materialCost: ''
-    };
+    const blankDetails = { school: '', castingTime: '', range: '', components: '', duration: '', description: '', ritual: false, concentration: false, materialCost: '' };
     list.push(lvl === 0 ? { name: '', ...blankDetails } : { name: '', prepared: false, ...blankDetails });
     const newIdx = list.length - 1;
     expandedSpells.add(`${lvl}:${newIdx}`);
@@ -817,11 +867,9 @@ function bindEvents() {
   });
   $('spellbookGrid').addEventListener('change', e => {
     const totalLvl = e.target.dataset.slotsTotal;
-    if (!totalLvl || !state.character) return;
-    e.target.value = state.character.spellcasting.levels[totalLvl].slotsTotal;
+    if (totalLvl && state.character) e.target.value = state.character.spellcasting.levels[totalLvl].slotsTotal;
   });
 
-  // Feature F: Spell toolbar & Pact Magic listeners
   $('spellSearchInput').addEventListener('input', e => {
     spellFilterState.query = e.target.value;
     renderAllSpellLevels();
@@ -829,8 +877,7 @@ function bindEvents() {
   $('spellSearchInput').addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !state.character) return;
     e.preventDefault();
-    const firstRow = $('spellbookGrid').querySelector('.spell-row:not(.is-filtered-out) .spell-name-btn');
-    if (firstRow) firstRow.click();
+    $('spellbookGrid').querySelector('.spell-row:not(.is-filtered-out) .spell-name-btn')?.click();
   });
   $('btnClearSpellSearch').addEventListener('click', () => {
     spellFilterState.query = '';
@@ -844,29 +891,7 @@ function bindEvents() {
       renderAllSpellLevels();
     });
   });
-  $('spellPrepSummary').addEventListener('click', () => {
-    if (!state.character) return;
-    const wrap = $('spellPrepOverrideWrap');
-    wrap.classList.toggle('hidden');
-    if (!wrap.classList.contains('hidden')) {
-      $('fieldPrepMaxOverride').focus();
-    }
-  });
-  $('fieldPrepMaxOverride').addEventListener('input', e => {
-    if (!state.character) return;
-    const raw = toNullableNum(e.target.value);
-    state.character.spellcasting.preparedMaxOverride = raw !== null ? Math.max(0, Math.round(raw)) : null;
-    updatePreparedSummaryUI();
-    setDirty(true);
-  });
-  $('btnResetPrepMax').addEventListener('click', () => {
-    if (!state.character) return;
-    state.character.spellcasting.preparedMaxOverride = null;
-    $('fieldPrepMaxOverride').value = '';
-    $('spellPrepOverrideWrap').classList.add('hidden');
-    updatePreparedSummaryUI();
-    setDirty(true, undefined, { immediate: true });
-  });
+
   $('btnShowPactMagic').addEventListener('click', () => {
     if (!state.character) return;
     state.showPactBarEmpty = true;
@@ -902,20 +927,16 @@ function bindEvents() {
     refreshOpenSpellCastBars();
     setDirty(true);
   });
+}
 
+function bindStatusResourcesAndModifiersEvents() {
   const openStatus = () => { if (state.character) setStatusModalOpen(true); };
   $('statusStrip').addEventListener('click', openStatus);
   $('statusStrip').addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      openStatus();
-    }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStatus(); }
   });
   $('concHeaderBadge').addEventListener('click', openStatus);
-  $('btnCloseStatusModal').addEventListener('click', () => setStatusModalOpen(false));
-  $('statusModalBackdrop').addEventListener('click', e => {
-    if (e.target === $('statusModalBackdrop')) setStatusModalOpen(false);
-  });
+  bindModalClose('statusModalBackdrop', 'btnCloseStatusModal', () => setStatusModalOpen(false));
   $('fieldConcentration').addEventListener('input', e => {
     if (!state.character) return;
     state.character.status.concentration = e.target.value;
@@ -946,48 +967,51 @@ function bindEvents() {
   $('conditionsGrid').addEventListener('click', e => {
     const btn = e.target.closest('[data-cond-id]');
     if (!btn || !state.character) return;
-    const id = btn.dataset.condId;
     const list = state.character.status.conditions;
-    const idx = list.indexOf(id);
+    const idx = list.indexOf(btn.dataset.condId);
     if (idx >= 0) list.splice(idx, 1);
-    else list.push(id);
+    else list.push(btn.dataset.condId);
     renderStatusUI();
     setDirty(true, undefined, { immediate: true });
   });
 
-  $('btnManageResources').addEventListener('click', () => {
-    if (state.character) setResourcesModalOpen(true);
+  $('btnManageResources').addEventListener('click', () => { if (state.character) setResourcesModalOpen(true); });
+  bindModalClose('resourcesModalBackdrop', 'btnCloseResourcesModal', () => setResourcesModalOpen(false));
+  const addResource = (entry, focusLastText = false) => {
+    state.character.resources.push(entry);
+    renderResources();
+    renderResourcesEditor();
+    setDirty(true, undefined, { immediate: true });
+    if (focusLastText) {
+      const inputs = $('resourcesEditList').querySelectorAll('input[type="text"]');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    }
+  };
+  $('btnAddCustomResource').addEventListener('click', () => {
+    if (state.character) addResource({ id: makeUniqueResourceId(state.character.resources), name: '', current: 1, max: 1, resetOn: 'long', display: 'pips' }, true);
   });
-  $('btnCloseResourcesModal').addEventListener('click', () => setResourcesModalOpen(false));
-  $('resourcesModalBackdrop').addEventListener('click', e => {
-    if (e.target === $('resourcesModalBackdrop')) setResourcesModalOpen(false);
+  $('btnAddPresetResource').addEventListener('click', () => {
+    if (!state.character) return;
+    const preset = RESOURCE_PRESETS[Number($('resourcePresetSelect').value)];
+    if (preset) addResource({ id: makeUniqueResourceId(state.character.resources), ...deepClone(preset), current: preset.max });
+  });
+  $('btnRestoreAllResources').addEventListener('click', () => {
+    if (!state.character) return;
+    resetResourcesForRest(state.character, 'all');
+    renderResources();
+    renderResourcesEditor();
+    setDirty(true, undefined, { immediate: true });
   });
 
-  // Global Modifiers strip, modal & stat breakdown popover
-  $('modifiersStrip').addEventListener('click', () => {
-    if (state.character) setModifiersModalOpen(true);
-  });
+  $('modifiersStrip').addEventListener('click', () => { if (state.character) setModifiersModalOpen(true); });
   $('modifiersStrip').addEventListener('keydown', e => {
-    if ((e.key === 'Enter' || e.key === ' ') && state.character) {
-      e.preventDefault();
-      setModifiersModalOpen(true);
-    }
+    if ((e.key === 'Enter' || e.key === ' ') && state.character) { e.preventDefault(); setModifiersModalOpen(true); }
   });
-  $('btnCloseModifiersModal').addEventListener('click', () => setModifiersModalOpen(false));
-  $('modifiersModalBackdrop').addEventListener('click', e => {
-    if (e.target === $('modifiersModalBackdrop')) setModifiersModalOpen(false);
-  });
+  bindModalClose('modifiersModalBackdrop', 'btnCloseModifiersModal', () => setModifiersModalOpen(false));
   $('btnAddModifier').addEventListener('click', () => {
     if (!state.character) return;
     if (!Array.isArray(state.character.modifiers)) state.character.modifiers = [];
-    state.character.modifiers.push({
-      id: makeUniqueModId(state.character.modifiers),
-      label: '',
-      enabled: true,
-      target: 'ac',
-      mode: 'add',
-      value: 1
-    });
+    state.character.modifiers.push({ id: makeUniqueModId(state.character.modifiers), label: '', enabled: true, target: 'ac', mode: 'add', value: 1 });
     renderModifiersEditor();
     updateDerivedDOM();
     setDirty(true, undefined, { immediate: true });
@@ -998,12 +1022,11 @@ function bindEvents() {
     if (!state.character || !Array.isArray(state.character.modifiers)) return;
     const row = e.target.closest('[data-mod-idx]');
     const field = e.target.dataset.modField;
-    if (!row || !field || field === 'enabled' || field === 'target' || field === 'mode') return;
-    const idx = Number(row.dataset.modIdx);
-    const entry = state.character.modifiers[idx];
+    if (!row || (field !== 'label' && field !== 'value')) return;
+    const entry = state.character.modifiers[Number(row.dataset.modIdx)];
     if (!entry) return;
     if (field === 'label') entry.label = e.target.value;
-    else if (field === 'value') entry.value = Math.round(toNum(e.target.value, 0));
+    else entry.value = Math.round(toNum(e.target.value, 0));
     updateDerivedDOM();
     setDirty(true);
   });
@@ -1012,19 +1035,14 @@ function bindEvents() {
     const row = e.target.closest('[data-mod-idx]');
     const field = e.target.dataset.modField;
     if (!row || !field) return;
-    const idx = Number(row.dataset.modIdx);
-    const entry = state.character.modifiers[idx];
+    const entry = state.character.modifiers[Number(row.dataset.modIdx)];
     if (!entry) return;
     if (field === 'enabled') {
       entry.enabled = Boolean(e.target.checked);
       row.classList.toggle('is-disabled', !entry.enabled);
-    } else if (field === 'target') {
-      entry.target = String(e.target.value || 'ac');
-    } else if (field === 'mode') {
-      entry.mode = e.target.value === 'set' ? 'set' : 'add';
-    } else if (field === 'value') {
-      entry.value = Math.round(toNum(e.target.value, 0));
-    }
+    } else if (field === 'target') entry.target = String(e.target.value || 'ac');
+    else if (field === 'mode') entry.mode = e.target.value === 'set' ? 'set' : 'add';
+    else if (field === 'value') entry.value = Math.round(toNum(e.target.value, 0));
     updateDerivedDOM();
     setDirty(true, undefined, { immediate: true });
   });
@@ -1044,14 +1062,8 @@ function bindEvents() {
     });
   });
 
-  $('acEffectiveDisplay').addEventListener('click', () => openStatBreakdown('ac', $('acEffectiveDisplay')));
-  $('hpMaxEffectiveDisplay').addEventListener('click', () => openStatBreakdown('hpMax', $('hpMaxEffectiveDisplay')));
-  $('speedEffectiveDisplay').addEventListener('click', () => openStatBreakdown('speed', $('speedEffectiveDisplay')));
-  $('passivePerceptionDisplay').addEventListener('click', () => openStatBreakdown('passivePerception', $('passivePerceptionDisplay')));
-  $('abilitiesStrip').addEventListener('click', e => {
-    const btn = e.target.closest('[data-ability-eff]');
-    if (!btn || !state.character) return;
-    openStatBreakdown(`ability:${btn.dataset.abilityEff}`, btn);
+  [['acEffectiveDisplay', 'ac'], ['hpMaxEffectiveDisplay', 'hpMax'], ['speedEffectiveDisplay', 'speed'], ['passivePerceptionDisplay', 'passivePerception']].forEach(([id, key]) => {
+    $(id).addEventListener('click', () => openStatBreakdown(key, $(id)));
   });
   $('btnCloseBreakdown').addEventListener('click', closeStatBreakdown);
   $('btnBreakdownOpenMods').addEventListener('click', () => {
@@ -1079,44 +1091,14 @@ function bindEvents() {
     updateDerivedDOM();
     setDirty(true);
   });
-  $('btnAddCustomResource').addEventListener('click', () => {
-    if (!state.character) return;
-    state.character.resources.push({
-      id: makeUniqueResourceId(state.character.resources),
-      name: '',
-      current: 1,
-      max: 1,
-      resetOn: 'long',
-      display: 'pips'
-    });
-    renderResources();
-    renderResourcesEditor();
-    setDirty(true, undefined, { immediate: true });
-    const inputs = $('resourcesEditList').querySelectorAll('input[type="text"]');
-    if (inputs.length) inputs[inputs.length - 1].focus();
-  });
-  $('btnAddPresetResource').addEventListener('click', () => {
-    if (!state.character) return;
-    const idx = Number($('resourcePresetSelect').value);
-    const preset = RESOURCE_PRESETS[idx];
-    if (!preset) return;
-    state.character.resources.push({
-      id: makeUniqueResourceId(state.character.resources),
-      ...deepClone(preset),
-      current: preset.max
-    });
-    renderResources();
-    renderResourcesEditor();
-    setDirty(true, undefined, { immediate: true });
-  });
+}
+
+function bindNotesCompanionsAndInventoryEvents() {
   $('btnAddBlankCompanion').addEventListener('click', () => {
     if (!state.character) return;
     state.character.companions.push(normalizeCompanionEntry({
       id: makeUniqueCompanionId(state.character.companions),
-      name: '',
-      kind: 'Companion',
-      hpCurrent: 10,
-      hpMax: 10
+      name: '', kind: 'Companion', hpCurrent: 10, hpMax: 10
     }));
     renderCompanions();
     setDirty(true, undefined, { immediate: true });
@@ -1124,71 +1106,9 @@ function bindEvents() {
     if (inputs.length) inputs[inputs.length - 1].focus();
   });
 
-  // Feature I: Campaign & Session Notes listeners
-  $('btnAddNote').addEventListener('click', () => {
-    if (!state.character) return;
-    if (!Array.isArray(state.character.notes)) state.character.notes = [];
-    const newNote = normalizeNoteEntry({
-      id: makeUniqueNoteId(state.character.notes),
-      title: '',
-      tag: '',
-      date: new Date().toISOString().slice(0, 10),
-      body: ''
-    }, state.character.notes.length);
-    state.character.notes.unshift(newNote);
-    state.selectedNoteId = newNote.id;
-    noteFilterState.query = '';
-    noteFilterState.tag = 'all';
-    $('notesSearchInput').value = '';
-    renderNotes({ forceCloseLive: true });
-    $('fieldNoteTitle').focus();
-    setDirty(true, undefined, { immediate: true });
-  });
-  $('notesSearchInput').addEventListener('input', e => {
-    noteFilterState.query = e.target.value;
-    renderNotes();
-  });
-  $('notesSearchInput').addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || !state.character || !Array.isArray(state.character.notes)) return;
-    const firstBtn = $('notesList').querySelector('.note-list-item[data-note-id]');
-    if (!firstBtn) return;
-    e.preventDefault();
-    state.selectedNoteId = firstBtn.dataset.noteId;
-    renderNotes({ forceCloseLive: true });
-  });
-  $('btnCopyNoteMd').addEventListener('click', async () => {
-    const note = getSelectedNote();
-    if (!note) return;
-    const md = serializeNoteToMarkdown(note, { frontmatter: false });
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(md);
-      } else {
-        const tmp = document.createElement('textarea');
-        tmp.value = md;
-        tmp.style.position = 'fixed';
-        tmp.style.opacity = '0';
-        document.body.appendChild(tmp);
-        tmp.select();
-        document.execCommand('copy');
-        tmp.remove();
-      }
-      showNotice(`Copied "${note.title.trim() || 'Untitled Note'}" as Markdown.`, 'info');
-    } catch {
-      showNotice('Could not copy note to clipboard.', 'error');
-    }
-  });
-  $('btnClearNotesSearch').addEventListener('click', () => {
-    noteFilterState.query = '';
-    $('notesSearchInput').value = '';
-    renderNotes();
-    $('notesSearchInput').focus();
-  });
-
-  const getSelectedNote = () => {
-    if (!state.character || !Array.isArray(state.character.notes)) return null;
-    return state.character.notes.find(n => n.id === state.selectedNoteId) || null;
-  };
+  const getSelectedNote = () => (state.character && Array.isArray(state.character.notes))
+    ? (state.character.notes.find(n => n.id === state.selectedNoteId) || null)
+    : null;
   const updateActiveNoteRowUI = note => {
     const safeId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
       ? CSS.escape(String(note.id))
@@ -1205,7 +1125,75 @@ function bindEvents() {
     }
     renderNotesPrintList();
   };
+  const bindTrimmedNoteField = (id, key) => {
+    $(id).addEventListener('input', e => {
+      const note = getSelectedNote();
+      if (!note) return;
+      note[key] = e.target.value;
+      renderNotes();
+      setDirty(true);
+    });
+    $(id).addEventListener('change', e => {
+      const note = getSelectedNote();
+      if (!note) return;
+      note[key] = e.target.value.trim();
+      e.target.value = note[key];
+      renderNotes();
+      setDirty(true, undefined, { immediate: true });
+    });
+  };
+  const moveSelectedNote = delta => {
+    const notes = state.character?.notes;
+    if (!Array.isArray(notes)) return;
+    const idx = notes.findIndex(n => n.id === state.selectedNoteId);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= notes.length) return;
+    [notes[idx], notes[target]] = [notes[target], notes[idx]];
+    renderNotes();
+    setDirty(true, undefined, { immediate: true });
+  };
 
+  $('btnAddNote').addEventListener('click', () => {
+    if (!state.character) return;
+    if (!Array.isArray(state.character.notes)) state.character.notes = [];
+    const newNote = normalizeNoteEntry({
+      id: makeUniqueNoteId(state.character.notes),
+      title: '', tag: '', date: new Date().toISOString().slice(0, 10), body: ''
+    }, state.character.notes.length);
+    state.character.notes.unshift(newNote);
+    state.selectedNoteId = newNote.id;
+    noteFilterState.query = '';
+    noteFilterState.tag = 'all';
+    $('notesSearchInput').value = '';
+    renderNotes({ forceCloseLive: true });
+    $('fieldNoteTitle').focus();
+    setDirty(true, undefined, { immediate: true });
+  });
+  $('notesSearchInput').addEventListener('input', e => { noteFilterState.query = e.target.value; renderNotes(); });
+  $('notesSearchInput').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !state.character || !Array.isArray(state.character.notes)) return;
+    const firstBtn = $('notesList').querySelector('.note-list-item[data-note-id]');
+    if (!firstBtn) return;
+    e.preventDefault();
+    state.selectedNoteId = firstBtn.dataset.noteId;
+    renderNotes({ forceCloseLive: true });
+  });
+  $('btnCopyNoteMd').addEventListener('click', async () => {
+    const note = getSelectedNote();
+    if (!note) return;
+    try {
+      await copyToClipboard(serializeNoteToMarkdown(note, { frontmatter: false }));
+      showNotice(`Copied "${note.title.trim() || 'Untitled Note'}" as Markdown.`, 'info');
+    } catch {
+      showNotice('Could not copy note to clipboard.', 'error');
+    }
+  });
+  $('btnClearNotesSearch').addEventListener('click', () => {
+    noteFilterState.query = '';
+    $('notesSearchInput').value = '';
+    renderNotes();
+    $('notesSearchInput').focus();
+  });
   $('fieldNoteTitle').addEventListener('input', e => {
     const note = getSelectedNote();
     if (!note) return;
@@ -1213,36 +1201,8 @@ function bindEvents() {
     updateActiveNoteRowUI(note);
     setDirty(true);
   });
-  $('fieldNoteTag').addEventListener('input', e => {
-    const note = getSelectedNote();
-    if (!note) return;
-    note.tag = e.target.value;
-    renderNotes();
-    setDirty(true);
-  });
-  $('fieldNoteTag').addEventListener('change', e => {
-    const note = getSelectedNote();
-    if (!note) return;
-    note.tag = e.target.value.trim();
-    e.target.value = note.tag;
-    renderNotes();
-    setDirty(true, undefined, { immediate: true });
-  });
-  $('fieldNoteDate').addEventListener('input', e => {
-    const note = getSelectedNote();
-    if (!note) return;
-    note.date = e.target.value;
-    renderNotes();
-    setDirty(true);
-  });
-  $('fieldNoteDate').addEventListener('change', e => {
-    const note = getSelectedNote();
-    if (!note) return;
-    note.date = e.target.value.trim();
-    e.target.value = note.date;
-    renderNotes();
-    setDirty(true, undefined, { immediate: true });
-  });
+  bindTrimmedNoteField('fieldNoteTag', 'tag');
+  bindTrimmedNoteField('fieldNoteDate', 'date');
   $('fieldNoteBody').addEventListener('input', e => {
     const note = getSelectedNote();
     if (!note) return;
@@ -1250,54 +1210,30 @@ function bindEvents() {
     updateActiveNoteRowUI(note);
     setDirty(true);
   });
-  $('btnMoveNoteUp').addEventListener('click', () => {
-    if (!state.character || !Array.isArray(state.character.notes)) return;
-    const idx = state.character.notes.findIndex(n => n.id === state.selectedNoteId);
-    if (idx <= 0) return;
-    const tmp = state.character.notes[idx - 1];
-    state.character.notes[idx - 1] = state.character.notes[idx];
-    state.character.notes[idx] = tmp;
-    renderNotes();
-    setDirty(true, undefined, { immediate: true });
-  });
-  $('btnMoveNoteDown').addEventListener('click', () => {
-    if (!state.character || !Array.isArray(state.character.notes)) return;
-    const idx = state.character.notes.findIndex(n => n.id === state.selectedNoteId);
-    if (idx < 0 || idx >= state.character.notes.length - 1) return;
-    const tmp = state.character.notes[idx + 1];
-    state.character.notes[idx + 1] = state.character.notes[idx];
-    state.character.notes[idx] = tmp;
-    renderNotes();
-    setDirty(true, undefined, { immediate: true });
-  });
+  $('btnMoveNoteUp').addEventListener('click', () => moveSelectedNote(-1));
+  $('btnMoveNoteDown').addEventListener('click', () => moveSelectedNote(1));
   $('btnDeleteNote').addEventListener('click', () => {
-    if (!state.character || !Array.isArray(state.character.notes)) return;
-    const idx = state.character.notes.findIndex(n => n.id === state.selectedNoteId);
+    const notes = state.character?.notes;
+    if (!Array.isArray(notes)) return;
+    const idx = notes.findIndex(n => n.id === state.selectedNoteId);
     if (idx < 0) return;
-    const deletedTitle = state.character.notes[idx].title.trim() || 'Untitled Note';
-    state.character.notes.splice(idx, 1);
-    state.selectedNoteId = state.character.notes[Math.min(idx, state.character.notes.length - 1)]?.id || null;
+    const deletedTitle = notes[idx].title.trim() || 'Untitled Note';
+    notes.splice(idx, 1);
+    state.selectedNoteId = notes[Math.min(idx, notes.length - 1)]?.id || null;
     renderNotes({ forceCloseLive: true });
     setDirty(true, undefined, { immediate: true });
     showNotice(`Deleted "${deletedTitle}". (Undo available)`, 'info');
   });
-  // Structured Equipment & Inventory tab (Page 6)
+
   $('btnAddInventoryItem').addEventListener('click', () => {
     if (!state.character) return;
     const inv = ensureInventoryState();
     const newItem = {
       id: makeUniqueItemId(inv.items),
-      name: '',
-      quantity: 1,
-      weight: null,
-      category: 'Gear',
-      equipped: false,
-      attuned: false,
-      value: '',
-      notes: ''
+      name: '', quantity: 1, weight: null, category: 'Gear',
+      equipped: false, attuned: false, value: '', notes: ''
     };
     inv.items.push(newItem);
-    // Clear active filters so the newly added row is immediately visible
     if (inventoryFilterState.query || inventoryFilterState.category !== 'all' || inventoryFilterState.filter !== 'all') {
       inventoryFilterState.query = '';
       inventoryFilterState.category = 'all';
@@ -1308,37 +1244,24 @@ function bindEvents() {
     renderInventory({ focusItemId: newItem.id });
     setDirty(true, undefined, { immediate: true });
   });
-  $('toggleTrackEncumbrance').addEventListener('change', e => {
-    if (!state.character) return;
-    const inv = ensureInventoryState();
-    inv.trackEncumbrance = Boolean(e.target.checked);
-    renderInventorySummary();
-    renderInventoryPrintView();
-    $('page6View')?.classList.toggle('is-empty', !(
-      inv.items.length > 0 || inv.trackEncumbrance || inv.variantEncumbrance || inv.countCoinWeight
-    ));
-    setDirty(true, undefined, { immediate: true });
-  });
-  $('toggleVariantEncumbrance').addEventListener('change', e => {
-    if (!state.character) return;
-    const inv = ensureInventoryState();
-    inv.variantEncumbrance = Boolean(e.target.checked);
-    renderInventorySummary();
-    renderInventoryPrintView();
-    setDirty(true, undefined, { immediate: true });
-  });
-  $('toggleCoinWeight').addEventListener('change', e => {
-    if (!state.character) return;
-    const inv = ensureInventoryState();
-    inv.countCoinWeight = Boolean(e.target.checked);
-    renderInventorySummary();
-    renderInventoryPrintView();
-    setDirty(true, undefined, { immediate: true });
+  [
+    ['toggleTrackEncumbrance', 'trackEncumbrance', true],
+    ['toggleVariantEncumbrance', 'variantEncumbrance', false],
+    ['toggleCoinWeight', 'countCoinWeight', false]
+  ].forEach(([id, key, updateEmpty]) => {
+    $(id).addEventListener('change', e => {
+      if (!state.character) return;
+      const inv = ensureInventoryState();
+      inv[key] = Boolean(e.target.checked);
+      renderInventorySummary();
+      renderInventoryPrintView();
+      if (updateEmpty) $('page6View')?.classList.toggle('is-empty', !hasPrintableInventory(inv));
+      setDirty(true, undefined, { immediate: true });
+    });
   });
   $('btnSyncEquipmentP1').addEventListener('click', () => {
     if (!state.character) return;
-    const inv = ensureInventoryState();
-    const summary = formatInventorySummaryLines(inv.items);
+    const summary = formatInventorySummaryLines(ensureInventoryState().items);
     if (!summary) {
       showNotice('Add a named item before copying to Page 1.', 'warning');
       return;
@@ -1350,35 +1273,42 @@ function bindEvents() {
     setDirty(true, undefined, { immediate: true });
     showNotice('Copied item summary to Page 1 Equipment box. (Undo available)', 'info');
   });
-  $('inventorySearchInput').addEventListener('input', e => {
-    inventoryFilterState.query = e.target.value;
-    renderInventory();
-  });
+  $('inventorySearchInput').addEventListener('input', e => { inventoryFilterState.query = e.target.value; renderInventory(); });
   $('btnClearInventorySearch').addEventListener('click', () => {
     inventoryFilterState.query = '';
     $('inventorySearchInput').value = '';
     renderInventory();
     $('inventorySearchInput').focus();
   });
-  $('inventoryCategoryFilter').addEventListener('change', e => {
-    inventoryFilterState.category = e.target.value;
-    renderInventory();
-  });
+  $('inventoryCategoryFilter').addEventListener('change', e => { inventoryFilterState.category = e.target.value; renderInventory(); });
   document.querySelectorAll('[data-inv-filter]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      inventoryFilterState.filter = btn.dataset.invFilter || 'all';
-      renderInventory();
-    });
+    btn.addEventListener('click', () => { inventoryFilterState.filter = btn.dataset.invFilter || 'all'; renderInventory(); });
   });
-  $('btnRestoreAllResources').addEventListener('click', () => {
+}
+
+function bindImageSlot({ btnId, inputId, removeBtnId, maxDim, preferPng, key }) {
+  $(btnId).addEventListener('click', () => {
+    $(inputId).value = '';
+    $(inputId).click();
+  });
+  $(inputId).addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file || !state.character) return;
+    compressImageFile(file, maxDim, preferPng, dataUrl => {
+      state.character.details[key] = dataUrl;
+      renderDetailImages();
+      setDirty(true, undefined, { immediate: true });
+    }, msg => showNotice(msg, 'error'));
+  });
+  $(removeBtnId).addEventListener('click', () => {
     if (!state.character) return;
-    resetResourcesForRest(state.character, 'all');
-    renderResources();
-    renderResourcesEditor();
+    state.character.details[key] = '';
+    renderDetailImages();
     setDirty(true, undefined, { immediate: true });
   });
+}
 
-  // Page tab switcher (click + ArrowLeft/ArrowRight/Home/End)
+function bindImagesNavigationAndGlobalEvents(setFileMenuOpen) {
   $('pageTabs').addEventListener('click', e => {
     const btn = e.target.closest('.page-tab-btn');
     if (!btn) return;
@@ -1391,378 +1321,63 @@ function bindEvents() {
     const curIdx = tabs.indexOf(document.activeElement);
     if (curIdx < 0 || !tabs.length) return;
     e.preventDefault();
-    let nextIdx = curIdx;
-    if (e.key === 'ArrowRight') nextIdx = (curIdx + 1) % tabs.length;
-    else if (e.key === 'ArrowLeft') nextIdx = (curIdx - 1 + tabs.length) % tabs.length;
-    else if (e.key === 'Home') nextIdx = 0;
-    else if (e.key === 'End') nextIdx = tabs.length - 1;
+    const nextIdx = e.key === 'ArrowRight' ? (curIdx + 1) % tabs.length
+      : e.key === 'ArrowLeft' ? (curIdx - 1 + tabs.length) % tabs.length
+      : e.key === 'Home' ? 0 : tabs.length - 1;
     closeLiveEditors.forEach(fn => fn());
     tabs[nextIdx].focus();
     setActivePage(Number(tabs[nextIdx].dataset.page));
   });
 
-  // Portrait & Organization Symbol uploads (compressed inline data URLs)
-  $('btnUploadPortrait').addEventListener('click', () => {
-    $('portraitFileInput').value = '';
-    $('portraitFileInput').click();
-  });
-  $('portraitFileInput').addEventListener('change', e => {
-    const file = e.target.files && e.target.files[0];
-    if (!file || !state.character) return;
-    compressImageFile(file, 420, false, dataUrl => {
-      state.character.details.portrait = dataUrl;
-      renderDetailImages();
-      setDirty(true, undefined, { immediate: true });
-    }, msg => showNotice(msg, 'error'));
-  });
-  $('btnRemovePortrait').addEventListener('click', () => {
-    if (!state.character) return;
-    state.character.details.portrait = '';
-    renderDetailImages();
-    setDirty(true, undefined, { immediate: true });
-  });
+  bindImageSlot({ btnId: 'btnUploadPortrait', inputId: 'portraitFileInput', removeBtnId: 'btnRemovePortrait', maxDim: 420, preferPng: false, key: 'portrait' });
+  bindImageSlot({ btnId: 'btnUploadSymbol', inputId: 'symbolFileInput', removeBtnId: 'btnRemoveSymbol', maxDim: 220, preferPng: true, key: 'organizationSymbol' });
 
-  $('btnUploadSymbol').addEventListener('click', () => {
-    $('symbolFileInput').value = '';
-    $('symbolFileInput').click();
-  });
-  $('symbolFileInput').addEventListener('change', e => {
-    const file = e.target.files && e.target.files[0];
-    if (!file || !state.character) return;
-    compressImageFile(file, 220, true, dataUrl => {
-      state.character.details.organizationSymbol = dataUrl;
-      renderDetailImages();
-      setDirty(true, undefined, { immediate: true });
-    }, msg => showNotice(msg, 'error'));
-  });
-  $('btnRemoveSymbol').addEventListener('click', () => {
-    if (!state.character) return;
-    state.character.details.organizationSymbol = '';
-    renderDetailImages();
-    setDirty(true, undefined, { immediate: true });
-  });
-  bindInput('fieldBackground', (c, v) => { c.background = v; });
-  bindInput('fieldPlayerName', (c, v) => { c.playerName = v; });
-  bindInput('fieldRace', (c, v) => { c.race = v; });
-  bindInput('fieldAlignment', (c, v) => { c.alignment = v; });
-  bindInput('fieldXp', (c, v) => { c.xp = Math.max(0, Math.round(toNum(v, 0))); }, true);
-  bindInput('fieldOtherProficiencies', (c, v) => { c.otherProficiencies = v; });
-
-  bindInput('fieldAc', (c, v) => { c.combat.ac = Math.round(toNum(v, 10)); });
-  bindInput('fieldSpeed', (c, v) => { c.combat.speed = v; });
-  bindInput('fieldHpMax', (c, v) => { c.combat.hpMax = Math.max(0, Math.round(toNum(v, 0))); });
-  bindInput('fieldHpCurrent', (c, v) => { c.combat.hpCurrent = Math.round(toNum(v, 0)); });
-  bindInput('fieldHpTemp', (c, v) => { c.combat.hpTemp = Math.max(0, Math.round(toNum(v, 0))); });
-  bindInput('fieldHitDiceTotal', (c, v) => { c.combat.hitDiceTotal = v; });
-  bindInput('fieldHitDiceCurrent', (c, v) => { c.combat.hitDiceCurrent = v; });
-
-  bindInput('fieldAttacksNotes', (c, v) => { c.attacksNotes = v; });
-  bindInput('fieldCp', (c, v) => { c.currency.cp = Math.max(0, Math.round(toNum(v, 0))); }, true);
-  bindInput('fieldSp', (c, v) => { c.currency.sp = Math.max(0, Math.round(toNum(v, 0))); }, true);
-  bindInput('fieldEp', (c, v) => { c.currency.ep = Math.max(0, Math.round(toNum(v, 0))); }, true);
-  bindInput('fieldGp', (c, v) => { c.currency.gp = Math.max(0, Math.round(toNum(v, 0))); }, true);
-  bindInput('fieldPp', (c, v) => { c.currency.pp = Math.max(0, Math.round(toNum(v, 0))); }, true);
-  bindInput('fieldEquipment', (c, v) => { c.equipment = v; });
-
-  bindInput('fieldTraits', (c, v) => { c.personality.traits = v; });
-  bindInput('fieldIdeals', (c, v) => { c.personality.ideals = v; });
-  bindInput('fieldBonds', (c, v) => { c.personality.bonds = v; });
-  bindInput('fieldFlaws', (c, v) => { c.personality.flaws = v; });
-  bindInput('fieldFeaturesAndTraits', (c, v) => { c.featuresAndTraits = v; });
-
-  // Overrides
-  $('pbDisplay').addEventListener('click', () => {
-    $('pbOverrideWrap').classList.toggle('hidden');
-    if (!$('pbOverrideWrap').classList.contains('hidden')) {
-      $('fieldPbOverride').focus();
-      openStatBreakdown('pb', $('pbOverrideWrap'));
-    } else if (state.activeBreakdownKey === 'pb') {
-      closeStatBreakdown();
-    }
-  });
-  $('fieldPbOverride').addEventListener('input', e => {
-    if (!state.character) return;
-    state.character.proficiencyBonusOverride = toNullableNum(e.target.value);
-    updateDerivedDOM();
-    setDirty(true);
-  });
-  $('btnResetPb').addEventListener('click', () => {
-    if (!state.character) return;
-    state.character.proficiencyBonusOverride = null;
-    $('fieldPbOverride').value = '';
-    $('pbOverrideWrap').classList.add('hidden');
-    if (state.activeBreakdownKey === 'pb') closeStatBreakdown();
-    updateDerivedDOM();
-    setDirty(true, undefined, { immediate: true });
-  });
-
-  $('initDisplay').addEventListener('click', () => {
-    $('initOverrideWrap').classList.toggle('hidden');
-    if (!$('initOverrideWrap').classList.contains('hidden')) {
-      $('fieldInitOverride').focus();
-      openStatBreakdown('initiative', $('initOverrideWrap'));
-    } else if (state.activeBreakdownKey === 'initiative') {
-      closeStatBreakdown();
-    }
-  });
-  $('fieldInitOverride').addEventListener('input', e => {
-    if (!state.character) return;
-    state.character.combat.initiativeOverride = toNullableNum(e.target.value);
-    updateDerivedDOM();
-    setDirty(true);
-  });
-  $('btnResetInit').addEventListener('click', () => {
-    if (!state.character) return;
-    state.character.combat.initiativeOverride = null;
-    $('fieldInitOverride').value = '';
-    $('initOverrideWrap').classList.add('hidden');
-    if (state.activeBreakdownKey === 'initiative') closeStatBreakdown();
-    updateDerivedDOM();
-    setDirty(true, undefined, { immediate: true });
-  });
-
-  $('btnInspiration').addEventListener('click', () => {
-    if (!state.character) return;
-    state.character.inspiration = !state.character.inspiration;
-    updateDerivedDOM();
-    setDirty(true, undefined, { immediate: true });
-  });
-
-  $('abilitiesStrip').addEventListener('input', e => {
-    const key = e.target.dataset.ability;
-    if (!key || !state.character) return;
-    state.character.abilities[key] = Math.min(30, Math.max(1, Math.round(toNum(e.target.value, 10))));
-    updateDerivedDOM();
-    setDirty(true);
-  });
-  $('abilitiesStrip').addEventListener('change', e => {
-    const key = e.target.dataset.ability;
-    if (!key || !state.character) return;
-    e.target.value = state.character.abilities[key];
-  });
-  $('abilitiesStrip').addEventListener('click', e => {
-    const btn = e.target.closest('[data-roll-ability]');
-    if (!btn || !state.character) return;
-    const key = btn.dataset.rollAbility;
-    const ab = ABILITIES.find(a => a.key === key);
-    if (!ab) return;
-    rollD20Check(`${ab.name} Check`, computeDerived(state.character).abilityMods[key], { rollKind: 'ability', abilityKey: key });
-  });
-
-  $('savingThrowsList').addEventListener('click', e => {
-    const key = e.target.dataset.saveToggle;
-    if (key && state.character) {
-      state.character.savingThrows[key] = !state.character.savingThrows[key];
-      updateDerivedDOM();
-      setDirty(true, undefined, { immediate: true });
-      return;
-    }
-    const ovKey = e.target.dataset.saveOverrideToggle;
-    if (ovKey && state.character) {
-      closeAllProfOverrides();
-      const wrap = $(`saveOverrideWrap_${ovKey}`);
-      const totalBtn = $(`saveTotal_${ovKey}`);
-      const inp = $(`fieldSaveOverride_${ovKey}`);
-      totalBtn.classList.add('hidden');
-      wrap.classList.remove('hidden');
-      inp.value = toNullableNum(state.character.savingThrowOverrides?.[ovKey]) ?? '';
-      inp.focus();
-      inp.select();
-      openStatBreakdown(`save:${ovKey}`, wrap);
-      return;
-    }
-    const resetKey = e.target.dataset.saveReset;
-    if (resetKey && state.character) {
-      if (state.character.savingThrowOverrides) delete state.character.savingThrowOverrides[resetKey];
-      $(`fieldSaveOverride_${resetKey}`).value = '';
-      closeAllProfOverrides();
-      updateDerivedDOM();
-      setDirty(true, undefined, { immediate: true });
-      return;
-    }
-    const rollBtn = e.target.closest('[data-roll-save]');
-    if (!rollBtn || !state.character) return;
-    const sk = rollBtn.dataset.rollSave;
-    const ab = ABILITIES.find(a => a.key === sk);
-    if (!ab) return;
-    rollD20Check(`${ab.name} Save`, computeDerived(state.character).savingThrows[sk], { rollKind: 'save', abilityKey: sk });
-  });
-  $('savingThrowsList').addEventListener('input', e => {
-    const key = e.target.dataset.saveOverrideInput;
-    if (!key || !state.character) return;
-    if (!isPlainObject(state.character.savingThrowOverrides)) state.character.savingThrowOverrides = {};
-    const val = toNullableNum(e.target.value);
-    if (val === null) delete state.character.savingThrowOverrides[key];
-    else state.character.savingThrowOverrides[key] = Math.round(val);
-    updateDerivedDOM();
-    setDirty(true);
-  });
-  $('savingThrowsList').addEventListener('keydown', e => {
-    if (e.target.dataset.saveOverrideInput && (e.key === 'Enter' || e.key === 'Escape')) {
-      e.preventDefault();
-      e.stopPropagation();
-      closeAllProfOverrides();
-    }
-  });
-
-  $('skillsList').addEventListener('click', e => {
-    const key = e.target.dataset.skillCycle;
-    if (key && state.character) {
-      state.character.skills[key] = ((state.character.skills[key] || 0) + 1) % 3;
-      updateDerivedDOM();
-      setDirty(true, undefined, { immediate: true });
-      return;
-    }
-    const ovKey = e.target.dataset.skillOverrideToggle;
-    if (ovKey && state.character) {
-      closeAllProfOverrides();
-      const wrap = $(`skillOverrideWrap_${ovKey}`);
-      const totalBtn = $(`skillTotal_${ovKey}`);
-      const inp = $(`fieldSkillOverride_${ovKey}`);
-      totalBtn.classList.add('hidden');
-      wrap.classList.remove('hidden');
-      inp.value = toNullableNum(state.character.skillOverrides?.[ovKey]) ?? '';
-      inp.focus();
-      inp.select();
-      openStatBreakdown(`skill:${ovKey}`, wrap);
-      return;
-    }
-    const resetKey = e.target.dataset.skillReset;
-    if (resetKey && state.character) {
-      if (state.character.skillOverrides) delete state.character.skillOverrides[resetKey];
-      $(`fieldSkillOverride_${resetKey}`).value = '';
-      closeAllProfOverrides();
-      updateDerivedDOM();
-      setDirty(true, undefined, { immediate: true });
-      return;
-    }
-    const rollBtn = e.target.closest('[data-roll-skill]');
-    if (!rollBtn || !state.character) return;
-    const sk = rollBtn.dataset.rollSkill;
-    const skill = SKILLS.find(s => s.key === sk);
-    if (!skill) return;
-    rollD20Check(skill.name, computeDerived(state.character).skills[sk], { rollKind: 'ability', abilityKey: skill.ability });
-  });
-  $('skillsList').addEventListener('input', e => {
-    const key = e.target.dataset.skillOverrideInput;
-    if (!key || !state.character) return;
-    if (!isPlainObject(state.character.skillOverrides)) state.character.skillOverrides = {};
-    const val = toNullableNum(e.target.value);
-    if (val === null) delete state.character.skillOverrides[key];
-    else state.character.skillOverrides[key] = Math.round(val);
-    updateDerivedDOM();
-    setDirty(true);
-  });
-  $('skillsList').addEventListener('keydown', e => {
-    if (e.target.dataset.skillOverrideInput && (e.key === 'Enter' || e.key === 'Escape')) {
-      e.preventDefault();
-      e.stopPropagation();
-      closeAllProfOverrides();
-    }
-  });
-
-  $('deathSuccessPips').addEventListener('click', e => {
-    const n = Number(e.target.dataset.deathSucc);
-    if (!n || !state.character) return;
-    state.character.combat.deathSaves.successes =
-      state.character.combat.deathSaves.successes === n ? n - 1 : n;
-    updateDerivedDOM();
-    setDirty(true, undefined, { immediate: true });
-  });
-  $('deathFailurePips').addEventListener('click', e => {
-    const n = Number(e.target.dataset.deathFail);
-    if (!n || !state.character) return;
-    state.character.combat.deathSaves.failures =
-      state.character.combat.deathSaves.failures === n ? n - 1 : n;
-    updateDerivedDOM();
-    setDirty(true, undefined, { immediate: true });
-  });
-
-  $('btnAddAttack').addEventListener('click', () => {
-    if (!state.character) return;
-    state.character.attacks.push({ name: '', atkBonus: '', damageType: '' });
-    renderAttacks();
-    setDirty(true, undefined, { immediate: true });
-  });
-
-  // Inline Class & Level Popover (supports multiclassing)
-  $('classDisplay').addEventListener('click', () => {
-    const pop = $('classPopover');
-    const willOpen = pop.classList.contains('hidden');
-    if (willOpen) {
-      renderClassRows();
-      pop.classList.remove('hidden');
-      const firstInput = pop.querySelector('input');
-      if (firstInput) firstInput.focus();
-    } else {
-      pop.classList.add('hidden');
-    }
-  });
-  $('btnAddClass').addEventListener('click', () => {
-    if (!state.character) return;
-    state.character.classes.push({ name: '', level: 1 });
-    renderClassRows();
-    updateDerivedDOM();
-    setDirty(true, undefined, { immediate: true });
-    const inputs = $('classRows').querySelectorAll('input[type="text"]');
-    if (inputs.length) inputs[inputs.length - 1].focus();
-  });
-  $('btnCloseClassPopover').addEventListener('click', () => {
-    $('classPopover').classList.add('hidden');
-  });
   document.addEventListener('focusout', e => {
-    if (state.character && isTextEditingElement(e.target)) {
-      flushHistoryCommit();
-    }
+    if (state.character && isTextEditingElement(e.target)) flushHistoryCommit();
   });
+
+  const outsideOverridePairs = [
+    ['pbOverrideWrap', 'pbDisplay'],
+    ['initOverrideWrap', 'initDisplay'],
+    ['spellDcOverrideWrap', 'spellSaveDcDisplay'],
+    ['spellAtkOverrideWrap', 'spellAttackDisplay'],
+    ['spellPrepOverrideWrap', 'spellPrepSummary']
+  ];
   document.addEventListener('click', e => {
     const pop = $('classPopover');
-    if (!pop.classList.contains('hidden') && !$('classFieldWrap').contains(e.target)) {
-      pop.classList.add('hidden');
-    }
-    if (!$('fileMenu').classList.contains('hidden') && !$('fileMenuWrap').contains(e.target)) {
-      setFileMenuOpen(false);
-    }
-    if (!$('hpHelperPopover').classList.contains('hidden') && !$('hpCurrentBox').contains(e.target)) {
-      closeHpHelper();
-    }
+    if (!pop.classList.contains('hidden') && !$('classFieldWrap').contains(e.target)) pop.classList.add('hidden');
+    if (!$('fileMenu').classList.contains('hidden') && !$('fileMenuWrap').contains(e.target)) setFileMenuOpen(false);
+    if (!$('hpHelperPopover').classList.contains('hidden') && !$('hpCurrentBox').contains(e.target)) closeHpHelper();
     const bdPop = $('statBreakdownPopover');
     if (
-      bdPop &&
-      !bdPop.classList.contains('hidden') &&
-      !bdPop.contains(e.target) &&
+      bdPop && !bdPop.classList.contains('hidden') && !bdPop.contains(e.target) &&
       !(state.activeBreakdownAnchor && state.activeBreakdownAnchor.contains(e.target)) &&
-      !e.target.closest('.mod-eff-display') &&
-      !e.target.closest('#passivePerceptionDisplay') &&
-      !e.target.closest('#pbDisplay') &&
-      !e.target.closest('#initDisplay') &&
-      !e.target.closest('#spellSaveDcDisplay') &&
-      !e.target.closest('#spellAttackDisplay') &&
-      !e.target.closest('[data-save-override-toggle]') &&
-      !e.target.closest('[data-skill-override-toggle]') &&
-      !e.target.closest('.prof-override') &&
-      !e.target.closest('.inline-override')
+      !e.target.closest('.mod-eff-display, #passivePerceptionDisplay, #pbDisplay, #initDisplay, #spellSaveDcDisplay, #spellAttackDisplay, [data-save-override-toggle], [data-skill-override-toggle], .prof-override, .inline-override')
     ) {
       closeStatBreakdown();
     }
-    if (!e.target.closest('.prof-override') && !e.target.closest('[data-save-override-toggle]') && !e.target.closest('[data-skill-override-toggle]')) {
-      closeAllProfOverrides();
-    }
-    const outsideOverride = (wrapId, triggerId) => {
+    if (!e.target.closest('.prof-override, [data-save-override-toggle], [data-skill-override-toggle]')) closeAllProfOverrides();
+    outsideOverridePairs.forEach(([wrapId, triggerId]) => {
       const w = $(wrapId);
       const t = $(triggerId);
-      if (w && !w.classList.contains('hidden') && !w.contains(e.target) && (!t || !t.contains(e.target))) {
-        w.classList.add('hidden');
-      }
-    };
-    outsideOverride('pbOverrideWrap', 'pbDisplay');
-    outsideOverride('initOverrideWrap', 'initDisplay');
-    outsideOverride('spellDcOverrideWrap', 'spellSaveDcDisplay');
-    outsideOverride('spellAtkOverrideWrap', 'spellAttackDisplay');
-    outsideOverride('spellPrepOverrideWrap', 'spellPrepSummary');
+      if (w && !w.classList.contains('hidden') && !w.contains(e.target) && (!t || !t.contains(e.target))) w.classList.add('hidden');
+    });
   });
 
-  // Keyboard shortcuts: Ctrl+S saves, Ctrl+Z/Y/Shift+Z undo/redo (outside text inputs), Escape closes popover
+  const getOverlayClosers = () => [
+    ['fileMenu', () => setFileMenuOpen(false)],
+    ['statusModalBackdrop', () => setStatusModalOpen(false)],
+    ['resourcesModalBackdrop', () => setResourcesModalOpen(false)],
+    ['modifiersModalBackdrop', () => setModifiersModalOpen(false)],
+    ['statBreakdownPopover', closeStatBreakdown],
+    ['restModalBackdrop', closeRestModal],
+    ['shareModalBackdrop', closeShareModal],
+    ['dropboxModalBackdrop', closeDropboxModal],
+    ['gdriveModalBackdrop', closeGDriveModal],
+    ['conflictModalBackdrop', closeConflictModal],
+    ['diceDrawer', () => setDiceDrawerOpen(false)]
+  ];
+
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
@@ -1771,13 +1386,8 @@ function bindEvents() {
       if (state.character) saveInPlace();
     } else if (mod && !e.altKey && (key === 'z' || key === 'y')) {
       if (!state.character || isTextEditingElement(document.activeElement)) return;
-      if (key === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        performUndo();
-      } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
-        e.preventDefault();
-        performRedo();
-      }
+      if (key === 'z' && !e.shiftKey) { e.preventDefault(); performUndo(); }
+      else if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); performRedo(); }
     } else if (!mod && !e.altKey && !e.shiftKey && key === 'd') {
       if (!state.character || state.guideOpen || isTextEditingElement(document.activeElement)) return;
       e.preventDefault();
@@ -1789,37 +1399,19 @@ function bindEvents() {
       const isOpen = !$('modifiersModalBackdrop').classList.contains('hidden');
       setModifiersModalOpen(!isOpen);
     } else if (e.key === 'Escape') {
-      const hadOverlayOpen =
-        !$('fileMenu').classList.contains('hidden') ||
-        !$('statusModalBackdrop').classList.contains('hidden') ||
-        !$('resourcesModalBackdrop').classList.contains('hidden') ||
-        !$('modifiersModalBackdrop').classList.contains('hidden') ||
-        !$('statBreakdownPopover').classList.contains('hidden') ||
-        !$('restModalBackdrop').classList.contains('hidden') ||
-        !$('shareModalBackdrop').classList.contains('hidden') ||
-        !$('dropboxModalBackdrop').classList.contains('hidden') ||
-        !$('gdriveModalBackdrop').classList.contains('hidden') ||
-        Boolean($('conflictModalBackdrop') && !$('conflictModalBackdrop').classList.contains('hidden')) ||
-        !$('diceDrawer').classList.contains('hidden');
+      const closers = getOverlayClosers();
+      const hadOverlayOpen = closers.some(([id]) => {
+        const el = $(id);
+        return Boolean(el && !el.classList.contains('hidden'));
+      });
       closeAllInlineOverrides();
-      setFileMenuOpen(false);
-      setStatusModalOpen(false);
-      setResourcesModalOpen(false);
-      setModifiersModalOpen(false);
-      closeRestModal();
-      closeShareModal();
-      closeDropboxModal();
-      closeGDriveModal();
-      closeConflictModal();
-      setDiceDrawerOpen(false);
+      closers.forEach(([, fn]) => fn());
       clearRollToast();
       if (state.guideOpen && !hadOverlayOpen) closeGuideView();
     }
   });
 
-  window.addEventListener('pagehide', () => {
-    if (state.character) persistSessionNow();
-  });
+  window.addEventListener('pagehide', () => { if (state.character) persistSessionNow(); });
   window.addEventListener('beforeunload', e => {
     if (state.character) persistSessionNow();
     if (state.character && state.isDirty) {
@@ -1827,24 +1419,53 @@ function bindEvents() {
       e.returnValue = '';
     }
   });
-
-  // Responsive layout switching
   window.addEventListener('resize', () => {
     applyLayoutMode();
     if (!$('fileMenu').classList.contains('hidden')) setFileMenuOpen(false);
   });
-
-  // Print always uses exact classic 3-column US Letter layout & crisp mirror divs
-  window.addEventListener('beforeprint', () => {
-    syncPrintMirrors();
-    applyLayoutMode('classic');
-  });
-  window.addEventListener('afterprint', () => {
-    applyLayoutMode();
-  });
+  window.addEventListener('beforeprint', () => { syncPrintMirrors(); applyLayoutMode('classic'); });
+  window.addEventListener('afterprint', () => { applyLayoutMode(); });
 }
 
-// Initialize
+function bindEvents() {
+  const setFileMenuOpen = open => {
+    const menu = $('fileMenu');
+    if (open) {
+      const hasChar = Boolean(state.character);
+      const hasNotes = Boolean(hasChar && Array.isArray(state.character.notes) && state.character.notes.length > 0);
+      $('btnSaveJson').disabled = !hasChar;
+      $('btnDownloadJson').disabled = !hasChar;
+      $('btnOpenShare').disabled = !hasChar;
+      $('btnExportNotesZip').disabled = !hasNotes;
+      $('btnPrint').disabled = !hasChar;
+      menu.classList.remove('hidden');
+      const btnRect = $('btnFileMenu').getBoundingClientRect();
+      const menuW = Math.min(menu.offsetWidth || 232, window.innerWidth - 16);
+      const margin = 8;
+      const top = Math.min(window.innerHeight - 120, Math.round(btnRect.bottom + 6));
+      const left = Math.max(margin, Math.min(window.innerWidth - menuW - margin, Math.round(btnRect.right - menuW)));
+      menu.style.top = `${Math.max(margin, top)}px`;
+      menu.style.left = `${left}px`;
+      menu.style.maxHeight = `${Math.max(140, window.innerHeight - Math.max(margin, top) - margin)}px`;
+    } else {
+      menu.classList.add('hidden');
+    }
+    $('btnFileMenu').setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+
+  bindDiceAndCombatEvents();
+  bindHpHelperEvents();
+  bindFileMenuAndCloudEvents(setFileMenuOpen);
+  bindShareAndRestEvents();
+  bindStartAndCreateEvents(setFileMenuOpen);
+  bindSheetFields();
+  bindStatAndProficiencyEvents();
+  bindSpellbookEvents();
+  bindStatusResourcesAndModifiersEvents();
+  bindNotesCompanionsAndInventoryEvents();
+  bindImagesNavigationAndGlobalEvents(setFileMenuOpen);
+}
+
 buildCreateAbilitiesGrid();
 buildStaticSheetLists();
 buildStatusModal();
@@ -1853,6 +1474,7 @@ buildSpellbookShell();
 initMarkdownFields();
 $('siteFooter').textContent = `5echar v${APP_VERSION}`;
 applyLayoutMode();
+
 async function startupInit() {
   const handledDropbox = await maybeHandleDropboxCallback();
   if (handledDropbox) {
@@ -1882,5 +1504,3 @@ bindEvents();
 initCampaignUI();
 showStartScreen(false);
 startupInit();
-
-

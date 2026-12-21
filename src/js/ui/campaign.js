@@ -9,9 +9,9 @@ import {
 } from '../campaign-api.js';
 import { $ } from '../utils.js';
 import { computeDerived } from '../derived.js';
-import { state, history } from '../state.js';
+import { state } from '../state.js';
 import {
-  setDirty, showNotice, hideNotice, showStartError, updateFileBadge, flushHistoryCommit,
+  showNotice, showStartError, updateFileBadge, completeSaveRevision,
   rememberAndFocusModal, restoreModalFocus
 } from './core.js';
 import { buildSerializedJson, applyLoadedJson, downloadJsonCopy } from './file-io.js';
@@ -307,15 +307,11 @@ async function saveCurrentCharacterToCampaign({ forceVersion = null } = {}) {
     }
     updateFileBadge();
     renderPartySwitcherBar();
-    if (state.editRevision === saveRev) {
-      flushHistoryCommit();
-      history.markSaved(state.character);
-      const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      setDirty(false, `✓ Synced ${t} (v${state.currentCampaignVersion})`);
-      hideNotice();
-    } else {
-      showNotice('Synced earlier edits, but newer changes are still unsaved. Save again when ready.', 'warning');
-    }
+    completeSaveRevision(
+      saveRev,
+      t => `✓ Synced ${t} (v${state.currentCampaignVersion})`,
+      'Synced earlier edits, but newer changes are still unsaved. Save again when ready.'
+    );
     return true;
   } catch (err) {
     if (err.status === 409) {

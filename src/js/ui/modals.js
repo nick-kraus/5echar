@@ -16,7 +16,7 @@ import {
 } from '../share.js';
 import { state } from '../state.js';
 import {
-  setDirty, showNotice, rememberAndFocusModal, restoreModalFocus
+  setDirty, showNotice, toggleModal, rememberAndFocusModal, restoreModalFocus
 } from './core.js';
 import { populateSheetInputs } from './sheet.js';
 import { buildSerializedJson } from './file-io.js';
@@ -39,6 +39,41 @@ function scheduleToastDismiss(el) {
   }, ROLL_TOAST_MS);
 }
 
+function renderCritBadge(crit, compact = false) {
+  if (crit === 'nat20') return `<span class="dice-badge nat20">${compact ? '20' : 'Nat 20'}</span>`;
+  if (crit === 'nat1') return `<span class="dice-badge nat1">${compact ? '1' : 'Nat 1'}</span>`;
+  return '';
+}
+
+function renderRollExtrasHtml(entry, outcomeColor = '') {
+  const outcomeHtml = entry.outcome
+    ? `<div class="roll-hint-note"${outcomeColor ? ` style="color:${outcomeColor};"` : ''}>${escHtml(entry.outcome)}</div>`
+    : '';
+  const hintHtml = Array.isArray(entry.hints) && entry.hints.length
+    ? `<div class="roll-hint-note">⚠ ${escHtml(entry.hints.join(' · '))}</div>`
+    : '';
+  return outcomeHtml + hintHtml;
+}
+
+function createCritDamageBtn(critAction, openDrawer, id = '') {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  if (id) btn.id = id;
+  btn.className = 'roll-crit-btn';
+  btn.textContent = `Roll Crit Damage (${critAction.formula})`;
+  btn.addEventListener('click', ev => {
+    ev.stopPropagation();
+    executeRoll(critAction.formula, `${critAction.name} — Crit Damage`, { ignoreMode: true, openDrawer });
+  });
+  return btn;
+}
+
+function recordRollEntry(entry) {
+  state.diceLog.unshift(entry);
+  if (state.diceLog.length > DICE_LOG_MAX) state.diceLog.length = DICE_LOG_MAX;
+  renderDiceLog();
+}
+
 function showRollToast(entries, errorMsg = null, opts = {}) {
   const stack = $('rollToastStack');
   if (!stack) return;
@@ -56,23 +91,13 @@ function showRollToast(entries, errorMsg = null, opts = {}) {
     `;
   } else {
     const rowsHtml = entries.map(entry => {
-      const badge = entry.crit === 'nat20'
-        ? '<span class="dice-badge nat20">Nat 20</span>'
-        : entry.crit === 'nat1'
-          ? '<span class="dice-badge nat1">Nat 1</span>'
-          : '';
-      const hintHtml = Array.isArray(entry.hints) && entry.hints.length
-        ? `<div class="roll-hint-note">⚠ ${escHtml(entry.hints.join(' · '))}</div>`
-        : '';
-      const outcomeHtml = entry.outcome
-        ? `<div class="roll-hint-note" style="color:${entry.crit === 'nat20' ? '#6ee7a0' : '#f4c76b'};">${escHtml(entry.outcome)}</div>`
-        : '';
+      const outcomeColor = entry.crit === 'nat20' ? '#6ee7a0' : '#f4c76b';
       return `
         <div class="roll-toast-row">
           <div class="roll-toast-meta">
-            <div class="roll-toast-label">${escHtml(entry.label)}${badge}</div>
+            <div class="roll-toast-label">${escHtml(entry.label)}${renderCritBadge(entry.crit)}</div>
             <div class="roll-toast-detail">${formatRollDetailHtml(entry)}</div>
-            ${outcomeHtml}${hintHtml}
+            ${renderRollExtrasHtml(entry, outcomeColor)}
           </div>
           <div class="roll-toast-total${entry.crit ? ` ${entry.crit}` : ''}">${entry.total}</div>
         </div>
@@ -81,15 +106,7 @@ function showRollToast(entries, errorMsg = null, opts = {}) {
     toast.innerHTML = `${rowsHtml}<div class="roll-toast-hint">Click for history</div>`;
 
     if (opts.critAction) {
-      const critBtn = document.createElement('button');
-      critBtn.type = 'button';
-      critBtn.className = 'roll-crit-btn';
-      critBtn.textContent = `Roll Crit Damage (${opts.critAction.formula})`;
-      critBtn.addEventListener('click', ev => {
-        ev.stopPropagation();
-        executeRoll(opts.critAction.formula, `${opts.critAction.name} — Crit Damage`, { ignoreMode: true, openDrawer: false });
-      });
-      toast.insertBefore(critBtn, toast.lastElementChild);
+      toast.insertBefore(createCritDamageBtn(opts.critAction, false), toast.lastElementChild);
     }
   }
 
@@ -159,60 +176,28 @@ function renderDiceLog() {
 
   const latest = state.diceLog[0];
   latestEl.classList.remove('hidden');
-  const badge = latest.crit === 'nat20'
-    ? '<span class="dice-badge nat20">Nat 20</span>'
-    : latest.crit === 'nat1'
-      ? '<span class="dice-badge nat1">Nat 1</span>'
-      : '';
-  $('diceLatestLabel').innerHTML = `${escHtml(latest.label)}${badge}`;
+  $('diceLatestLabel').innerHTML = `${escHtml(latest.label)}${renderCritBadge(latest.crit)}`;
   const totalEl = $('diceLatestTotal');
   totalEl.textContent = String(latest.total);
   totalEl.className = `dice-latest-total${latest.crit ? ` ${latest.crit}` : ''}`;
-  $('diceLatestDetail').innerHTML =
-    formatRollDetailHtml(latest) +
-    (latest.outcome ? `<div class="roll-hint-note">${escHtml(latest.outcome)}</div>` : '') +
-    (Array.isArray(latest.hints) && latest.hints.length
-      ? `<div class="roll-hint-note">⚠ ${escHtml(latest.hints.join(' · '))}</div>`
-      : '');
+  $('diceLatestDetail').innerHTML = formatRollDetailHtml(latest) + renderRollExtrasHtml(latest);
 
-  // Optional 1-click Crit Damage button right inside the Dice Drawer spotlight
   const oldCrit = document.getElementById('diceLatestCritBtn');
   if (oldCrit) oldCrit.remove();
   if (latest.critAction) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'diceLatestCritBtn';
-    btn.className = 'roll-crit-btn';
-    btn.textContent = `Roll Crit Damage (${latest.critAction.formula})`;
-    btn.addEventListener('click', () => {
-      executeRoll(latest.critAction.formula, `${latest.critAction.name} — Crit Damage`, { ignoreMode: true, openDrawer: true });
-    });
-    $('diceLatest').appendChild(btn);
+    $('diceLatest').appendChild(createCritDamageBtn(latest.critAction, true, 'diceLatestCritBtn'));
   }
 
-  logEl.innerHTML = state.diceLog.map(entry => {
-    const b = entry.crit === 'nat20'
-      ? '<span class="dice-badge nat20">20</span>'
-      : entry.crit === 'nat1'
-        ? '<span class="dice-badge nat1">1</span>'
-        : '';
-    const h = Array.isArray(entry.hints) && entry.hints.length
-      ? `<div class="roll-hint-note">⚠ ${escHtml(entry.hints.join(' · '))}</div>`
-      : '';
-    const o = entry.outcome
-      ? `<div class="roll-hint-note">${escHtml(entry.outcome)}</div>`
-      : '';
-    return `
+  logEl.innerHTML = state.diceLog.map(entry => `
       <div class="dice-log-item">
         <div class="dice-log-meta">
-          <div class="dice-log-title">${escHtml(entry.label)}${b}</div>
+          <div class="dice-log-title">${escHtml(entry.label)}${renderCritBadge(entry.crit, true)}</div>
           <div class="dice-log-sub">${formatRollDetailHtml(entry)}</div>
-          ${o}${h}
+          ${renderRollExtrasHtml(entry)}
         </div>
         <div class="dice-log-total${entry.crit ? ` ${entry.crit}` : ''}">${entry.total}</div>
       </div>
-    `;
-  }).join('');
+    `).join('');
 }
 
 function showDiceError(msg) {
@@ -239,9 +224,7 @@ function executeRoll(formula, label = '', opts = {}) {
     if (Array.isArray(opts.hints) && opts.hints.length) entry.hints = opts.hints;
     if (opts.outcome) entry.outcome = opts.outcome;
     if (opts.critAction) entry.critAction = opts.critAction;
-    state.diceLog.unshift(entry);
-    if (state.diceLog.length > DICE_LOG_MAX) state.diceLog.length = DICE_LOG_MAX;
-    renderDiceLog();
+    recordRollEntry(entry);
     const drawerOpen = !$('diceDrawer').classList.contains('hidden');
     if (openDrawer) {
       setDiceDrawerOpen(true);
@@ -659,15 +642,7 @@ function renderResourcesEditor() {
 
 
 function setResourcesModalOpen(open) {
-  const backdrop = $('resourcesModalBackdrop');
-  if (!backdrop) return;
-  if (open) {
-    backdrop.classList.remove('hidden');
-    renderResourcesEditor();
-    rememberAndFocusModal(backdrop, $('btnCloseResourcesModal'));
-  } else {
-    restoreModalFocus(backdrop);
-  }
+  toggleModal(open, $('resourcesModalBackdrop'), $('btnCloseResourcesModal'), renderResourcesEditor);
 }
 
 /* -----------------------------------------------------------------------
@@ -851,16 +826,10 @@ function renderModifiersEditor() {
 }
 
 function setModifiersModalOpen(open) {
-  const backdrop = $('modifiersModalBackdrop');
-  if (!backdrop) return;
-  if (open) {
+  toggleModal(open, $('modifiersModalBackdrop'), $('btnCloseModifiersModal'), () => {
     closeStatBreakdown();
-    backdrop.classList.remove('hidden');
     renderModifiersEditor();
-    rememberAndFocusModal(backdrop, $('btnCloseModifiersModal'));
-  } else {
-    restoreModalFocus(backdrop);
-  }
+  });
 }
 
 /* -----------------------------------------------------------------------
@@ -896,6 +865,23 @@ function closeRestModal() {
   restoreModalFocus($('restModalBackdrop'));
 }
 
+function forEachSpellSlotPool(sc, fn) {
+  for (let lvl = 1; lvl <= 9; lvl++) {
+    const entry = sc.levels[String(lvl)];
+    if (entry) fn(entry);
+  }
+  const pact = sc.pactMagic;
+  if (pact && pact.slotsTotal > 0) fn(pact);
+}
+
+function computePendingShortRestHp(hpCur, hpMax, exhaustion, pendingHealed) {
+  const effectiveMax = computeEffectiveHpMax(hpMax, exhaustion);
+  const nextHp = effectiveMax > 0
+    ? Math.max(hpCur, Math.min(effectiveMax, hpCur + pendingHealed))
+    : hpCur + pendingHealed;
+  return { effectiveMax, nextHp };
+}
+
 function renderRestModal() {
   if (!state.character) return;
   const body = $('restModalBody');
@@ -917,8 +903,7 @@ function renderRestModal() {
     const remainingPool = getEffectiveHdCurrentPool();
     const basePool = parseHitDicePool(state.character.combat.hitDiceCurrent);
     const totalSpent = [...state.restPendingSpend.values()].reduce((a, b) => a + b, 0);
-    const effectiveMax = computeEffectiveHpMax(hpMax, fx.exhaustion);
-    const nextHp = effectiveMax > 0 ? Math.max(hpCur, Math.min(effectiveMax, hpCur + state.restPendingHealed)) : hpCur + state.restPendingHealed;
+    const { effectiveMax, nextHp } = computePendingShortRestHp(hpCur, hpMax, fx.exhaustion, state.restPendingHealed);
     const shortRes = (state.character.resources || []).filter(r => r.resetOn === 'short' && r.current < r.max);
     const pact = state.character.spellcasting.pactMagic || { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 };
     const hasPactToRestore = pact.slotsTotal > 0 && pact.slotsExpended > 0;
@@ -993,11 +978,7 @@ function renderRestModal() {
     applyBtn.textContent = 'Apply Long Rest';
     const hdRec = computeLongRestHitDiceRecovery(state.character.combat.hitDiceTotal, state.character.combat.hitDiceCurrent);
     let expendedSlots = 0;
-    for (let lvl = 1; lvl <= 9; lvl++) {
-      expendedSlots += state.character.spellcasting.levels[String(lvl)]?.slotsExpended || 0;
-    }
-    const pactLong = state.character.spellcasting.pactMagic || { slotLevel: 1, slotsTotal: 0, slotsExpended: 0 };
-    if (pactLong.slotsTotal > 0) expendedSlots += pactLong.slotsExpended || 0;
+    forEachSpellSlotPool(state.character.spellcasting, pool => { expendedSlots += pool.slotsExpended || 0; });
     const longRes = (state.character.resources || []).filter(
       r => (r.resetOn === 'short' || r.resetOn === 'long') && r.current < r.max
     );
@@ -1060,10 +1041,10 @@ function applyShortRest() {
   const totalSpent = [...state.restPendingSpend.values()].reduce((a, b) => a + b, 0);
   const beforeHp = state.character.combat.hpCurrent;
   if (totalSpent > 0 || state.restPendingHealed > 0) {
-    const effectiveMax = computeEffectiveHpMax(computeDerived(state.character).hpMax, state.character.status?.exhaustion || 0);
-    state.character.combat.hpCurrent = effectiveMax > 0
-      ? Math.max(beforeHp, Math.min(effectiveMax, beforeHp + state.restPendingHealed))
-      : beforeHp + state.restPendingHealed;
+    state.character.combat.hpCurrent = computePendingShortRestHp(
+      beforeHp, computeDerived(state.character).hpMax,
+      state.character.status?.exhaustion || 0, state.restPendingHealed
+    ).nextHp;
     if (totalSpent > 0) {
       state.character.combat.hitDiceCurrent = formatHitDicePool(remainingPool) || '0';
     }
@@ -1103,18 +1084,12 @@ function applyLongRest() {
   }
 
   let slotsRestored = 0;
-  for (let lvl = 1; lvl <= 9; lvl++) {
-    const entry = state.character.spellcasting.levels[String(lvl)];
-    if (entry && entry.slotsExpended > 0) {
-      slotsRestored += entry.slotsExpended;
-      entry.slotsExpended = 0;
+  forEachSpellSlotPool(state.character.spellcasting, pool => {
+    if (pool.slotsExpended > 0) {
+      slotsRestored += pool.slotsExpended;
+      pool.slotsExpended = 0;
     }
-  }
-  const pactLong = state.character.spellcasting.pactMagic;
-  if (pactLong && pactLong.slotsTotal > 0 && pactLong.slotsExpended > 0) {
-    slotsRestored += pactLong.slotsExpended;
-    pactLong.slotsExpended = 0;
-  }
+  });
   state.character.combat.deathSaves.successes = 0;
   state.character.combat.deathSaves.failures = 0;
 
@@ -1140,15 +1115,7 @@ function applyLongRest() {
 }
 
 function setStatusModalOpen(open) {
-  const backdrop = $('statusModalBackdrop');
-  if (!backdrop) return;
-  if (open) {
-    backdrop.classList.remove('hidden');
-    renderStatusUI();
-    rememberAndFocusModal(backdrop, $('btnCloseStatusModal'));
-  } else {
-    restoreModalFocus(backdrop);
-  }
+  toggleModal(open, $('statusModalBackdrop'), $('btnCloseStatusModal'), renderStatusUI);
 }
 
 
@@ -1217,7 +1184,7 @@ function closeShareModal() {
 export {
   clearRollToast, showRollToast,
   setDiceDrawerOpen, setDiceMode, renderDiceLog, showDiceError,
-  executeRoll, rollD20Check, rollAttackRow,
+  recordRollEntry, executeRoll, rollD20Check, rollAttackRow,
   buildStatusModal, renderStatusUI, setStatusModalOpen,
   buildResourcePresets, renderResources, renderResourcesEditor, setResourcesModalOpen,
   renderStatBreakdown,

@@ -150,22 +150,17 @@ function renderNotes({ forceCloseLive = false } = {}) {
   if (uniqueTags.length > 0) {
     tagBar.classList.remove('hidden');
     tagBar.innerHTML = '';
-    const allChip = document.createElement('button');
-    allChip.type = 'button';
-    allChip.className = `spell-chip${noteFilterState.tag === 'all' ? ' active' : ''}`;
-    allChip.textContent = 'All';
-    allChip.addEventListener('click', () => {
-      noteFilterState.tag = 'all';
-      renderNotes();
-    });
-    tagBar.appendChild(allChip);
-    uniqueTags.forEach(t => {
+    const chips = [
+      { label: 'All', value: 'all', active: noteFilterState.tag === 'all' },
+      ...uniqueTags.map(t => ({ label: t, value: t, active: noteFilterState.tag.toLowerCase() === t.toLowerCase() }))
+    ];
+    chips.forEach(({ label, value, active }) => {
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = `spell-chip${noteFilterState.tag.toLowerCase() === t.toLowerCase() ? ' active' : ''}`;
-      chip.textContent = t;
+      chip.className = `spell-chip${active ? ' active' : ''}`;
+      chip.textContent = label;
       chip.addEventListener('click', () => {
-        noteFilterState.tag = t;
+        noteFilterState.tag = value;
         renderNotes();
       });
       tagBar.appendChild(chip);

@@ -6,7 +6,57 @@ import { buildSessionSnapshot, idbDeleteHandle } from '../storage.js';
 import {
   state, history, closeLiveEditors, expandedSpells
 } from '../state.js';
-import { populateSheetInputs, closeAllInlineOverrides } from './sheet.js';
+import { populateSheetInputs, closeAllInlineOverrides, resetSpellUiState } from './sheet.js';
+import { resetInventoryUiState } from './inventory-ui.js';
+
+function syncDocumentTitle(name) {
+  document.title = name ? `${name} — D&D 5e Character Sheet` : 'D&D 5e Character Sheet';
+}
+
+function completeSaveRevision(saveRev, makeSavedLabel, staleWarning) {
+  if (state.editRevision === saveRev) {
+    flushHistoryCommit();
+    history.markSaved(state.character);
+    const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setDirty(false, makeSavedLabel(t));
+    hideNotice();
+    return true;
+  }
+  showNotice(staleWarning, 'warning');
+  return false;
+}
+
+function toggleModal(open, backdropEl, focusEl, onOpen = null) {
+  if (!backdropEl) return;
+  if (open) {
+    backdropEl.classList.remove('hidden');
+    if (onOpen) onOpen();
+    rememberAndFocusModal(backdropEl, focusEl);
+  } else {
+    restoreModalFocus(backdropEl);
+  }
+}
+
+async function copyToClipboard(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const tmp = document.createElement('textarea');
+  tmp.value = text;
+  tmp.style.position = 'fixed';
+  tmp.style.opacity = '0';
+  document.body.appendChild(tmp);
+  tmp.select();
+  document.execCommand('copy');
+  tmp.remove();
+}
+
+function resetTransientUiState() {
+  cancelHistoryTimer();
+  resetSpellUiState();
+  resetInventoryUiState();
+}
 
 function updateUndoRedoButtons() {
   const undoBtn = $('btnUndo');
@@ -33,12 +83,7 @@ function flushHistoryCommit() {
 function scheduleHistoryCommit() {
   if (!state.character || state.isApplyingHistory) return;
   cancelHistoryTimer();
-  state.historyTimer = setTimeout(() => {
-    state.historyTimer = null;
-    if (!state.character || state.isApplyingHistory) return;
-    history.commit(state.character);
-    updateUndoRedoButtons();
-  }, HISTORY_DEBOUNCE_MS);
+  state.historyTimer = setTimeout(flushHistoryCommit, HISTORY_DEBOUNCE_MS);
 }
 
 function pruneExpandedSpells() {
@@ -67,42 +112,32 @@ function applyHistorySnapshot(nextChar) {
     state.character = nextChar;
     pruneExpandedSpells();
     populateSheetInputs();
-    document.title = state.character.name
-      ? `${state.character.name} — D&D 5e Character Sheet`
-      : 'D&D 5e Character Sheet';
-    if (history.isAtSaved()) {
-      setDirty(false, '✓ Saved', { skipHistory: true });
-    } else {
-      setDirty(true, undefined, { skipHistory: true });
-    }
+    syncDocumentTitle(state.character.name);
+    setDirty(!history.isAtSaved(), '✓ Saved', { skipHistory: true });
     updateUndoRedoButtons();
   } finally {
     state.isApplyingHistory = false;
   }
 }
 
-function performUndo() {
+function stepHistory(dir) {
   if (!state.character) return;
   closeLiveEditors.forEach(fn => fn());
   flushHistoryCommit();
-  const prev = history.undo();
-  if (prev) {
-    applyHistorySnapshot(prev);
-    showNotice('Undid last change.', 'info');
+  const snap = dir < 0 ? history.undo() : history.redo();
+  if (snap) {
+    applyHistorySnapshot(snap);
+    showNotice(dir < 0 ? 'Undid last change.' : 'Redid change.', 'info');
   }
   updateUndoRedoButtons();
 }
 
+function performUndo() {
+  stepHistory(-1);
+}
+
 function performRedo() {
-  if (!state.character) return;
-  closeLiveEditors.forEach(fn => fn());
-  flushHistoryCommit();
-  const next = history.redo();
-  if (next) {
-    applyHistorySnapshot(next);
-    showNotice('Redid change.', 'info');
-  }
-  updateUndoRedoButtons();
+  stepHistory(1);
 }
 
 
@@ -445,5 +480,7 @@ export {
   openGuideView, closeGuideView, setActivePage, renderDetailImages, compressImageFile,
   updateFileBadge, setDirty, showNotice, hideNotice, showStartError,
   applyLayoutMode, buildCreateAbilitiesGrid,
-  rememberAndFocusModal, restoreModalFocus
+  rememberAndFocusModal, restoreModalFocus,
+  syncDocumentTitle, completeSaveRevision, toggleModal, copyToClipboard,
+  resetTransientUiState
 };

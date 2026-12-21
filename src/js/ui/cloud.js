@@ -12,9 +12,9 @@ import {
   normalizeGDriveFileName, buildGDriveMultipartBody, parseGDriveAuthStorage, isGDriveTokenValid
 } from '../cloud-helpers.js';
 import { createIdbKvStore, idbDeleteHandle } from '../storage.js';
-import { state, history } from '../state.js';
+import { state } from '../state.js';
 import {
-  setDirty, showNotice, hideNotice, updateFileBadge, persistSessionNow, flushHistoryCommit,
+  showNotice, updateFileBadge, persistSessionNow, completeSaveRevision,
   rememberAndFocusModal, restoreModalFocus
 } from './core.js';
 import { buildSerializedJson, applyLoadedJson, maybeRestoreSession } from './file-io.js';
@@ -241,15 +241,11 @@ function createCloudProvider(cfg) {
       state.currentFileLastModified = saved.modMs;
       state.preservedEnvelope = envelope;
       updateFileBadge();
-      if (state.editRevision === saveRev) {
-        flushHistoryCommit();
-        history.markSaved(state.character);
-        const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        setDirty(false, `✓ Saved to ${cfg.label} ${t}`);
-        hideNotice();
-      } else {
-        showNotice(`Saved earlier version to ${cfg.label}, but newer edits are still unsaved. Save again when ready.`, 'warning');
-      }
+      completeSaveRevision(
+        saveRev,
+        t => `✓ Saved to ${cfg.label} ${t}`,
+        `Saved earlier version to ${cfg.label}, but newer edits are still unsaved. Save again when ready.`
+      );
       if (fromModal) {
         setStatus(cfg.savedMsg(state.currentFileName), 'info');
         await refreshFiles({ quiet: true });
