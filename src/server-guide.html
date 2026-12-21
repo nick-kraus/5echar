@@ -152,7 +152,8 @@ npm run dev</code></pre>
           </div>
           <div class="guide-subcard">
             <h3>No-email password resets</h3>
-            <p>Free Workers don't send email. If a DM forgets their passphrase, the server admin clicks <strong>Reset Link</strong> next to their account in <strong>Users &amp; Signups</strong>. That creates a single-use 24-hour link that sets a new passphrase and signs out all old sessions.</p>
+            <p>Free Workers don't send email. Every account gets a one-time 8-word recovery code (80 bits of entropy) at signup. Save it in a password manager. Using it resets your passphrase, signs out old sessions, and issues a brand-new code. You can also rotate it while signed in by entering your current passphrase.</p>
+            <p>If someone loses their recovery code too, the server admin clicks <strong>Reset Link</strong> next to their account in <strong>Users &amp; Signups</strong>. That creates a single-use 24-hour link that sets a new passphrase and signs out all old sessions.</p>
           </div>
         </div>
       </section>
@@ -222,7 +223,7 @@ npm run dev</code></pre>
         <h3 style="margin-top:14px;">Known caveats</h3>
         <ul class="guide-list">
           <li><strong>Polling, not live sockets:</strong> Party View refreshes when you open it, click <strong>Refresh</strong>, or leave the 30-second <strong>Auto</strong> toggle checked. Changes don't push instantly across screens.</li>
-          <li><strong>No email or self-serve recovery:</strong> Forgetting the admin passphrase means resetting the hash directly in D1 or redeploying a fresh database.</li>
+          <li><strong>No email recovery:</strong> Accounts use a one-time 8-word recovery code (or an admin-issued reset link). If you lose both the admin passphrase and your admin recovery code, you'll need to reset the hash directly in D1 or deploy a fresh database.</li>
           <li><strong>No automatic backups:</strong> Export your D1 database periodically if you care about long-running campaigns. Players can always keep a local <code>.5echar</code> backup via <strong>Download Copy</strong>.</li>
           <li><strong>Hosted HTTPS or localhost only:</strong> Campaign Server sync can't run inside a <code>file://</code> offline copy.</li>
           <li><strong>Single shared admin role:</strong> There's one server admin tier. Don't hand out the admin passphrase if you only want a friend to run their own game. Give them a DM signup code instead.</li>

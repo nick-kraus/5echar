@@ -12,6 +12,7 @@ const AUTH_MAX_FAILURES = 10;
 const MAX_CAMPAIGNS_PER_DM = 10;
 const MAX_CHARS_PER_CAMPAIGN = 25;
 const USERNAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,31}$/;
+const RECOVERY_WORD_COUNT = 8;
 const DEFAULT_ALLOWED_ORIGINS = 'https://nick-kraus.github.io,http://localhost:8000';
 const VALID_VISIBILITIES = new Set(['full', 'summary', 'none']);
 const VALID_ADMIN_INVITE_ROLES = new Set(['dm', 'join', 'player', 'viewer']);
@@ -46,14 +47,22 @@ function randomToken(byteLen = 32) {
   return bytesToBase64Url(bytes);
 }
 
-function generateReadableSignupCode() {
-  const rand = new Uint16Array(SIGNUP_WORD_COUNT);
+function generateWordPassphrase(wordCount = SIGNUP_WORD_COUNT) {
+  const rand = new Uint16Array(wordCount);
   crypto.getRandomValues(rand);
   const words = [];
-  for (let i = 0; i < SIGNUP_WORD_COUNT; i++) {
+  for (let i = 0; i < wordCount; i++) {
     words.push(SIGNUP_WORDS[rand[i] & 0x3ff]);
   }
   return words.join('-');
+}
+
+function generateReadableSignupCode() {
+  return generateWordPassphrase(SIGNUP_WORD_COUNT);
+}
+
+function generateRecoveryCode() {
+  return generateWordPassphrase(RECOVERY_WORD_COUNT);
 }
 
 function normalizeSignupCode(raw) {
@@ -514,18 +523,21 @@ export async function handleRequest(request, env) {
       const salt = new Uint8Array(16);
       crypto.getRandomValues(salt);
       const hashBytes = await derivePassphraseHash(passphrase, salt);
+      const recoveryCode = generateRecoveryCode();
+      const recoveryHash = await sha256Base64Url(normalizeSignupCode(recoveryCode));
       const userId = randomId('usr');
       const now = new Date().toISOString();
       await env.DB.prepare(
-        `INSERT INTO users (id, username, display_name, password_hash, password_salt, role, disabled_at, created_at)
-         VALUES (?, ?, ?, ?, ?, 'admin', NULL, ?)`
-      ).bind(userId, username, displayName, bytesToBase64Url(hashBytes), bytesToBase64Url(salt), now).run();
+        `INSERT INTO users (id, username, display_name, password_hash, password_salt, recovery_code_hash, role, disabled_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'admin', NULL, ?)`
+      ).bind(userId, username, displayName, bytesToBase64Url(hashBytes), bytesToBase64Url(salt), recoveryHash, now).run();
 
       const tok = await createToken(env, { role: 'admin', userId, label: displayName, ttlMs: SESSION_TTL_MS });
       return jsonResponse({
         token: tok.token,
         role: 'admin',
         tokenId: tok.id,
+        recoveryCode,
         user: { id: userId, username, displayName, role: 'admin', disabledAt: '', createdAt: now }
       }, 201, corsHeaders);
     }
@@ -585,13 +597,15 @@ export async function handleRequest(request, env) {
       const salt = new Uint8Array(16);
       crypto.getRandomValues(salt);
       const hashBytes = await derivePassphraseHash(passphrase, salt);
+      const recoveryCode = generateRecoveryCode();
+      const recoveryHash = await sha256Base64Url(normalizeSignupCode(recoveryCode));
       const userId = randomId('usr');
       const now = new Date().toISOString();
       try {
         await env.DB.prepare(
-          `INSERT INTO users (id, username, display_name, password_hash, password_salt, role, disabled_at, created_at)
-           VALUES (?, ?, ?, ?, ?, 'dm', NULL, ?)`
-        ).bind(userId, username, displayName, bytesToBase64Url(hashBytes), bytesToBase64Url(salt), now).run();
+          `INSERT INTO users (id, username, display_name, password_hash, password_salt, recovery_code_hash, role, disabled_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'dm', NULL, ?)`
+        ).bind(userId, username, displayName, bytesToBase64Url(hashBytes), bytesToBase64Url(salt), recoveryHash, now).run();
       } catch (err) {
         // Roll back consumed signup code count if username race occurred.
         await env.DB.prepare(
@@ -609,6 +623,7 @@ export async function handleRequest(request, env) {
         token: tok.token,
         role: 'dm',
         tokenId: tok.id,
+        recoveryCode,
         user: { id: userId, username, displayName, role: 'dm', disabledAt: '', createdAt: now }
       }, 201, corsHeaders);
     }
@@ -663,19 +678,87 @@ export async function handleRequest(request, env) {
       }, 200, corsHeaders);
     }
 
-    // POST /api/auth/reset (redeem single-use admin-issued reset link)
+    // POST /api/auth/reset (redeem single-use admin-issued reset link OR one-time 8-word recovery code)
     if (method === 'POST' && pathname === '/api/auth/reset') {
       const { data, error } = await readJsonBody(request, corsHeaders);
       if (error) return error;
       const ipKey = `ip:${getClientIpKey(request)}`;
+      const rawResetToken = String(data.token || '').trim();
+      const rawRecoveryCode = String(data.recoveryCode || '').trim();
+      const rawUsername = String(data.username || '').trim();
+      const passphrase = String(data.passphrase || '');
+      if (passphrase.length < 8) return errorResponse('New passphrase must be at least 8 characters.', 400, corsHeaders);
+
+      if (rawRecoveryCode) {
+        const userKey = rawUsername ? `user:${rawUsername.toLowerCase()}` : '';
+        const rateKeys = userKey ? [ipKey, userKey] : [ipKey];
+        const rl = await checkRateLimit(env, rateKeys);
+        if (rl.limited) {
+          return errorResponse(`Too many attempts. Try again in ${rl.retryAfterSec}s.`, 429, corsHeaders, { retryAfterSec: rl.retryAfterSec });
+        }
+        if (!rawUsername) return errorResponse('Username is required.', 400, corsHeaders);
+        const normRecovery = normalizeSignupCode(rawRecoveryCode);
+        if (!normRecovery) return errorResponse('Recovery code is required.', 400, corsHeaders);
+
+        const recoveryHash = await sha256Base64Url(normRecovery);
+        const user = await env.DB.prepare(`SELECT * FROM users WHERE username = ?`).bind(rawUsername).first();
+        const storedBytes = user?.recovery_code_hash ? encoder.encode(String(user.recovery_code_hash)) : encoder.encode('0'.repeat(43));
+        const givenBytes = encoder.encode(recoveryHash);
+        const matched = Boolean(user?.recovery_code_hash) && timingSafeEqualBytes(storedBytes, givenBytes);
+        if (!matched) {
+          await recordAuthFailure(env, rateKeys);
+          return errorResponse('Invalid username or recovery code.', 401, corsHeaders);
+        }
+
+        const salt = new Uint8Array(16);
+        crypto.getRandomValues(salt);
+        const hashBytes = await derivePassphraseHash(passphrase, salt);
+        const nextRecoveryCode = generateRecoveryCode();
+        const nextRecoveryHash = await sha256Base64Url(normalizeSignupCode(nextRecoveryCode));
+        const upd = await env.DB.prepare(
+          `UPDATE users
+           SET password_hash = ?, password_salt = ?, recovery_code_hash = ?
+           WHERE id = ? AND recovery_code_hash = ?`
+        ).bind(bytesToBase64Url(hashBytes), bytesToBase64Url(salt), nextRecoveryHash, user.id, user.recovery_code_hash).run();
+        if (!upd?.meta?.changes) {
+          await recordAuthFailure(env, rateKeys);
+          return errorResponse('Invalid username or recovery code.', 401, corsHeaders);
+        }
+
+        const now = new Date().toISOString();
+        await env.DB.prepare(
+          `UPDATE tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
+        ).bind(now, user.id).run();
+        await clearAuthFailures(env, userKey ? [userKey] : []);
+
+        if (user.disabled_at) {
+          return jsonResponse({
+            ok: true,
+            disabled: true,
+            recoveryCode: nextRecoveryCode,
+            message: 'Passphrase updated, but this account is currently disabled.'
+          }, 200, corsHeaders);
+        }
+        const tok = await createToken(env, {
+          role: user.role,
+          userId: user.id,
+          label: user.display_name || user.username,
+          ttlMs: SESSION_TTL_MS
+        });
+        return jsonResponse({
+          token: tok.token,
+          role: user.role,
+          tokenId: tok.id,
+          recoveryCode: nextRecoveryCode,
+          user: formatUser(user)
+        }, 200, corsHeaders);
+      }
+
       const rl = await checkRateLimit(env, [ipKey]);
       if (rl.limited) {
         return errorResponse(`Too many attempts. Try again in ${rl.retryAfterSec}s.`, 429, corsHeaders, { retryAfterSec: rl.retryAfterSec });
       }
-      const rawResetToken = String(data.token || '').trim();
-      const passphrase = String(data.passphrase || '');
-      if (!rawResetToken) return errorResponse('Reset token is required.', 400, corsHeaders);
-      if (passphrase.length < 8) return errorResponse('New passphrase must be at least 8 characters.', 400, corsHeaders);
+      if (!rawResetToken) return errorResponse('Reset token or recovery code is required.', 400, corsHeaders);
 
       const resetHash = await sha256Base64Url(rawResetToken);
       const resetRow = await env.DB.prepare(
@@ -735,6 +818,39 @@ export async function handleRequest(request, env) {
         `UPDATE tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`
       ).bind(now, token.id).run();
       return jsonResponse({ ok: true }, 200, corsHeaders);
+    }
+
+    // POST /api/auth/recovery-code (generate a fresh 8-word one-time recovery code; requires current passphrase)
+    if (method === 'POST' && pathname === '/api/auth/recovery-code') {
+      if (!token.user_id || token.user_disabled_at) {
+        return errorResponse('Account session required.', 403, corsHeaders);
+      }
+      const { data, error } = await readJsonBody(request, corsHeaders);
+      if (error) return error;
+      const passphrase = String(data.passphrase || '');
+      if (!passphrase) return errorResponse('Current passphrase is required.', 400, corsHeaders);
+
+      const ipKey = `ip:${getClientIpKey(request)}`;
+      const userKey = `rec:${token.user_id}`;
+      const rl = await checkRateLimit(env, [ipKey, userKey]);
+      if (rl.limited) {
+        return errorResponse(`Too many attempts. Try again in ${rl.retryAfterSec}s.`, 429, corsHeaders, { retryAfterSec: rl.retryAfterSec });
+      }
+      const user = await env.DB.prepare(`SELECT * FROM users WHERE id = ?`).bind(token.user_id).first();
+      if (!user) return errorResponse('User not found.', 404, corsHeaders);
+      const expected = base64UrlToBytes(user.password_hash);
+      const actual = await derivePassphraseHash(passphrase, base64UrlToBytes(user.password_salt));
+      if (!timingSafeEqualBytes(expected, actual)) {
+        await recordAuthFailure(env, [ipKey, userKey]);
+        return errorResponse('Current passphrase is incorrect.', 401, corsHeaders);
+      }
+      await clearAuthFailures(env, [userKey]);
+      const recoveryCode = generateRecoveryCode();
+      const recoveryHash = await sha256Base64Url(normalizeSignupCode(recoveryCode));
+      await env.DB.prepare(
+        `UPDATE users SET recovery_code_hash = ? WHERE id = ?`
+      ).bind(recoveryHash, user.id).run();
+      return jsonResponse({ recoveryCode }, 200, corsHeaders);
     }
 
     // GET /api/me
@@ -1407,7 +1523,7 @@ export async function handleRequest(request, env) {
   }
 }
 
-export { generateReadableSignupCode, normalizeSignupCode };
+export { generateReadableSignupCode, generateRecoveryCode, normalizeSignupCode, RECOVERY_WORD_COUNT };
 
 export default {
   fetch: handleRequest

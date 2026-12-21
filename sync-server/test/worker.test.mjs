@@ -5,16 +5,20 @@ import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
-import { handleRequest, generateReadableSignupCode, normalizeSignupCode } from '../src/worker.js';
+import { handleRequest, generateReadableSignupCode, generateRecoveryCode, normalizeSignupCode, RECOVERY_WORD_COUNT } from '../src/worker.js';
 import { SIGNUP_WORDS, SIGNUP_WORD_COUNT } from '../src/signup-words.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const migrationSql = fs.readFileSync(path.join(__dirname, '..', 'migrations', '0001_init.sql'), 'utf8');
+const migrationsDir = path.join(__dirname, '..', 'migrations');
+const migrationSqls = fs.readdirSync(migrationsDir)
+  .filter(f => f.endsWith('.sql'))
+  .sort()
+  .map(f => fs.readFileSync(path.join(migrationsDir, f), 'utf8'));
 
 function createMockD1() {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON;');
-  db.exec(migrationSql);
+  for (const sql of migrationSqls) db.exec(sql);
 
   return {
     prepare(sql) {
@@ -375,4 +379,81 @@ test('admin user management, password reset tokens, player join, visibility, and
   assert.equal(ovAfterDel.json.stats.userCount, 1);
   assert.equal(ovAfterDel.json.stats.campaignCount, 0);
   assert.equal(ovAfterDel.json.stats.characterCount, 0);
+});
+
+test('one-time 8-word recovery codes: issue, redeem with rotation, revoke old sessions, and regenerate', async () => {
+  assert.equal(RECOVERY_WORD_COUNT, 8);
+  assert.ok(RECOVERY_WORD_COUNT * Math.log2(SIGNUP_WORDS.length) >= 80);
+  const gen = generateRecoveryCode();
+  const genWords = gen.split('-');
+  assert.equal(genWords.length, 8);
+  assert.ok(genWords.every(w => SIGNUP_WORDS.includes(w)));
+
+  const env = makeEnv();
+  const setup = await req(env, 'POST', '/api/setup', {
+    body: { username: 'admin', passphrase: 'admin-password-123' }
+  });
+  assert.equal(setup.status, 201);
+  const adminRecovery = setup.json.recoveryCode;
+  assert.equal(adminRecovery.split('-').length, 8);
+  assert.equal(setup.json.user.recovery_code_hash, undefined);
+
+  const sc = (await req(env, 'POST', '/api/admin/signup-codes', {
+    token: setup.json.token,
+    body: { label: 'DM' }
+  })).json.signupCode.code;
+  const dmReg = await req(env, 'POST', '/api/auth/register', {
+    body: { signupCode: sc, username: 'dm_rec', passphrase: 'first-password-123' }
+  });
+  assert.equal(dmReg.status, 201);
+  const firstRecovery = dmReg.json.recoveryCode;
+  assert.equal(firstRecovery.split('-').length, 8);
+  const firstTok = dmReg.json.token;
+
+  // Wrong recovery code fails without consuming real code
+  const badTry = await req(env, 'POST', '/api/auth/reset', {
+    body: { username: 'dm_rec', recoveryCode: generateRecoveryCode(), passphrase: 'second-password-123' }
+  });
+  assert.equal(badTry.status, 401);
+
+  // Redeem with spaces & mixed case -> rotates recovery code and revokes old session
+  const redeem = await req(env, 'POST', '/api/auth/reset', {
+    body: {
+      username: 'DM_REC',
+      recoveryCode: firstRecovery.replace(/-/g, ' ').toUpperCase(),
+      passphrase: 'second-password-123'
+    }
+  });
+  assert.equal(redeem.status, 200);
+  const secondRecovery = redeem.json.recoveryCode;
+  assert.equal(secondRecovery.split('-').length, 8);
+  assert.notEqual(secondRecovery, firstRecovery);
+  assert.equal((await req(env, 'GET', '/api/me', { token: firstTok })).status, 401);
+  assert.equal((await req(env, 'GET', '/api/me', { token: redeem.json.token })).status, 200);
+  assert.equal((await req(env, 'POST', '/api/auth/login', { body: { username: 'dm_rec', passphrase: 'first-password-123' } })).status, 401);
+  assert.equal((await req(env, 'POST', '/api/auth/login', { body: { username: 'dm_rec', passphrase: 'second-password-123' } })).status, 200);
+
+  // Old recovery code is rejected after use
+  assert.equal((await req(env, 'POST', '/api/auth/reset', {
+    body: { username: 'dm_rec', recoveryCode: firstRecovery, passphrase: 'third-password-123' }
+  })).status, 401);
+
+  // Regenerating recovery code requires current passphrase and invalidates the previous code
+  assert.equal((await req(env, 'POST', '/api/auth/recovery-code', {
+    token: redeem.json.token,
+    body: { passphrase: 'wrong-password-123' }
+  })).status, 401);
+  const regen = await req(env, 'POST', '/api/auth/recovery-code', {
+    token: redeem.json.token,
+    body: { passphrase: 'second-password-123' }
+  });
+  assert.equal(regen.status, 200);
+  const thirdRecovery = regen.json.recoveryCode;
+  assert.equal(thirdRecovery.split('-').length, 8);
+  assert.equal((await req(env, 'POST', '/api/auth/reset', {
+    body: { username: 'dm_rec', recoveryCode: secondRecovery, passphrase: 'third-password-123' }
+  })).status, 401);
+  assert.equal((await req(env, 'POST', '/api/auth/reset', {
+    body: { username: 'dm_rec', recoveryCode: thirdRecovery, passphrase: 'third-password-123' }
+  })).status, 200);
 });

@@ -71,7 +71,8 @@ Other limits: `1 MB` max upload per sheet, `45 KB` max portrait inside Party car
 - `POST /api/auth/register` (rate-limited): create `dm` account with signup code
 - `POST /api/auth/login` (rate-limited): username + passphrase sign-in
 - `POST /api/auth/logout` (auth): revoke current session token immediately
-- `POST /api/auth/reset` (rate-limited): redeem single-use reset token and revoke old sessions
+- `POST /api/auth/reset` (rate-limited): redeem single-use reset token or 8-word one-time recovery code (rotates recovery code and revokes old sessions)
+- `POST /api/auth/recovery-code` (auth, rate-limited): verify current passphrase and generate a new 8-word one-time recovery code
 - `GET /api/me` (auth): current token/user metadata
 - `GET/POST /api/campaigns`, `PATCH/DELETE /api/campaigns/:id`
 - `GET/POST /api/campaigns/:id/characters`, `GET/PUT/DELETE /api/characters/:id` (optimistic locking with `409`)
@@ -80,7 +81,7 @@ Other limits: `1 MB` max upload per sheet, `45 KB` max portrait inside Party car
 
 ## Security & trust model
 - Passphrases use a random 16-byte salt per user and PBKDF2-SHA256 (`100,000` iterations) with constant-time compare. Unknown usernames run a dummy derivation to reduce timing leaks.
-- Opaque 256-bit tokens are stored only as SHA-256 hashes in D1. `reset` tokens are rejected as Bearer auth.
+- Opaque 256-bit tokens and 8-word one-time recovery codes (80 bits of entropy) are stored only as SHA-256 hashes in D1. `reset` tokens are rejected as Bearer auth.
 - Every campaign, character, and invite query checks `owner_user_id` or `campaign_id` server-side. Cross-DM access returns `403`.
 - Disabling a user revokes their active sessions immediately. Deleting a user cascades their campaigns and tokens.
 - **Trust boundary:** DMs and players are isolated from each other, not from the server admin. Sheets aren't end-to-end encrypted inside D1. Only share a server with people who trust the host, or let others deploy their own copy.

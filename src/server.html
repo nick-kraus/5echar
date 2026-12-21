@@ -66,7 +66,7 @@
               <input type="password" id="campaignLoginPassInput" placeholder="Passphrase" aria-label="Passphrase" autocomplete="current-password" />
               <button type="button" class="btn btn-sm btn-primary" id="btnCampaignLoginSubmit">Sign In</button>
             </div>
-            <button type="button" class="btn btn-xs btn-ghost" id="btnToggleResetPane" style="align-self:flex-start;">Have a password reset link?</button>
+            <button type="button" class="btn btn-xs btn-ghost" id="btnToggleResetPane" style="align-self:flex-start;">Forgot passphrase or have a reset link?</button>
           </div>
 
           <div id="campaignRegisterPane" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
@@ -84,13 +84,33 @@
           </div>
 
           <div id="campaignResetPane" class="hidden" style="display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--border);padding-top:8px;">
-            <div class="campaign-section-label">Reset Passphrase</div>
-            <div class="campaign-form-row">
-              <input type="text" id="campaignResetTokenInput" placeholder="Paste #reset=... link or reset token" aria-label="Password reset link or token" />
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div class="campaign-section-label">Reset Passphrase</div>
+              <div class="party-mode-tabs" role="tablist" aria-label="Reset method">
+                <button type="button" class="party-mode-btn active" id="btnResetTabRecovery" role="tab" aria-selected="true">Recovery Code</button>
+                <button type="button" class="party-mode-btn" id="btnResetTabLink" role="tab" aria-selected="false">Reset Link</button>
+              </div>
             </div>
-            <div class="campaign-form-row">
-              <input type="password" id="campaignResetPassInput" placeholder="New passphrase (8+ chars)" aria-label="New passphrase" autocomplete="new-password" />
-              <button type="button" class="btn btn-sm btn-primary" id="btnCampaignResetSubmit">Set New Passphrase</button>
+            <div id="resetModeRecovery" style="display:flex;flex-direction:column;gap:8px;">
+              <div class="campaign-form-row">
+                <input type="text" id="campaignRecoveryUserInput" placeholder="Username" aria-label="Username for recovery" autocomplete="username" />
+              </div>
+              <div class="campaign-form-row">
+                <input type="text" id="campaignRecoveryCodeInput" placeholder="8-word one-time recovery code" aria-label="8-word recovery code" autocomplete="off" />
+              </div>
+              <div class="campaign-form-row">
+                <input type="password" id="campaignRecoveryPassInput" placeholder="New passphrase (8+ chars)" aria-label="New passphrase" autocomplete="new-password" />
+                <button type="button" class="btn btn-sm btn-primary" id="btnCampaignRecoverySubmit">Reset with Recovery Code</button>
+              </div>
+            </div>
+            <div id="resetModeLink" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+              <div class="campaign-form-row">
+                <input type="text" id="campaignResetTokenInput" placeholder="Paste #reset=... link or reset token" aria-label="Password reset link or token" />
+              </div>
+              <div class="campaign-form-row">
+                <input type="password" id="campaignResetPassInput" placeholder="New passphrase (8+ chars)" aria-label="New passphrase" autocomplete="new-password" />
+                <button type="button" class="btn btn-sm btn-primary" id="btnCampaignResetSubmit">Set New Passphrase</button>
+              </div>
             </div>
           </div>
         </div>
@@ -110,7 +130,27 @@
           <span class="dropbox-account-text" id="campaignConnectedMeta">Connected</span>
           <div class="dropbox-account-actions">
             <a class="btn btn-xs btn-primary" id="btnOpenPartyLink" href="./party.html?mode=server">Open Party Dashboard</a>
+            <button type="button" class="btn btn-xs hidden" id="btnToggleRecoveryManage">Recovery Code</button>
             <button type="button" class="btn btn-xs btn-ghost" id="btnCampaignSignOut" style="color:var(--accent);">Sign Out</button>
+          </div>
+        </div>
+
+        <div id="recoveryCodeBanner" class="campaign-settings-box hidden" role="alert" style="border-color:var(--accent);background:#fdf5ef;">
+          <div class="campaign-section-label" style="color:var(--accent);">Save Your One-Time Recovery Code</div>
+          <p class="share-meta" style="margin:0;">Shown once. Save it in a password manager. If you forget your passphrase, this 8-word code resets it and immediately issues a new one.</p>
+          <code id="recoveryCodeValue" style="display:block;padding:8px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--card-bg);font-size:13px;word-break:break-word;user-select:all;"></code>
+          <div class="campaign-form-row">
+            <button type="button" class="btn btn-sm btn-primary" id="btnCopyRecoveryCode">Copy Code</button>
+            <button type="button" class="btn btn-sm" id="btnDismissRecoveryCode">I Saved It</button>
+          </div>
+        </div>
+
+        <div id="campaignRecoveryManageBox" class="campaign-settings-box hidden">
+          <div class="campaign-section-label">Generate New Recovery Code</div>
+          <p class="share-meta" style="margin:0;">Replaces your previous one-time recovery code immediately.</p>
+          <div class="campaign-form-row">
+            <input type="password" id="campaignRecoveryRotatePassInput" placeholder="Current passphrase" aria-label="Current passphrase" autocomplete="current-password" />
+            <button type="button" class="btn btn-sm btn-primary" id="btnGenerateRecoveryCode">Generate Code</button>
           </div>
         </div>
 

@@ -20,7 +20,10 @@ let lastHealth = null;
 let activeTab = 'overview'; // 'overview' | 'users' | 'campaigns'
 let authTab = 'login'; // 'login' | 'register'
 let resetExpanded = false;
+let resetMethod = 'recovery'; // 'recovery' | 'link'
 let inviteExpanded = false;
+let recoveryManageExpanded = false;
+let pendingRecoveryCode = '';
 let exportInFlight = false;
 
 function setStatus(msg, type = 'info') {
@@ -563,6 +566,12 @@ function render() {
     $('campaignLoginPane').classList.toggle('hidden', authTab !== 'login');
     $('campaignRegisterPane').classList.toggle('hidden', authTab !== 'register');
     $('campaignResetPane').classList.toggle('hidden', !resetExpanded);
+    $('btnResetTabRecovery').classList.toggle('active', resetMethod === 'recovery');
+    $('btnResetTabRecovery').setAttribute('aria-selected', resetMethod === 'recovery' ? 'true' : 'false');
+    $('btnResetTabLink').classList.toggle('active', resetMethod === 'link');
+    $('btnResetTabLink').setAttribute('aria-selected', resetMethod === 'link' ? 'true' : 'false');
+    $('resetModeRecovery').classList.toggle('hidden', resetMethod !== 'recovery');
+    $('resetModeLink').classList.toggle('hidden', resetMethod !== 'link');
     $('campaignInvitePasteBox').classList.toggle('hidden', !inviteExpanded);
     return;
   }
@@ -573,6 +582,13 @@ function render() {
   $('btnOpenPartyLink').href = selectedCampaignId
     ? `./party.html?mode=server&c=${encodeURIComponent(selectedCampaignId)}`
     : './party.html?mode=server';
+  const hasAccount = Boolean(auth.userId);
+  $('btnToggleRecoveryManage').classList.toggle('hidden', !hasAccount);
+  $('campaignRecoveryManageBox').classList.toggle('hidden', !hasAccount || !recoveryManageExpanded);
+  $('recoveryCodeBanner').classList.toggle('hidden', !pendingRecoveryCode);
+  if (pendingRecoveryCode) {
+    $('recoveryCodeValue').textContent = pendingRecoveryCode;
+  }
 
   const isAdmin = auth.role === 'admin';
   const isMgr = isCampaignManagerRole(auth.role);
@@ -631,7 +647,41 @@ function bindEvents() {
   $('btnAuthTabLogin').addEventListener('click', () => { authTab = 'login'; render(); });
   $('btnAuthTabRegister').addEventListener('click', () => { authTab = 'register'; resetExpanded = false; render(); });
   $('btnToggleResetPane').addEventListener('click', () => { resetExpanded = !resetExpanded; render(); });
+  $('btnResetTabRecovery').addEventListener('click', () => { resetMethod = 'recovery'; render(); });
+  $('btnResetTabLink').addEventListener('click', () => { resetMethod = 'link'; render(); });
   $('btnToggleInvitePaste').addEventListener('click', () => { inviteExpanded = !inviteExpanded; render(); });
+  $('btnToggleRecoveryManage').addEventListener('click', () => { recoveryManageExpanded = !recoveryManageExpanded; render(); });
+  $('btnCopyRecoveryCode').addEventListener('click', async () => {
+    if (!pendingRecoveryCode) return;
+    await copyLink(pendingRecoveryCode, 'Copied recovery code. Save it somewhere safe.');
+  });
+  $('btnDismissRecoveryCode').addEventListener('click', () => {
+    pendingRecoveryCode = '';
+    $('recoveryCodeValue').textContent = '';
+    render();
+  });
+  $('btnGenerateRecoveryCode').addEventListener('click', async () => {
+    if (!auth?.userId) return;
+    const passphrase = $('campaignRecoveryRotatePassInput').value;
+    if (!passphrase) {
+      setStatus('Enter your current passphrase to generate a new recovery code.', 'error');
+      return;
+    }
+    try {
+      const res = await campaignFetch(auth.serverUrl, '/api/auth/recovery-code', {
+        method: 'POST',
+        token: auth.token,
+        body: { passphrase }
+      });
+      $('campaignRecoveryRotatePassInput').value = '';
+      recoveryManageExpanded = false;
+      pendingRecoveryCode = res.recoveryCode || '';
+      setStatus('Generated a new one-time recovery code. Save it now.', 'info');
+      render();
+    } catch (err) {
+      setStatus(`Could not generate recovery code: ${err.message}`, 'error');
+    }
+  });
 
   $('btnConnectInviteLink').addEventListener('click', async () => {
     const raw = $('campaignInviteLinkInput').value.trim();
@@ -656,6 +706,7 @@ function bindEvents() {
     try {
       const res = await campaignFetch(url, '/api/setup', { method: 'POST', body: { username, displayName, passphrase } });
       $('campaignSetupPassInput').value = '';
+      pendingRecoveryCode = res.recoveryCode || '';
       activeTab = 'overview';
       await connectWithToken(url, res.token);
     } catch (err) {
@@ -698,10 +749,41 @@ function bindEvents() {
       });
       $('campaignRegPassInput').value = '';
       $('campaignRegCodeInput').value = '';
+      pendingRecoveryCode = res.recoveryCode || '';
       activeTab = 'campaigns';
       await connectWithToken(url, res.token);
     } catch (err) {
       setStatus(`Registration failed: ${err.message}`, 'error');
+    }
+  });
+
+  $('btnCampaignRecoverySubmit').addEventListener('click', async () => {
+    const url = normalizeServerUrl($('campaignServerUrlInput').value);
+    const username = $('campaignRecoveryUserInput').value.trim();
+    const recoveryCode = $('campaignRecoveryCodeInput').value.trim();
+    const passphrase = $('campaignRecoveryPassInput').value;
+    if (!url || !username || !recoveryCode || passphrase.length < 8) {
+      setStatus('Enter server URL, username, 8-word recovery code, and a new passphrase of at least 8 characters.', 'error');
+      return;
+    }
+    try {
+      const res = await campaignFetch(url, '/api/auth/reset', {
+        method: 'POST',
+        body: { username, recoveryCode, passphrase }
+      });
+      $('campaignRecoveryPassInput').value = '';
+      $('campaignRecoveryCodeInput').value = '';
+      resetExpanded = false;
+      pendingRecoveryCode = res.recoveryCode || '';
+      if (res.disabled || !res.token) {
+        setStatus(res.message || 'Passphrase updated, but this account is disabled.', 'warning');
+        render();
+        return;
+      }
+      activeTab = res.role === 'admin' ? 'overview' : 'campaigns';
+      await connectWithToken(url, res.token);
+    } catch (err) {
+      setStatus(`Recovery failed: ${err.message}`, 'error');
     }
   });
 
@@ -750,6 +832,10 @@ function bindEvents() {
     activeTab = 'overview';
     authTab = 'login';
     resetExpanded = false;
+    resetMethod = 'recovery';
+    recoveryManageExpanded = false;
+    pendingRecoveryCode = '';
+    $('recoveryCodeValue').textContent = '';
     setStatus('Signed out.', 'info');
     render();
   });
@@ -962,6 +1048,7 @@ async function init() {
     lastHealth = { ok: true, initialized: true };
     authTab = 'login';
     resetExpanded = true;
+    resetMethod = 'link';
     $('campaignServerUrlInput').value = reset.url;
     $('campaignResetTokenInput').value = reset.token;
     setStatus(`Enter a new passphrase (8+ characters)${reset.username ? ` for ${reset.username}` : ''}.`, 'info');
