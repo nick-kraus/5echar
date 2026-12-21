@@ -15,10 +15,24 @@ const toNum = (v, fallback = 0) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 };
-const toNullableNum = v => {
-  if (v === '' || v === null || v === undefined || typeof v === 'boolean') return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
+const toNullableNum = v => toNum(v, null);
+const clampInt = (v, fallback = 0, min = -Infinity, max = Infinity) =>
+  Math.min(max, Math.max(min, Math.round(toNum(v, fallback))));
+const makeUniqueId = (list, prefix, startAt = 1) => {
+  const used = new Set((Array.isArray(list) ? list : []).map(item => String(item?.id || '')));
+  let n = startAt;
+  while (used.has(`${prefix}_${n}`)) n++;
+  return `${prefix}_${n}`;
+};
+const triggerBlobDownload = (blob, fileName) => {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 const slugify = str =>
   String(str || 'character')
@@ -42,6 +56,6 @@ const $ = id => document.getElementById(id);
 
 export {
   fmtMod, escHtml, deepClone,
-  isPlainObject, toNum, toNullableNum, slugify,
-  isTextEditingElement, $
+  isPlainObject, toNum, toNullableNum, clampInt, makeUniqueId,
+  triggerBlobDownload, slugify, isTextEditingElement, $
 };

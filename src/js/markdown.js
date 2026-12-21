@@ -36,43 +36,37 @@ function formatMarkdownInline(escapedText) {
   return out;
 }
 
-function renderMarkdownLine(rawLine) {
-  const line = String(rawLine ?? '');
+const inline = text => formatMarkdownInline(escHtml(text));
+
+function classifyMarkdownLine(line) {
   const trimmed = line.trim();
-  if (!trimmed) return '<span class="md-l-blank">&nbsp;</span>';
+  if (!trimmed) return { kind: 'blank' };
+  if (/^(?:---+|\*\*\*+|___+)$/.test(trimmed)) return { kind: 'hr' };
+  const h = line.match(/^\s*(#{1,4})\s+(.*)$/);
+  if (h) return { kind: 'heading', level: h[1].length, text: h[2] };
+  const q = line.match(/^\s*>\s?(.*)$/);
+  if (q) return { kind: 'quote', text: q[1] };
+  const task = line.match(/^\s*[-*•]\s+\[([ xX])\]\s+(.*)$/);
+  if (task) return { kind: 'task', done: task[1].toLowerCase() === 'x', text: task[2] };
+  const ul = line.match(/^\s*[-*•]\s+(.*)$/);
+  if (ul) return { kind: 'ul', text: ul[1] };
+  const ol = line.match(/^\s*(\d+[.)])\s+(.*)$/);
+  if (ol) return { kind: 'ol', marker: ol[1], text: ol[2] };
+  return { kind: 'text', text: line };
+}
 
-  if (/^(?:---+|\*\*\*+|___+)$/.test(trimmed)) {
-    return '<hr>';
+function renderMarkdownLine(rawLine) {
+  const tok = classifyMarkdownLine(String(rawLine ?? ''));
+  switch (tok.kind) {
+    case 'blank': return '<span class="md-l-blank">&nbsp;</span>';
+    case 'hr': return '<hr>';
+    case 'heading': return `<span class="md-l-h${tok.level}">${inline(tok.text)}</span>`;
+    case 'quote': return `<span class="md-l-quote">${inline(tok.text)}</span>`;
+    case 'task': return `<span class="md-l-task${tok.done ? ' is-done' : ''}"><span class="md-l-check">${tok.done ? '☑' : '☐'}</span><span>${inline(tok.text)}</span></span>`;
+    case 'ul': return `<span class="md-l-ul"><span class="md-l-bullet">•</span><span>${inline(tok.text)}</span></span>`;
+    case 'ol': return `<span class="md-l-ol"><span class="md-l-num">${escHtml(tok.marker)}</span><span>${inline(tok.text)}</span></span>`;
+    default: return `<span>${inline(tok.text)}</span>`;
   }
-
-  const headingMatch = line.match(/^\s*(#{1,4})\s+(.*)$/);
-  if (headingMatch) {
-    const lvl = headingMatch[1].length;
-    return `<span class="md-l-h${lvl}">${formatMarkdownInline(escHtml(headingMatch[2]))}</span>`;
-  }
-
-  const quoteMatch = line.match(/^\s*>\s?(.*)$/);
-  if (quoteMatch) {
-    return `<span class="md-l-quote">${formatMarkdownInline(escHtml(quoteMatch[1]))}</span>`;
-  }
-
-  const taskMatch = line.match(/^\s*[-*•]\s+\[([ xX])\]\s+(.*)$/);
-  if (taskMatch) {
-    const checked = taskMatch[1].toLowerCase() === 'x';
-    return `<span class="md-l-task${checked ? ' is-done' : ''}"><span class="md-l-check">${checked ? '☑' : '☐'}</span><span>${formatMarkdownInline(escHtml(taskMatch[2]))}</span></span>`;
-  }
-
-  const ulMatch = line.match(/^\s*[-*•]\s+(.*)$/);
-  if (ulMatch) {
-    return `<span class="md-l-ul"><span class="md-l-bullet">•</span><span>${formatMarkdownInline(escHtml(ulMatch[1]))}</span></span>`;
-  }
-
-  const olMatch = line.match(/^\s*(\d+[.)])\s+(.*)$/);
-  if (olMatch) {
-    return `<span class="md-l-ol"><span class="md-l-num">${escHtml(olMatch[1])}</span><span>${formatMarkdownInline(escHtml(olMatch[2]))}</span></span>`;
-  }
-
-  return `<span>${formatMarkdownInline(escHtml(line))}</span>`;
 }
 
 function renderMarkdown(rawText, withLineAttrs = false) {
@@ -83,7 +77,7 @@ function renderMarkdown(rawText, withLineAttrs = false) {
   const blocks = [];
   let paraLines = [];
   let paraStart = 0;
-  let listType = null; // 'ul' | 'ol' | null
+  let listType = null;
   let listItems = [];
   let quoteLines = [];
   let quoteStart = 0;
@@ -91,99 +85,57 @@ function renderMarkdown(rawText, withLineAttrs = false) {
 
   const flushPara = () => {
     if (!paraLines.length) return;
-    blocks.push(`<p${attr(paraStart)}>${paraLines.map(l => formatMarkdownInline(escHtml(l))).join('<br>')}</p>`);
+    blocks.push(`<p${attr(paraStart)}>${paraLines.map(inline).join('<br>')}</p>`);
     paraLines = [];
   };
   const flushList = () => {
     if (!listType || !listItems.length) return;
     if (listType === 'task') {
       blocks.push(`<ul class="md-task-list">${listItems.map(it =>
-        `<li class="md-task-item${it.done ? ' is-done' : ''}"${attr(it.line)}><input type="checkbox" class="md-task-cb" data-task-line="${it.line}"${it.done ? ' checked' : ''} aria-label="Toggle checklist item" /><span>${formatMarkdownInline(escHtml(it.text))}</span></li>`
+        `<li class="md-task-item${it.done ? ' is-done' : ''}"${attr(it.line)}><input type="checkbox" class="md-task-cb" data-task-line="${it.line}"${it.done ? ' checked' : ''} aria-label="Toggle checklist item" /><span>${inline(it.text)}</span></li>`
       ).join('')}</ul>`);
     } else {
-      blocks.push(`<${listType}>${listItems.map(it => `<li${attr(it.line)}>${formatMarkdownInline(escHtml(it.text))}</li>`).join('')}</${listType}>`);
+      blocks.push(`<${listType}>${listItems.map(it => `<li${attr(it.line)}>${inline(it.text)}</li>`).join('')}</${listType}>`);
     }
     listType = null;
     listItems = [];
   };
   const flushQuote = () => {
     if (!quoteLines.length) return;
-    blocks.push(`<blockquote${attr(quoteStart)}>${quoteLines.map(l => formatMarkdownInline(escHtml(l))).join('<br>')}</blockquote>`);
+    blocks.push(`<blockquote${attr(quoteStart)}>${quoteLines.map(inline).join('<br>')}</blockquote>`);
     quoteLines = [];
   };
   const flushAll = () => { flushPara(); flushList(); flushQuote(); };
+  const pushListItem = (type, item) => {
+    flushPara();
+    flushQuote();
+    if (listType !== type) {
+      flushList();
+      listType = type;
+    }
+    listItems.push(item);
+  };
 
   for (let idx = 0; idx < lines.length; idx++) {
-    const line = lines[idx];
-    const trimmed = line.trim();
-    if (!trimmed) {
-      flushAll();
-      continue;
-    }
-
-    if (/^(?:---+|\*\*\*+|___+)$/.test(trimmed)) {
-      flushAll();
-      blocks.push(`<hr${attr(idx)}>`);
-      continue;
-    }
-
-    const headingMatch = line.match(/^\s*(#{1,4})\s+(.*)$/);
-    if (headingMatch) {
-      flushAll();
-      const lvl = headingMatch[1].length;
-      blocks.push(`<h${lvl}${attr(idx)}>${formatMarkdownInline(escHtml(headingMatch[2]))}</h${lvl}>`);
-      continue;
-    }
-
-    const quoteMatch = line.match(/^\s*>\s?(.*)$/);
-    if (quoteMatch) {
+    const tok = classifyMarkdownLine(lines[idx]);
+    if (tok.kind === 'blank') { flushAll(); continue; }
+    if (tok.kind === 'hr') { flushAll(); blocks.push(`<hr${attr(idx)}>`); continue; }
+    if (tok.kind === 'heading') { flushAll(); blocks.push(`<h${tok.level}${attr(idx)}>${inline(tok.text)}</h${tok.level}>`); continue; }
+    if (tok.kind === 'quote') {
       flushPara();
       flushList();
       if (!quoteLines.length) quoteStart = idx;
-      quoteLines.push(quoteMatch[1]);
+      quoteLines.push(tok.text);
       continue;
     }
-
-    const taskMatch = line.match(/^\s*[-*•]\s+\[([ xX])\]\s+(.*)$/);
-    if (taskMatch) {
-      flushPara();
-      flushQuote();
-      if (listType !== 'task') {
-        flushList();
-        listType = 'task';
-      }
-      listItems.push({ line: idx, done: taskMatch[1].toLowerCase() === 'x', text: taskMatch[2] });
+    if (tok.kind === 'task' || tok.kind === 'ul' || tok.kind === 'ol') {
+      pushListItem(tok.kind, tok.kind === 'task' ? { line: idx, done: tok.done, text: tok.text } : { line: idx, text: tok.text });
       continue;
     }
-
-    const ulMatch = line.match(/^\s*[-*•]\s+(.*)$/);
-    if (ulMatch) {
-      flushPara();
-      flushQuote();
-      if (listType !== 'ul') {
-        flushList();
-        listType = 'ul';
-      }
-      listItems.push({ line: idx, text: ulMatch[1] });
-      continue;
-    }
-
-    const olMatch = line.match(/^\s*\d+[.)]\s+(.*)$/);
-    if (olMatch) {
-      flushPara();
-      flushQuote();
-      if (listType !== 'ol') {
-        flushList();
-        listType = 'ol';
-      }
-      listItems.push({ line: idx, text: olMatch[1] });
-      continue;
-    }
-
     flushList();
     flushQuote();
     if (!paraLines.length) paraStart = idx;
-    paraLines.push(line);
+    paraLines.push(tok.text);
   }
 
   flushAll();

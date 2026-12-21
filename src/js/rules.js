@@ -1,5 +1,5 @@
 import { ABILITIES, SKILLS, MODIFIER_TARGETS, XP_THRESHOLDS, EXHAUSTION_EFFECTS, CONDITIONS, COMPANION_KINDS } from './constants.js';
-import { isPlainObject, toNum, fmtMod, deepClone } from './utils.js';
+import { isPlainObject, toNum, fmtMod, clampInt, makeUniqueId, deepClone } from './utils.js';
 
 function getModifierTargetLabel(target) {
   const found = MODIFIER_TARGETS.find(t => t.value === target);
@@ -26,14 +26,18 @@ function normalizeModifierEntry(raw, fallbackIdx = 0) {
 }
 
 function makeUniqueModId(existingMods) {
-  const used = new Set((Array.isArray(existingMods) ? existingMods : []).map(m => String(m?.id || '')));
-  let n = (Array.isArray(existingMods) ? existingMods.length : 0) + 1;
-  while (used.has(`mod_${n}`)) n++;
-  return `mod_${n}`;
+  const list = Array.isArray(existingMods) ? existingMods : [];
+  return makeUniqueId(list, 'mod', list.length + 1);
 }
 
 function formatModPartValue(val, signed) {
   return signed ? fmtMod(val) : String(val);
+}
+
+function formatModParts(parts) {
+  return parts
+    .map((p, idx) => (idx === 0 ? `${p.display} (${p.label})` : `${p.value >= 0 ? '+ ' : '− '}${Math.abs(p.value)} (${p.label})`))
+    .join(' ');
 }
 
 function applyModList(baseVal, baseLabel, mods, { clampMin = -Infinity, clampMax = Infinity, signed = false } = {}) {
@@ -64,12 +68,7 @@ function applyModList(baseVal, baseLabel, mods, { clampMin = -Infinity, clampMax
   if (clamped !== running) {
     parts.push({ label: clamped === clampMin ? 'Min clamp' : 'Max clamp', value: clamped - running, display: fmtMod(clamped - running), kind: 'clamp' });
   }
-  const text = parts
-    .map((p, idx) => {
-      if (idx === 0) return `${p.display} (${p.label})`;
-      return `${p.value >= 0 ? '+ ' : '− '}${Math.abs(p.value)} (${p.label})`;
-    })
-    .join(' ');
+  const text = formatModParts(parts);
   return {
     value: clamped,
     modified: list.length > 0,
@@ -82,28 +81,18 @@ function applyModList(baseVal, baseLabel, mods, { clampMin = -Infinity, clampMax
 function applySpeedModifiers(baseSpeedStr, speedMods) {
   const raw = String(baseSpeedStr ?? '').trim() || '30 ft';
   const mods = Array.isArray(speedMods) ? speedMods : [];
-  if (mods.length === 0) {
-    return {
-      value: raw,
-      modified: false,
-      baseNum: null,
-      effectiveNum: null,
-      parts: [{ label: 'Base', value: raw, display: raw, kind: 'base' }],
-      text: raw
-    };
-  }
+  const unchanged = text => ({
+    value: raw,
+    modified: false,
+    baseNum: null,
+    effectiveNum: null,
+    parts: [{ label: 'Base', value: raw, display: raw, kind: 'base' }],
+    text
+  });
+  if (mods.length === 0) return unchanged(raw);
   const match = raw.match(/^(-?\d+)\s*(.*)$/);
   const setMods = mods.filter(m => m && m.mode === 'set');
-  if (!match && setMods.length === 0) {
-    return {
-      value: raw,
-      modified: false,
-      baseNum: null,
-      effectiveNum: null,
-      parts: [{ label: 'Base', value: raw, display: raw, kind: 'base' }],
-      text: `${raw} (no leading number to adjust)`
-    };
-  }
+  if (!match && setMods.length === 0) return unchanged(`${raw} (no leading number to adjust)`);
   const baseNum = match ? Number(match[1]) : 0;
   const suffix = match ? (match[2] ? ` ${match[2]}` : ' ft') : ' ft';
   const res = applyModList(baseNum, match ? 'Base' : raw, mods, { clampMin: 0, signed: false });
@@ -137,10 +126,7 @@ function normalizeResourceEntry(raw, fallbackIdx = 0) {
 }
 
 function makeUniqueResourceId(existingList) {
-  const used = new Set((existingList || []).map(r => r.id));
-  let n = 1;
-  while (used.has(`res_${n}`)) n++;
-  return `res_${n}`;
+  return makeUniqueId(existingList, 'res');
 }
 
 function resetResourcesForRest(char, restType) {
@@ -323,31 +309,27 @@ function doubleDamageDice(formula) {
 
 function getRollStatusHints(status, rollKind, abilityKey = null) {
   const st = isPlainObject(status) ? status : createDefaultStatus();
-  const exh = Math.min(6, Math.max(0, Math.round(toNum(st.exhaustion, 0))));
+  const exh = clampInt(st.exhaustion, 0, 0, 6);
   const conds = new Set(Array.isArray(st.conditions) ? st.conditions.map(c => String(c).toLowerCase()) : []);
   const dis = [];
   const adv = [];
   const autoFail = [];
+  const pushConds = (target, names) => names.forEach(n => {
+    if (conds.has(n.toLowerCase())) target.push(n);
+  });
 
   if (rollKind === 'ability' || rollKind === 'init') {
     if (exh >= 1) dis.push(`Exhaustion ${exh}`);
-    if (conds.has('poisoned')) dis.push('Poisoned');
-    if (conds.has('frightened')) dis.push('Frightened');
+    pushConds(dis, ['Poisoned', 'Frightened']);
   } else if (rollKind === 'attack') {
     if (exh >= 3) dis.push(`Exhaustion ${exh}`);
-    if (conds.has('blinded')) dis.push('Blinded');
-    if (conds.has('frightened')) dis.push('Frightened');
-    if (conds.has('poisoned')) dis.push('Poisoned');
-    if (conds.has('prone')) dis.push('Prone');
-    if (conds.has('restrained')) dis.push('Restrained');
-    if (conds.has('invisible')) adv.push('Invisible');
+    pushConds(dis, ['Blinded', 'Frightened', 'Poisoned', 'Prone', 'Restrained']);
+    pushConds(adv, ['Invisible']);
   } else if (rollKind === 'save') {
     if (exh >= 3) dis.push(`Exhaustion ${exh}`);
-    if (abilityKey === 'dex' && conds.has('restrained')) dis.push('Restrained');
+    if (abilityKey === 'dex') pushConds(dis, ['Restrained']);
     if (abilityKey === 'str' || abilityKey === 'dex') {
-      ['paralyzed', 'petrified', 'stunned', 'unconscious'].forEach(c => {
-        if (conds.has(c)) autoFail.push(c.charAt(0).toUpperCase() + c.slice(1));
-      });
+      pushConds(autoFail, ['Paralyzed', 'Petrified', 'Stunned', 'Unconscious']);
     }
   }
 
@@ -388,10 +370,7 @@ function normalizeCompanionEntry(raw, fallbackIdx = 0) {
 }
 
 function makeUniqueCompanionId(existingList) {
-  const used = new Set((existingList || []).map(c => c.id));
-  let n = 1;
-  while (used.has(`cmp_${n}`)) n++;
-  return `cmp_${n}`;
+  return makeUniqueId(existingList, 'cmp');
 }
 
 
@@ -576,7 +555,7 @@ function rollDiceFormula(rawFormula, opts = {}) {
 
 export {
   getModifierTargetLabel, normalizeModifierEntry, makeUniqueModId,
-  applyModList, applySpeedModifiers,
+  formatModParts, applyModList, applySpeedModifiers,
   normalizeResourceEntry, makeUniqueResourceId, resetResourcesForRest,
   parseHitDicePool, formatHitDicePool, computeLongRestHitDiceRecovery,
   getXpProgress, computeTotalGp, applyDamageToHp, computeEffectiveHpMax,

@@ -1,11 +1,106 @@
 import { FORMAT_ID, SCHEMA_VERSION, APP_VERSION, ABILITIES, SKILLS, FORBIDDEN_KEYS, CONDITIONS } from './constants.js';
-import { isPlainObject, toNum, toNullableNum, deepClone } from './utils.js';
+import { isPlainObject, toNum, toNullableNum, clampInt, deepClone } from './utils.js';
 import {
   createDefaultStatus, normalizeResourceEntry, normalizeCompanionEntry, normalizeModifierEntry
 } from './rules.js';
-import { normalizeNoteEntry, fuzzyFieldTokenScore } from './notes.js';
-import { createDefaultInventory, normalizeInventory, normalizeInventoryItem } from './inventory.js';
+import { normalizeNoteEntry, scoreWeightedFields } from './notes.js';
+import { createDefaultInventory, normalizeInventory } from './inventory.js';
 import { computeDerived } from './derived.js';
+
+const VALID_ABILITY_KEYS = new Set(ABILITIES.map(a => a.key));
+const VALID_SKILL_KEYS = new Set(SKILLS.map(s => s.key));
+const CURRENCY_KEYS = ['cp', 'sp', 'ep', 'gp', 'pp'];
+
+function ensureCharFields(nextVersion, spec) {
+  return env => {
+    const oldChar = isPlainObject(env.character) ? env.character : {};
+    const patch = {};
+    for (const [k, kind] of Object.entries(spec)) {
+      patch[k] = kind === 'array'
+        ? (Array.isArray(oldChar[k]) ? oldChar[k] : [])
+        : (isPlainObject(oldChar[k]) ? oldChar[k] : {});
+    }
+    return { ...env, schemaVersion: nextVersion, character: { ...oldChar, ...patch } };
+  };
+}
+
+function normalizeNonNegIntOrNull(v) {
+  const n = toNullableNum(v);
+  return n !== null ? Math.max(0, Math.round(n)) : null;
+}
+
+function normalizeOverrideMap(curMap, validKeys, baseMap = null) {
+  const out = {};
+  if (isPlainObject(baseMap)) {
+    Object.entries(baseMap).forEach(([k, v]) => {
+      if (!FORBIDDEN_KEYS.has(k) && !validKeys.has(k)) out[k] = deepClone(v);
+    });
+  }
+  if (isPlainObject(curMap)) {
+    Object.entries(curMap).forEach(([k, v]) => {
+      if (FORBIDDEN_KEYS.has(k)) return;
+      if (!validKeys.has(k)) {
+        out[k] = deepClone(v);
+        return;
+      }
+      const n = toNullableNum(v);
+      if (n !== null) out[k] = Math.round(n);
+    });
+  }
+  return out;
+}
+
+function normalizePactMagic(rawPact, basePact = null) {
+  const src = isPlainObject(rawPact) ? rawPact : {};
+  const slotsTotal = clampInt(src.slotsTotal, 0, 0, 9);
+  return {
+    ...(isPlainObject(basePact) ? deepClone(basePact) : {}),
+    ...deepClone(src),
+    slotLevel: clampInt(src.slotLevel, 1, 1, 9),
+    slotsTotal,
+    slotsExpended: clampInt(src.slotsExpended, 0, 0, slotsTotal)
+  };
+}
+
+const SPELL_STRING_KEYS = ['school', 'castingTime', 'range', 'components', 'duration', 'description', 'materialCost'];
+
+function pickStrings(src, template) {
+  const out = {};
+  for (const k of Object.keys(template)) out[k] = String(src[k] ?? '');
+  return out;
+}
+
+function pickNonNegInts(src, keys) {
+  const out = {};
+  for (const k of keys) out[k] = clampInt(src[k], 0, 0);
+  return out;
+}
+
+function normalizeSpellList(raw, leveled) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(sp => sp !== null && sp !== undefined && (isPlainObject(sp) || String(sp).trim() !== ''))
+    .map(sp => {
+      const entry = isPlainObject(sp) ? sp : { name: String(sp) };
+      const out = { ...deepClone(entry), name: String(entry.name ?? '') };
+      if (leveled) out.prepared = Boolean(entry.prepared);
+      for (const k of SPELL_STRING_KEYS) out[k] = String(entry[k] ?? '');
+      out.ritual = Boolean(entry.ritual);
+      out.concentration = Boolean(entry.concentration);
+      return out;
+    });
+}
+
+function serializeSpellList(raw, leveled) {
+  return (Array.isArray(raw) ? raw : []).filter(isPlainObject).map(sp => {
+    const out = { ...deepClone(sp), name: sp.name };
+    if (leveled) out.prepared = Boolean(sp.prepared);
+    out.ritual = Boolean(sp.ritual);
+    out.concentration = Boolean(sp.concentration);
+    out.materialCost = String(sp.materialCost ?? '');
+    return out;
+  });
+}
 
 const MIGRATIONS = {
   1: env => {
@@ -16,82 +111,16 @@ const MIGRATIONS = {
       schemaVersion: 2,
       character: {
         ...restChar,
-        classes: [
-          {
-            name: String(className ?? ''),
-            level: Math.min(20, Math.max(1, Math.round(toNum(level, 1))))
-          }
-        ]
+        classes: [{ name: String(className ?? ''), level: clampInt(level, 1, 1, 20) }]
       }
     };
   },
-  2: env => {
-    const oldChar = isPlainObject(env.character) ? env.character : {};
-    return {
-      ...env,
-      schemaVersion: 3,
-      character: {
-        ...oldChar,
-        details: isPlainObject(oldChar.details) ? oldChar.details : {}
-      }
-    };
-  },
-  3: env => {
-    const oldChar = isPlainObject(env.character) ? env.character : {};
-    return {
-      ...env,
-      schemaVersion: 4,
-      character: {
-        ...oldChar,
-        spellcasting: isPlainObject(oldChar.spellcasting) ? oldChar.spellcasting : {}
-      }
-    };
-  },
-  4: env => {
-    const oldChar = isPlainObject(env.character) ? env.character : {};
-    return {
-      ...env,
-      schemaVersion: 5,
-      character: {
-        ...oldChar,
-        savingThrowOverrides: isPlainObject(oldChar.savingThrowOverrides) ? oldChar.savingThrowOverrides : {},
-        skillOverrides: isPlainObject(oldChar.skillOverrides) ? oldChar.skillOverrides : {}
-      }
-    };
-  },
-  5: env => {
-    const oldChar = isPlainObject(env.character) ? env.character : {};
-    return {
-      ...env,
-      schemaVersion: 6,
-      character: {
-        ...oldChar,
-        status: isPlainObject(oldChar.status) ? oldChar.status : {}
-      }
-    };
-  },
-  6: env => {
-    const oldChar = isPlainObject(env.character) ? env.character : {};
-    return {
-      ...env,
-      schemaVersion: 7,
-      character: {
-        ...oldChar,
-        resources: Array.isArray(oldChar.resources) ? oldChar.resources : []
-      }
-    };
-  },
-  7: env => {
-    const oldChar = isPlainObject(env.character) ? env.character : {};
-    return {
-      ...env,
-      schemaVersion: 8,
-      character: {
-        ...oldChar,
-        companions: Array.isArray(oldChar.companions) ? oldChar.companions : []
-      }
-    };
-  },
+  2: ensureCharFields(3, { details: 'object' }),
+  3: ensureCharFields(4, { spellcasting: 'object' }),
+  4: ensureCharFields(5, { savingThrowOverrides: 'object', skillOverrides: 'object' }),
+  5: ensureCharFields(6, { status: 'object' }),
+  6: ensureCharFields(7, { resources: 'array' }),
+  7: ensureCharFields(8, { companions: 'array' }),
   8: env => {
     const oldChar = isPlainObject(env.character) ? env.character : {};
     const oldSpell = isPlainObject(oldChar.spellcasting) ? oldChar.spellcasting : {};
@@ -114,39 +143,9 @@ const MIGRATIONS = {
       }
     };
   },
-  9: env => {
-    const oldChar = isPlainObject(env.character) ? env.character : {};
-    return {
-      ...env,
-      schemaVersion: 10,
-      character: {
-        ...oldChar,
-        notes: Array.isArray(oldChar.notes) ? oldChar.notes : []
-      }
-    };
-  },
-  10: env => {
-    const oldChar = isPlainObject(env.character) ? env.character : {};
-    return {
-      ...env,
-      schemaVersion: 11,
-      character: {
-        ...oldChar,
-        modifiers: Array.isArray(oldChar.modifiers) ? oldChar.modifiers : []
-      }
-    };
-  },
-  11: env => {
-    const oldChar = isPlainObject(env.character) ? env.character : {};
-    return {
-      ...env,
-      schemaVersion: 12,
-      character: {
-        ...oldChar,
-        inventory: isPlainObject(oldChar.inventory) ? oldChar.inventory : {}
-      }
-    };
-  }
+  9: ensureCharFields(10, { notes: 'array' }),
+  10: ensureCharFields(11, { modifiers: 'array' }),
+  11: ensureCharFields(12, { inventory: 'object' })
 };
 
 
@@ -272,85 +271,27 @@ function normalizeCharacter(raw) {
   });
 
   const validSpellAb = ['int', 'wis', 'cha'].includes(srcSpell.ability) ? srcSpell.ability : 'int';
-  const srcPact = isPlainObject(srcSpell.pactMagic) ? srcSpell.pactMagic : {};
-  const pactSlotLevel = Math.min(9, Math.max(1, Math.round(toNum(srcPact.slotLevel, 1))));
-  const pactSlotsTotal = Math.min(9, Math.max(0, Math.round(toNum(srcPact.slotsTotal, 0))));
-  const pactSlotsExpended = Math.min(pactSlotsTotal, Math.max(0, Math.round(toNum(srcPact.slotsExpended, 0))));
-  const rawPrepOv = toNullableNum(srcSpell.preparedMaxOverride);
-  const preparedMaxOverride = rawPrepOv !== null ? Math.max(0, Math.round(rawPrepOv)) : null;
-  const normalizeSpellDetails = entry => ({
-    school: String(entry.school ?? ''),
-    castingTime: String(entry.castingTime ?? ''),
-    range: String(entry.range ?? ''),
-    components: String(entry.components ?? ''),
-    duration: String(entry.duration ?? ''),
-    description: String(entry.description ?? ''),
-    ritual: Boolean(entry.ritual),
-    concentration: Boolean(entry.concentration),
-    materialCost: String(entry.materialCost ?? '')
-  });
-  const cantrips = Array.isArray(srcSpell.cantrips)
-    ? srcSpell.cantrips
-        .filter(sp => sp !== null && sp !== undefined && (isPlainObject(sp) || String(sp).trim() !== ''))
-        .map(sp => {
-          const entry = isPlainObject(sp) ? sp : { name: String(sp) };
-          return { ...deepClone(entry), name: String(entry.name ?? ''), ...normalizeSpellDetails(entry) };
-        })
-    : [];
+  const preparedMaxOverride = normalizeNonNegIntOrNull(srcSpell.preparedMaxOverride);
+  const cantrips = normalizeSpellList(srcSpell.cantrips, false);
   const levels = {};
   for (let lvl = 1; lvl <= 9; lvl++) {
     const key = String(lvl);
     const rawLvl = isPlainObject(srcLevels[key]) ? srcLevels[key] : {};
-    const total = Math.min(9, Math.max(0, Math.round(toNum(rawLvl.slotsTotal, 0))));
-    const expended = Math.min(total, Math.max(0, Math.round(toNum(rawLvl.slotsExpended, 0))));
-    const spells = Array.isArray(rawLvl.spells)
-      ? rawLvl.spells
-          .filter(sp => sp !== null && sp !== undefined && (isPlainObject(sp) || String(sp).trim() !== ''))
-          .map(sp => {
-            const entry = isPlainObject(sp) ? sp : { name: String(sp) };
-            return {
-              ...deepClone(entry),
-              name: String(entry.name ?? ''),
-              prepared: Boolean(entry.prepared),
-              ...normalizeSpellDetails(entry)
-            };
-          })
-      : [];
-    levels[key] = { ...deepClone(rawLvl), slotsTotal: total, slotsExpended: expended, spells };
+    const total = clampInt(rawLvl.slotsTotal, 0, 0, 9);
+    const expended = clampInt(rawLvl.slotsExpended, 0, 0, total);
+    levels[key] = { ...deepClone(rawLvl), slotsTotal: total, slotsExpended: expended, spells: normalizeSpellList(rawLvl.spells, true) };
   }
 
   const abilities = {};
   const savingThrows = {};
-  const rawSaveOv = isPlainObject(src.savingThrowOverrides) ? src.savingThrowOverrides : {};
-  const savingThrowOverrides = {};
-  Object.entries(rawSaveOv).forEach(([k, v]) => {
-    if (FORBIDDEN_KEYS.has(k)) return;
-    const isKnown = ABILITIES.some(a => a.key === k);
-    if (!isKnown) {
-      savingThrowOverrides[k] = deepClone(v);
-      return;
-    }
-    const n = toNullableNum(v);
-    if (n !== null) savingThrowOverrides[k] = Math.round(n);
-  });
+  const savingThrowOverrides = normalizeOverrideMap(src.savingThrowOverrides, VALID_ABILITY_KEYS);
   ABILITIES.forEach(a => {
-    abilities[a.key] = Math.min(30, Math.max(1, Math.round(toNum(srcAb[a.key], 10))));
+    abilities[a.key] = clampInt(srcAb[a.key], 10, 1, 30);
     savingThrows[a.key] = Boolean(srcSaves[a.key]);
   });
 
   const skills = {};
-  const rawSkillOv = isPlainObject(src.skillOverrides) ? src.skillOverrides : {};
-  const skillOverrides = {};
-  Object.entries(rawSkillOv).forEach(([k, v]) => {
-    if (FORBIDDEN_KEYS.has(k)) return;
-    const isKnown = SKILLS.some(s => s.key === k);
-    if (!isKnown) {
-      skillOverrides[k] = deepClone(v);
-      return;
-    }
-    const n = toNullableNum(v);
-    if (n !== null) skillOverrides[k] = Math.round(n);
-  });
+  const skillOverrides = normalizeOverrideMap(src.skillOverrides, VALID_SKILL_KEYS);
   SKILLS.forEach(s => {
     const val = Math.round(toNum(srcSkills[s.key], 0));
     skills[s.key] = val === 1 || val === 2 ? val : 0;
@@ -369,7 +310,7 @@ function normalizeCharacter(raw) {
     ? src.classes.filter(isPlainObject).map(entry => ({
         ...deepClone(entry),
         name: String(entry.name ?? ''),
-        level: Math.min(20, Math.max(1, Math.round(toNum(entry.level, 1))))
+        level: clampInt(entry.level, 1, 1, 20)
       }))
     : [];
   const classes = normClasses.length > 0 ? normClasses : base.classes;
@@ -382,7 +323,7 @@ function normalizeCharacter(raw) {
     background: String(src.background ?? ''),
     race: String(src.race ?? ''),
     alignment: String(src.alignment ?? ''),
-    xp: Math.max(0, Math.round(toNum(src.xp, 0))),
+    xp: clampInt(src.xp, 0, 0),
     inspiration: Boolean(src.inspiration),
     proficiencyBonusOverride: toNullableNum(src.proficiencyBonusOverride),
     abilities,
@@ -395,49 +336,23 @@ function normalizeCharacter(raw) {
       ac: Math.round(toNum(srcCombat.ac, 10)),
       initiativeOverride: toNullableNum(srcCombat.initiativeOverride),
       speed: String(srcCombat.speed ?? '30 ft'),
-      hpMax: Math.max(0, Math.round(toNum(srcCombat.hpMax, 0))),
+      hpMax: clampInt(srcCombat.hpMax, 0, 0),
       hpCurrent: Math.round(toNum(srcCombat.hpCurrent, 0)),
-      hpTemp: Math.max(0, Math.round(toNum(srcCombat.hpTemp, 0))),
+      hpTemp: clampInt(srcCombat.hpTemp, 0, 0),
       hitDiceTotal: String(srcCombat.hitDiceTotal ?? ''),
       hitDiceCurrent: String(srcCombat.hitDiceCurrent ?? ''),
       deathSaves: {
-        successes: Math.min(3, Math.max(0, Math.round(toNum(srcDeath.successes, 0)))),
-        failures: Math.min(3, Math.max(0, Math.round(toNum(srcDeath.failures, 0))))
+        successes: clampInt(srcDeath.successes, 0, 0, 3),
+        failures: clampInt(srcDeath.failures, 0, 0, 3)
       }
     },
     attacks,
     attacksNotes: String(src.attacksNotes ?? ''),
-    currency: {
-      cp: Math.max(0, Math.round(toNum(srcCurr.cp, 0))),
-      sp: Math.max(0, Math.round(toNum(srcCurr.sp, 0))),
-      ep: Math.max(0, Math.round(toNum(srcCurr.ep, 0))),
-      gp: Math.max(0, Math.round(toNum(srcCurr.gp, 0))),
-      pp: Math.max(0, Math.round(toNum(srcCurr.pp, 0)))
-    },
+    currency: pickNonNegInts(srcCurr, CURRENCY_KEYS),
     equipment: String(src.equipment ?? ''),
-    personality: {
-      traits: String(srcPers.traits ?? ''),
-      ideals: String(srcPers.ideals ?? ''),
-      bonds: String(srcPers.bonds ?? ''),
-      flaws: String(srcPers.flaws ?? '')
-    },
+    personality: pickStrings(srcPers, base.personality),
     featuresAndTraits: String(src.featuresAndTraits ?? ''),
-    details: {
-      age: String(srcDetails.age ?? ''),
-      height: String(srcDetails.height ?? ''),
-      weight: String(srcDetails.weight ?? ''),
-      eyes: String(srcDetails.eyes ?? ''),
-      skin: String(srcDetails.skin ?? ''),
-      hair: String(srcDetails.hair ?? ''),
-      appearance: String(srcDetails.appearance ?? ''),
-      portrait: String(srcDetails.portrait ?? ''),
-      backstory: String(srcDetails.backstory ?? ''),
-      allies: String(srcDetails.allies ?? ''),
-      organizationName: String(srcDetails.organizationName ?? ''),
-      organizationSymbol: String(srcDetails.organizationSymbol ?? ''),
-      additionalFeatures: String(srcDetails.additionalFeatures ?? ''),
-      treasure: String(srcDetails.treasure ?? '')
-    },
+    details: pickStrings(srcDetails, base.details),
     spellcasting: {
       ...deepClone(srcSpell),
       className: String(srcSpell.className ?? ''),
@@ -445,18 +360,13 @@ function normalizeCharacter(raw) {
       saveDcOverride: toNullableNum(srcSpell.saveDcOverride),
       attackBonusOverride: toNullableNum(srcSpell.attackBonusOverride),
       preparedMaxOverride,
-      pactMagic: {
-        ...deepClone(srcPact),
-        slotLevel: pactSlotLevel,
-        slotsTotal: pactSlotsTotal,
-        slotsExpended: pactSlotsExpended
-      },
+      pactMagic: normalizePactMagic(srcSpell.pactMagic),
       cantrips,
       levels
     },
     status: {
       ...deepClone(srcStatus),
-      exhaustion: Math.min(6, Math.max(0, Math.round(toNum(srcStatus.exhaustion, 0)))),
+      exhaustion: clampInt(srcStatus.exhaustion, 0, 0, 6),
       conditions,
       concentration: String(srcStatus.concentration ?? '')
     },
@@ -533,38 +443,8 @@ function serializeEnvelope(char, preservedEnvelope) {
   const baseDeath = isPlainObject(baseCombat.deathSaves) ? baseCombat.deathSaves : {};
   const baseAb = isPlainObject(baseChar.abilities) ? baseChar.abilities : {};
   const baseSaves = isPlainObject(baseChar.savingThrows) ? baseChar.savingThrows : {};
-  const baseSaveOv = isPlainObject(baseChar.savingThrowOverrides) ? baseChar.savingThrowOverrides : {};
-  const baseSkillOv = isPlainObject(baseChar.skillOverrides) ? baseChar.skillOverrides : {};
-  const cleanOverrideMap = (baseMap, curMap, validKeys) => {
-    const out = {};
-    Object.entries(baseMap).forEach(([k, v]) => {
-      if (FORBIDDEN_KEYS.has(k)) return;
-      if (!validKeys.has(k)) out[k] = deepClone(v);
-    });
-    Object.entries(isPlainObject(curMap) ? curMap : {}).forEach(([k, v]) => {
-      if (FORBIDDEN_KEYS.has(k)) return;
-      if (!validKeys.has(k)) {
-        out[k] = deepClone(v);
-        return;
-      }
-      const n = toNullableNum(v);
-      if (n !== null) out[k] = Math.round(n);
-    });
-    return out;
-  };
-  const validAbKeys = new Set(ABILITIES.map(a => a.key));
-  const validSkillKeys = new Set(SKILLS.map(s => s.key));
-  const baseCurr = isPlainObject(baseChar.currency) ? baseChar.currency : {};
-  const basePers = isPlainObject(baseChar.personality) ? baseChar.personality : {};
-  const baseDetails = isPlainObject(baseChar.details) ? baseChar.details : {};
   const baseSpell = isPlainObject(baseChar.spellcasting) ? baseChar.spellcasting : {};
-  const basePact = isPlainObject(baseSpell.pactMagic) ? baseSpell.pactMagic : {};
-  const curPact = isPlainObject(char.spellcasting.pactMagic) ? char.spellcasting.pactMagic : {};
-  const pactSlotLevel = Math.min(9, Math.max(1, Math.round(toNum(curPact.slotLevel, 1))));
-  const pactSlotsTotal = Math.min(9, Math.max(0, Math.round(toNum(curPact.slotsTotal, 0))));
-  const pactSlotsExpended = Math.min(pactSlotsTotal, Math.max(0, Math.round(toNum(curPact.slotsExpended, 0))));
-  const rawPrepOvSave = toNullableNum(char.spellcasting.preparedMaxOverride);
-  const mergedPrepOv = rawPrepOvSave !== null ? Math.max(0, Math.round(rawPrepOvSave)) : null;
+  const mergedPrepOv = normalizeNonNegIntOrNull(char.spellcasting.preparedMaxOverride);
   const baseSpellLevels = isPlainObject(baseSpell.levels) ? baseSpell.levels : {};
   const mergedSpellLevels = { ...deepClone(baseSpellLevels) };
   for (let lvl = 1; lvl <= 9; lvl++) {
@@ -575,14 +455,7 @@ function serializeEnvelope(char, preservedEnvelope) {
       ...baseLvl,
       slotsTotal: curLvl.slotsTotal,
       slotsExpended: curLvl.slotsExpended,
-      spells: (Array.isArray(curLvl.spells) ? curLvl.spells : []).filter(isPlainObject).map(sp => ({
-        ...deepClone(sp),
-        name: sp.name,
-        prepared: Boolean(sp.prepared),
-        ritual: Boolean(sp.ritual),
-        concentration: Boolean(sp.concentration),
-        materialCost: String(sp.materialCost ?? '')
-      }))
+      spells: serializeSpellList(curLvl.spells, true)
     };
   }
 
@@ -614,9 +487,9 @@ function serializeEnvelope(char, preservedEnvelope) {
       proficiencyBonusOverride: char.proficiencyBonusOverride,
       abilities: { ...baseAb, ...char.abilities },
       savingThrows: { ...baseSaves, ...char.savingThrows },
-      savingThrowOverrides: cleanOverrideMap(baseSaveOv, char.savingThrowOverrides, validAbKeys),
+      savingThrowOverrides: normalizeOverrideMap(char.savingThrowOverrides, VALID_ABILITY_KEYS, baseChar.savingThrowOverrides),
       skills: { ...(isPlainObject(baseChar.skills) ? baseChar.skills : {}), ...char.skills },
-      skillOverrides: cleanOverrideMap(baseSkillOv, char.skillOverrides, validSkillKeys),
+      skillOverrides: normalizeOverrideMap(char.skillOverrides, VALID_SKILL_KEYS, baseChar.skillOverrides),
       otherProficiencies: char.otherProficiencies,
       combat: {
         ...baseCombat,
@@ -641,11 +514,11 @@ function serializeEnvelope(char, preservedEnvelope) {
         damageType: row.damageType
       })),
       attacksNotes: char.attacksNotes,
-      currency: { ...baseCurr, ...char.currency },
+      currency: { ...(isPlainObject(baseChar.currency) ? baseChar.currency : {}), ...char.currency },
       equipment: char.equipment,
-      personality: { ...basePers, ...char.personality },
+      personality: { ...(isPlainObject(baseChar.personality) ? baseChar.personality : {}), ...char.personality },
       featuresAndTraits: char.featuresAndTraits,
-      details: { ...baseDetails, ...char.details },
+      details: { ...(isPlainObject(baseChar.details) ? baseChar.details : {}), ...char.details },
       spellcasting: {
         ...baseSpell,
         className: char.spellcasting.className,
@@ -653,20 +526,8 @@ function serializeEnvelope(char, preservedEnvelope) {
         saveDcOverride: char.spellcasting.saveDcOverride,
         attackBonusOverride: char.spellcasting.attackBonusOverride,
         preparedMaxOverride: mergedPrepOv,
-        pactMagic: {
-          ...deepClone(basePact),
-          ...deepClone(curPact),
-          slotLevel: pactSlotLevel,
-          slotsTotal: pactSlotsTotal,
-          slotsExpended: pactSlotsExpended
-        },
-        cantrips: (Array.isArray(char.spellcasting.cantrips) ? char.spellcasting.cantrips : []).filter(isPlainObject).map(sp => ({
-          ...deepClone(sp),
-          name: sp.name,
-          ritual: Boolean(sp.ritual),
-          concentration: Boolean(sp.concentration),
-          materialCost: String(sp.materialCost ?? '')
-        })),
+        pactMagic: normalizePactMagic(char.spellcasting.pactMagic, baseSpell.pactMagic),
+        cantrips: serializeSpellList(char.spellcasting.cantrips, false),
         levels: mergedSpellLevels
       },
       status: {
@@ -687,19 +548,10 @@ function serializeEnvelope(char, preservedEnvelope) {
       modifiers: Array.isArray(char.modifiers)
         ? char.modifiers.map((entry, idx) => normalizeModifierEntry(entry, idx))
         : [],
-      inventory: (() => {
-        const baseInv = isPlainObject(baseChar.inventory) ? deepClone(baseChar.inventory) : {};
-        const curInv = isPlainObject(char.inventory) ? char.inventory : {};
-        return {
-          ...baseInv,
-          trackEncumbrance: Boolean(curInv.trackEncumbrance),
-          variantEncumbrance: Boolean(curInv.variantEncumbrance),
-          countCoinWeight: Boolean(curInv.countCoinWeight),
-          items: Array.isArray(curInv.items)
-            ? curInv.items.filter(isPlainObject).map((entry, idx) => normalizeInventoryItem(entry, idx))
-            : []
-        };
-      })()
+      inventory: {
+        ...(isPlainObject(baseChar.inventory) ? deepClone(baseChar.inventory) : {}),
+        ...normalizeInventory(char.inventory)
+      }
     },
     extensions: isPlainObject(baseEnv.extensions) ? baseEnv.extensions : {}
   };
@@ -737,8 +589,7 @@ function computePreparedSummary(char, derived = null) {
   }
 
   const autoMax = matchedPrepCaster ? autoSum : null;
-  const rawOv = toNullableNum(sp.preparedMaxOverride);
-  const override = rawOv !== null ? Math.max(0, Math.round(rawOv)) : null;
+  const override = normalizeNonNegIntOrNull(sp.preparedMaxOverride);
   const limit = override !== null ? override : autoMax;
 
   return {
@@ -759,21 +610,13 @@ function matchesSpellFilter(sp, lvl, filterState) {
   if (mode === 'concentration' && !Boolean(sp?.concentration)) return false;
 
   if (query) {
-    const tokens = query.split(/\s+/).filter(Boolean);
     const fields = [
       [String(sp?.name ?? '').toLowerCase(), 4],
       [String(sp?.school ?? '').toLowerCase(), 3],
       [String(sp?.components ?? '').toLowerCase(), 2],
       [String(sp?.materialCost ?? '').toLowerCase(), 1]
     ];
-    for (const tok of tokens) {
-      let best = 0;
-      for (const [text, weight] of fields) {
-        const s = fuzzyFieldTokenScore(text, tok, weight);
-        if (s > best) best = s;
-      }
-      if (best === 0) return false;
-    }
+    if (scoreWeightedFields(query, fields) === null) return false;
   }
   return true;
 }
@@ -799,18 +642,15 @@ function getAvailableCastSlots(spellcasting, minLevel) {
     }
   }
 
-  const pact = spellcasting.pactMagic;
-  const pactLvl = Math.min(9, Math.max(1, Math.round(toNum(pact?.slotLevel, 1))));
-  const pactTotal = Math.max(0, Math.round(toNum(pact?.slotsTotal, 0)));
-  const pactExpended = Math.min(pactTotal, Math.max(0, Math.round(toNum(pact?.slotsExpended, 0))));
-  if (pactTotal > 0 && pactLvl >= minLvl) {
-    const remaining = pactTotal - pactExpended;
+  const pact = normalizePactMagic(spellcasting.pactMagic);
+  if (pact.slotsTotal > 0 && pact.slotLevel >= minLvl) {
+    const remaining = pact.slotsTotal - pact.slotsExpended;
     options.push({
       kind: 'pact',
-      level: pactLvl,
+      level: pact.slotLevel,
       remaining,
-      total: pactTotal,
-      label: `Pact Lv ${pactLvl} — ${remaining}/${pactTotal}`
+      total: pact.slotsTotal,
+      label: `Pact Lv ${pact.slotLevel} — ${remaining}/${pact.slotsTotal}`
     });
   }
   return options;

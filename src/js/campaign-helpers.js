@@ -1,7 +1,7 @@
 import { PUBLIC_SHARE_URL } from './constants.js';
 import { isPlainObject, toNum } from './utils.js';
 import { bytesToBase64Url, base64UrlToBytes } from './share.js';
-import { buildZipBytes } from './notes.js';
+import { buildZipBytes, makeSafeArchiveSlug } from './notes.js';
 
 const CAMPAIGN_AUTH_DB_NAME = '5echar-campaign-v1';
 const CAMPAIGN_AUTH_STORE = 'auth';
@@ -31,6 +31,24 @@ function normalizeServerUrl(raw) {
   return `${parsed.origin}${cleanPath}`;
 }
 
+function encodeJsonFragment(prefix, payload) {
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  return `${prefix}${bytesToBase64Url(bytes)}`;
+}
+
+function decodeJsonFragment(hashStr, prefix) {
+  const raw = String(hashStr || '').trim();
+  if (!raw.startsWith(prefix)) return null;
+  const b64u = raw.slice(prefix.length).split('&')[0].trim();
+  if (!b64u) return null;
+  try {
+    const obj = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(base64UrlToBytes(b64u)));
+    return isPlainObject(obj) ? obj : null;
+  } catch {
+    return null;
+  }
+}
+
 function encodeServerInviteFragment({ url, token, campaignId = '', charId = '' } = {}) {
   const normUrl = normalizeServerUrl(url);
   const cleanToken = String(token || '').trim();
@@ -38,31 +56,21 @@ function encodeServerInviteFragment({ url, token, campaignId = '', charId = '' }
   const payload = { u: normUrl, t: cleanToken };
   if (campaignId) payload.c = String(campaignId);
   if (charId) payload.ch = String(charId);
-  const bytes = new TextEncoder().encode(JSON.stringify(payload));
-  return `#server=${bytesToBase64Url(bytes)}`;
+  return encodeJsonFragment('#server=', payload);
 }
 
 function decodeServerInviteFragment(hashStr) {
-  const raw = String(hashStr || '').trim();
-  if (!raw.startsWith('#server=')) return null;
-  const b64u = raw.slice('#server='.length).split('&')[0].trim();
-  if (!b64u) return null;
-  try {
-    const json = new TextDecoder('utf-8', { fatal: true }).decode(base64UrlToBytes(b64u));
-    const obj = JSON.parse(json);
-    if (!isPlainObject(obj)) return null;
-    const url = normalizeServerUrl(obj.u || obj.url || '');
-    const token = String(obj.t || obj.token || '').trim();
-    if (!url || !token) return null;
-    return {
-      url,
-      token,
-      campaignId: String(obj.c || obj.campaignId || ''),
-      charId: String(obj.ch || obj.charId || '')
-    };
-  } catch {
-    return null;
-  }
+  const obj = decodeJsonFragment(hashStr, '#server=');
+  if (!obj) return null;
+  const url = normalizeServerUrl(obj.u || obj.url || '');
+  const token = String(obj.t || obj.token || '').trim();
+  if (!url || !token) return null;
+  return {
+    url,
+    token,
+    campaignId: String(obj.c || obj.campaignId || ''),
+    charId: String(obj.ch || obj.charId || '')
+  };
 }
 
 function resolveAppPageUrl(baseHref = '', pageFile = '') {
@@ -92,26 +100,15 @@ function encodeServerSignupFragment({ url, code } = {}) {
   const normUrl = normalizeServerUrl(url);
   const cleanCode = String(code || '').trim();
   if (!normUrl || !cleanCode) throw new Error('Server URL and signup code are required.');
-  const bytes = new TextEncoder().encode(JSON.stringify({ u: normUrl, k: cleanCode }));
-  return `#signup=${bytesToBase64Url(bytes)}`;
+  return encodeJsonFragment('#signup=', { u: normUrl, k: cleanCode });
 }
 
 function decodeServerSignupFragment(hashStr) {
-  const raw = String(hashStr || '').trim();
-  if (!raw.startsWith('#signup=')) return null;
-  const b64u = raw.slice('#signup='.length).split('&')[0].trim();
-  if (!b64u) return null;
-  try {
-    const json = new TextDecoder('utf-8', { fatal: true }).decode(base64UrlToBytes(b64u));
-    const obj = JSON.parse(json);
-    if (!isPlainObject(obj)) return null;
-    const url = normalizeServerUrl(obj.u || obj.url || '');
-    const code = String(obj.k || obj.code || '').trim();
-    if (!url || !code) return null;
-    return { url, code };
-  } catch {
-    return null;
-  }
+  const obj = decodeJsonFragment(hashStr, '#signup=');
+  if (!obj) return null;
+  const url = normalizeServerUrl(obj.u || obj.url || '');
+  const code = String(obj.k || obj.code || '').trim();
+  return url && code ? { url, code } : null;
 }
 
 function buildServerSignupUrl(obj, baseHref = '') {
@@ -124,26 +121,15 @@ function encodePasswordResetFragment({ url, token, username = '' } = {}) {
   if (!normUrl || !cleanToken) throw new Error('Server URL and reset token are required.');
   const payload = { u: normUrl, t: cleanToken };
   if (username) payload.n = String(username).trim();
-  const bytes = new TextEncoder().encode(JSON.stringify(payload));
-  return `#reset=${bytesToBase64Url(bytes)}`;
+  return encodeJsonFragment('#reset=', payload);
 }
 
 function decodePasswordResetFragment(hashStr) {
-  const raw = String(hashStr || '').trim();
-  if (!raw.startsWith('#reset=')) return null;
-  const b64u = raw.slice('#reset='.length).split('&')[0].trim();
-  if (!b64u) return null;
-  try {
-    const json = new TextDecoder('utf-8', { fatal: true }).decode(base64UrlToBytes(b64u));
-    const obj = JSON.parse(json);
-    if (!isPlainObject(obj)) return null;
-    const url = normalizeServerUrl(obj.u || obj.url || '');
-    const token = String(obj.t || obj.token || '').trim();
-    if (!url || !token) return null;
-    return { url, token, username: String(obj.n || obj.username || '').trim() };
-  } catch {
-    return null;
-  }
+  const obj = decodeJsonFragment(hashStr, '#reset=');
+  if (!obj) return null;
+  const url = normalizeServerUrl(obj.u || obj.url || '');
+  const token = String(obj.t || obj.token || '').trim();
+  return url && token ? { url, token, username: String(obj.n || obj.username || '').trim() } : null;
 }
 
 function buildPasswordResetUrl(obj, baseHref = '') {
@@ -322,16 +308,15 @@ function formatRelativeTime(isoStr) {
   return `${diffDay}d ago`;
 }
 
-function makeSafeArchiveSlug(raw, fallback = 'item') {
-  let base = String(raw || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-    .replace(/-+$/g, '');
-  if (!base) base = fallback;
-  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(base)) base = `${fallback}-${base}`;
-  return base;
+function allocateUniqueName(used, base, ext = '') {
+  let name = `${base}${ext}`;
+  let idx = 2;
+  while (used.has(name)) {
+    name = `${base}-${idx}${ext}`;
+    idx++;
+  }
+  used.add(name);
+  return name;
 }
 
 function formatBackupDateStamp(now = new Date()) {
@@ -355,29 +340,13 @@ function buildCampaignSheetsZip({ scope = 'campaign', label = '', campaigns = []
     const chars = Array.isArray(cmp?.characters) ? cmp.characters : [];
     if (chars.length === 0) continue;
 
-    let cmpDir = folder;
-    if (scope === 'server') {
-      const baseDir = makeSafeArchiveSlug(cmp?.name, 'campaign');
-      let dirName = baseDir;
-      let dirIdx = 2;
-      while (usedFolders.has(dirName)) {
-        dirName = `${baseDir}-${dirIdx}`;
-        dirIdx++;
-      }
-      usedFolders.add(dirName);
-      cmpDir = `${folder}/${dirName}`;
-    }
+    const cmpDir = scope === 'server'
+      ? `${folder}/${allocateUniqueName(usedFolders, makeSafeArchiveSlug(cmp?.name, 'campaign'))}`
+      : folder;
 
     const usedFiles = new Set();
     for (const ch of chars) {
-      const baseFile = makeSafeArchiveSlug(ch?.name, 'character');
-      let file = `${baseFile}.5echar`;
-      let fileIdx = 2;
-      while (usedFiles.has(file)) {
-        file = `${baseFile}-${fileIdx}.5echar`;
-        fileIdx++;
-      }
-      usedFiles.add(file);
+      const file = allocateUniqueName(usedFiles, makeSafeArchiveSlug(ch?.name, 'character'), '.5echar');
       const path = `${cmpDir}/${file}`;
       fileNames.push(path);
       const content = typeof ch?.payload === 'string'

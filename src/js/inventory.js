@@ -6,10 +6,8 @@ function roundWeight(n) {
 }
 
 function normalizeWeight(val) {
-  if (val === null || val === undefined || val === '' || typeof val === 'boolean') return null;
   const n = toNullableNum(val);
-  if (n === null) return null;
-  return Math.max(0, roundWeight(n));
+  return n === null ? null : Math.max(0, roundWeight(n));
 }
 
 function createDefaultInventory() {
@@ -26,7 +24,7 @@ function normalizeInventoryItem(raw, idx = 0) {
   const idStr = typeof src.id === 'string' && src.id.trim() ? src.id.trim() : `item_${idx + 1}`;
   const category = INVENTORY_CATEGORIES.includes(src.category) ? src.category : 'Gear';
   return {
-    ...(isPlainObject(raw) ? deepClone(raw) : {}),
+    ...deepClone(src),
     id: idStr,
     name: String(src.name ?? ''),
     quantity: Math.max(0, Math.round(toNum(src.quantity, 1))),
@@ -43,7 +41,7 @@ function normalizeInventory(raw) {
   const src = isPlainObject(raw) ? raw : {};
   const rawItems = Array.isArray(src.items) ? src.items : [];
   return {
-    ...(isPlainObject(raw) ? deepClone(raw) : {}),
+    ...deepClone(src),
     trackEncumbrance: Boolean(src.trackEncumbrance),
     variantEncumbrance: Boolean(src.variantEncumbrance),
     countCoinWeight: Boolean(src.countCoinWeight),
@@ -98,7 +96,7 @@ function computeInventorySummary(inventory, currency, strScore = 10) {
   const pushDragLift = str * 30;
   const encumberedAt = str * 5;
   const heavilyEncumberedAt = str * 10;
-  const pct = carryCapacity > 0 ? Math.min(100, Math.round((totalWeight / carryCapacity) * 1000) / 10) : 0;
+  const pct = Math.min(100, Math.round((totalWeight / carryCapacity) * 1000) / 10);
 
   let encumbranceStatus = 'none';
   let encumbranceLabel = '';

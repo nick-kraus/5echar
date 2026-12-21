@@ -1,4 +1,4 @@
-import { isPlainObject, slugify, deepClone } from './utils.js';
+import { isPlainObject, slugify, deepClone, makeUniqueId } from './utils.js';
 
 function normalizeNoteEntry(raw, fallbackIdx = 0) {
   const src = isPlainObject(raw) ? raw : {};
@@ -14,10 +14,7 @@ function normalizeNoteEntry(raw, fallbackIdx = 0) {
 }
 
 function makeUniqueNoteId(existingList) {
-  const used = new Set((existingList || []).map(n => n.id));
-  let i = 1;
-  while (used.has(`note_${i}`)) i++;
-  return `note_${i}`;
+  return makeUniqueId(existingList, 'note');
 }
 
 function editDistanceBounded(a, b, maxDist) {
@@ -107,23 +104,9 @@ function fuzzyFieldTokenScore(text, token, weight) {
   return bestScore;
 }
 
-function scoreNoteMatch(note, filterState) {
-  const activeTag = String(filterState?.tag || 'all').trim().toLowerCase();
-  if (activeTag && activeTag !== 'all') {
-    if (String(note?.tag || '').trim().toLowerCase() !== activeTag) return null;
-  }
-  const rawQuery = String(filterState?.query || '').trim().toLowerCase();
-  if (!rawQuery) return 1;
-  const tokens = rawQuery.split(/\s+/).filter(Boolean);
+function scoreWeightedFields(query, fields) {
+  const tokens = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!tokens.length) return 1;
-
-  const fields = [
-    [String(note?.title ?? '').toLowerCase(), 4],
-    [String(note?.tag ?? '').toLowerCase(), 3],
-    [String(note?.date ?? '').toLowerCase(), 2],
-    [String(note?.body ?? '').toLowerCase(), 1]
-  ];
-
   let total = 0;
   for (const tok of tokens) {
     let best = 0;
@@ -137,6 +120,20 @@ function scoreNoteMatch(note, filterState) {
   return total;
 }
 
+function scoreNoteMatch(note, filterState) {
+  const activeTag = String(filterState?.tag || 'all').trim().toLowerCase();
+  if (activeTag && activeTag !== 'all' && String(note?.tag || '').trim().toLowerCase() !== activeTag) {
+    return null;
+  }
+  const fields = [
+    [String(note?.title ?? '').toLowerCase(), 4],
+    [String(note?.tag ?? '').toLowerCase(), 3],
+    [String(note?.date ?? '').toLowerCase(), 2],
+    [String(note?.body ?? '').toLowerCase(), 1]
+  ];
+  return scoreWeightedFields(filterState?.query, fields);
+}
+
 function matchesNoteFilter(note, filterState) {
   return scoreNoteMatch(note, filterState) !== null;
 }
@@ -147,21 +144,14 @@ function findNoteByWikilink(notes, target) {
   if (!needle || !list.length) return null;
   const exact = list.find(n => String(n?.title || '').trim().toLowerCase() === needle);
   if (exact) return exact;
-  const tokens = needle.split(/\s+/).filter(Boolean);
   let bestNote = null;
   let bestScore = 0;
   for (const n of list) {
     const title = String(n?.title || '').trim().toLowerCase();
     if (!title) continue;
-    let total = 0;
-    let matchedAll = true;
-    for (const tok of tokens) {
-      const s = fuzzyFieldTokenScore(title, tok, 1);
-      if (s === 0) { matchedAll = false; break; }
-      total += s;
-    }
-    if (matchedAll && total > bestScore) {
-      bestScore = total;
+    const score = scoreWeightedFields(needle, [[title, 1]]);
+    if (score !== null && score > bestScore) {
+      bestScore = score;
       bestNote = n;
     }
   }
@@ -201,14 +191,12 @@ function buildZipBytes(entries, now = new Date()) {
     lv.setUint32(0, 0x04034b50, true);
     lv.setUint16(4, 20, true);
     lv.setUint16(6, 0x0800, true);
-    lv.setUint16(8, 0, true);
     lv.setUint16(10, dosTime, true);
     lv.setUint16(12, dosDate, true);
     lv.setUint32(14, crc, true);
     lv.setUint32(18, dataBytes.length, true);
     lv.setUint32(22, dataBytes.length, true);
     lv.setUint16(26, nameBytes.length, true);
-    lv.setUint16(28, 0, true);
     local.set(nameBytes, 30);
 
     const central = new Uint8Array(46 + nameBytes.length);
@@ -216,19 +204,7 @@ function buildZipBytes(entries, now = new Date()) {
     cv.setUint32(0, 0x02014b50, true);
     cv.setUint16(4, 20, true);
     cv.setUint16(6, 20, true);
-    cv.setUint16(8, 0x0800, true);
-    cv.setUint16(10, 0, true);
-    cv.setUint16(12, dosTime, true);
-    cv.setUint16(14, dosDate, true);
-    cv.setUint32(16, crc, true);
-    cv.setUint32(20, dataBytes.length, true);
-    cv.setUint32(24, dataBytes.length, true);
-    cv.setUint16(28, nameBytes.length, true);
-    cv.setUint16(30, 0, true);
-    cv.setUint16(32, 0, true);
-    cv.setUint16(34, 0, true);
-    cv.setUint16(36, 0, true);
-    cv.setUint32(38, 0, true);
+    central.set(local.subarray(6, 28), 8);
     cv.setUint32(42, offset, true);
     central.set(nameBytes, 46);
 
@@ -242,13 +218,10 @@ function buildZipBytes(entries, now = new Date()) {
   const eocd = new Uint8Array(22);
   const ev = new DataView(eocd.buffer);
   ev.setUint32(0, 0x06054b50, true);
-  ev.setUint16(4, 0, true);
-  ev.setUint16(6, 0, true);
   ev.setUint16(8, entries.length, true);
   ev.setUint16(10, entries.length, true);
   ev.setUint32(12, centralSize, true);
   ev.setUint32(16, centralOffset, true);
-  ev.setUint16(20, 0, true);
 
   const totalSize = centralOffset + centralSize + eocd.length;
   const out = new Uint8Array(totalSize);
@@ -306,22 +279,26 @@ function serializeNoteToMarkdown(note, { frontmatter = true } = {}) {
   return body ? `${header.join('\n')}\n\n${body}\n` : `${header.join('\n')}\n`;
 }
 
-function makeNoteSlug(title) {
-  let base = String(title || '')
+function makeSafeArchiveSlug(raw, fallback = 'item') {
+  let base = String(raw || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60)
     .replace(/-+$/g, '');
-  if (!base) base = 'note';
-  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(base)) base = `note-${base}`;
-  return `${base}.md`;
+  if (!base) base = fallback;
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(base)) base = `${fallback}-${base}`;
+  return base;
+}
+
+function makeNoteSlug(title) {
+  return `${makeSafeArchiveSlug(title, 'note')}.md`;
 }
 
 
 export {
   normalizeNoteEntry, makeUniqueNoteId,
-  fuzzyFieldTokenScore, scoreNoteMatch, matchesNoteFilter,
+  fuzzyFieldTokenScore, scoreWeightedFields, scoreNoteMatch, matchesNoteFilter,
   findNoteByWikilink, crc32Bytes, buildZipBytes, buildNotesZip,
-  serializeNoteToMarkdown, makeNoteSlug
+  serializeNoteToMarkdown, makeSafeArchiveSlug, makeNoteSlug
 };
