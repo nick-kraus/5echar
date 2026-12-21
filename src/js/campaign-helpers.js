@@ -1,6 +1,7 @@
 import { PUBLIC_SHARE_URL } from './constants.js';
 import { isPlainObject, toNum } from './utils.js';
 import { bytesToBase64Url, base64UrlToBytes } from './share.js';
+import { buildZipBytes } from './notes.js';
 
 const CAMPAIGN_AUTH_DB_NAME = '5echar-campaign-v1';
 const CAMPAIGN_AUTH_STORE = 'auth';
@@ -321,6 +322,80 @@ function formatRelativeTime(isoStr) {
   return `${diffDay}d ago`;
 }
 
+function makeSafeArchiveSlug(raw, fallback = 'item') {
+  let base = String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/g, '');
+  if (!base) base = fallback;
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(base)) base = `${fallback}-${base}`;
+  return base;
+}
+
+function formatBackupDateStamp(now = new Date()) {
+  const y = String(now.getFullYear());
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function buildCampaignSheetsZip({ scope = 'campaign', label = '', campaigns = [], now = new Date() } = {}) {
+  const dateStamp = formatBackupDateStamp(now);
+  const cmpList = Array.isArray(campaigns) ? campaigns : [];
+  const folder = scope === 'server'
+    ? `5echar-server-backup-${dateStamp}`
+    : `${makeSafeArchiveSlug(label || cmpList[0]?.name, 'campaign')}-${dateStamp}`;
+  const fileNames = [];
+  const entries = [];
+  const usedFolders = new Set();
+
+  for (const cmp of cmpList) {
+    const chars = Array.isArray(cmp?.characters) ? cmp.characters : [];
+    if (chars.length === 0) continue;
+
+    let cmpDir = folder;
+    if (scope === 'server') {
+      const baseDir = makeSafeArchiveSlug(cmp?.name, 'campaign');
+      let dirName = baseDir;
+      let dirIdx = 2;
+      while (usedFolders.has(dirName)) {
+        dirName = `${baseDir}-${dirIdx}`;
+        dirIdx++;
+      }
+      usedFolders.add(dirName);
+      cmpDir = `${folder}/${dirName}`;
+    }
+
+    const usedFiles = new Set();
+    for (const ch of chars) {
+      const baseFile = makeSafeArchiveSlug(ch?.name, 'character');
+      let file = `${baseFile}.5echar`;
+      let fileIdx = 2;
+      while (usedFiles.has(file)) {
+        file = `${baseFile}-${fileIdx}.5echar`;
+        fileIdx++;
+      }
+      usedFiles.add(file);
+      const path = `${cmpDir}/${file}`;
+      fileNames.push(path);
+      const content = typeof ch?.payload === 'string'
+        ? ch.payload
+        : `${JSON.stringify(ch?.payload ?? {}, null, 2)}\n`;
+      entries.push({ path, content });
+    }
+  }
+
+  return {
+    fileName: `${folder}.zip`,
+    folder,
+    fileNames,
+    count: entries.length,
+    bytes: buildZipBytes(entries, now)
+  };
+}
+
 export {
   CAMPAIGN_AUTH_DB_NAME, CAMPAIGN_AUTH_STORE, CAMPAIGN_HANDOFF_STORE, CAMPAIGN_DB_VERSION,
   CAMPAIGN_AUTH_RECORD_KEY,
@@ -331,5 +406,6 @@ export {
   encodePasswordResetFragment, decodePasswordResetFragment, buildPasswordResetUrl,
   encodePartyTabFragment, decodePartyTabFragment, buildSameOriginPartyTabUrl,
   isCampaignManagerRole, parseCampaignAuthStorage, buildCharacterPartySummary,
-  sortPartySummaries, formatRelativeTime
+  sortPartySummaries, formatRelativeTime,
+  makeSafeArchiveSlug, formatBackupDateStamp, buildCampaignSheetsZip
 };

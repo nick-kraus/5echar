@@ -9,7 +9,7 @@ import {
 } from '../campaign-helpers.js';
 import {
   getStoredCampaignAuth, saveStoredCampaignAuth, clearStoredCampaignAuth,
-  idbPutLocalTabHandoff, campaignFetch, copyTextToClipboard
+  idbPutLocalTabHandoff, campaignFetch, copyTextToClipboard, downloadCampaignSheetsZip
 } from '../campaign-api.js';
 
 const SUPPORTS_FS_OPEN = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
@@ -24,6 +24,7 @@ let partyDisplay = 'cards'; // 'cards' | 'table'
 let partySortKey = 'name';
 let partySortDir = 'asc';
 let autoRefreshTimer = null;
+let exportInFlight = false;
 
 function setPartyStatus(msg, type = 'info') {
   const el = $('partyStatusMsg');
@@ -600,6 +601,7 @@ function render() {
     ? `./server.html?c=${encodeURIComponent(selectedCampaignId)}#campaigns`
     : './server.html#campaigns';
   $('btnUploadFileToServer').classList.toggle('hidden', !isServer || !isMgr || !selectedCampaignId);
+  $('btnDownloadCampaignZip').classList.toggle('hidden', !isServer || !isMgr || !selectedCampaignId);
 
   const showJoin = Boolean(isServer && auth && auth.role === 'join' && selectedCampaignId);
   $('campaignJoinBanner').classList.toggle('hidden', !showJoin);
@@ -706,6 +708,34 @@ function bindEvents() {
     const inp = $('serverUploadFileInput');
     inp.value = '';
     inp.click();
+  });
+  $('btnDownloadCampaignZip').addEventListener('click', async () => {
+    if (!auth || !isCampaignManagerRole(auth.role) || !selectedCampaignId || exportInFlight) return;
+    exportInFlight = true;
+    const btn = $('btnDownloadCampaignZip');
+    btn.disabled = true;
+    const activeCmp = campaigns.find(c => c.id === selectedCampaignId);
+    try {
+      setPartyStatus('Listing campaign sheets…', 'info');
+      const res = await downloadCampaignSheetsZip({
+        serverUrl: auth.serverUrl,
+        token: auth.token,
+        scope: 'campaign',
+        campaignId: selectedCampaignId,
+        campaignName: activeCmp?.name || '',
+        onProgress: (done, total) => setPartyStatus(`Exporting ${done} / ${total} character sheets…`, 'info')
+      });
+      if (res.count === 0) {
+        setPartyStatus(`No character sheets in "${activeCmp?.name || 'campaign'}" yet.`, 'info');
+      } else {
+        setPartyStatus(`Downloaded ${res.fileName} (${res.count} sheet${res.count === 1 ? '' : 's'}).`, 'info');
+      }
+    } catch (err) {
+      setPartyStatus(`Export failed: ${err.message}`, 'error');
+    } finally {
+      exportInFlight = false;
+      btn.disabled = false;
+    }
   });
   $('serverUploadFileInput').addEventListener('change', e => {
     const file = e.target.files?.[0];

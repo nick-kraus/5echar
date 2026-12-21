@@ -90,7 +90,9 @@ Other limits: `1 MB` max upload per sheet, `45 KB` max portrait inside Party car
 - Don't bind Cloudflare R2 unless you want to add a payment method. Workers + D1 alone run free.
 
 ## Backups & updates
-For point-in-time recovery, use `npx cf d1 time-travel get-bookmark <DATABASE_ID>` and `restore`. To export a plain SQL dump file, run the bundled Wrangler export script:
+Admins can click **Download All Sheets (.zip)** in **Server Overview** on `server.html` to save every `.5echar` sheet organized by campaign folder. DMs can click **Download .zip** in **Campaign & Invites** or on `party.html` to export their own campaign's sheets.
+
+For full database point-in-time recovery, use `npx cf d1 time-travel get-bookmark <DATABASE_ID>` and `restore`. To export a plain SQL dump file, run the bundled Wrangler export script:
 ```sh
 npm run db:export
 ```

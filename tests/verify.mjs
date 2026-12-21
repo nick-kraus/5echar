@@ -2452,6 +2452,81 @@ await test('Campaign helpers: URL normalization, #server= invites, token-free #p
   assert.ok(serverHtmlWithoutScript.includes('id="paneOverview"'));
   assert.ok(serverHtmlWithoutScript.includes('id="paneUsers"'));
   assert.ok(serverHtmlWithoutScript.includes('id="paneCampaigns"'));
+  assert.ok(serverHtmlWithoutScript.includes('id="btnDownloadAllSheetsZip"'));
+  assert.ok(serverHtmlWithoutScript.includes('id="btnDownloadCampaignZip"'));
+  assert.ok(partyHtmlWithoutScript.includes('id="btnDownloadCampaignZip"'));
+
+  // Campaign & server-wide .zip backup builders
+  assert.equal(api.makeSafeArchiveSlug('CON', 'campaign'), 'campaign-con');
+  assert.equal(api.makeSafeArchiveSlug('nul', 'character'), 'character-nul');
+  assert.equal(api.makeSafeArchiveSlug('', 'fallback'), 'fallback');
+  assert.ok(!api.makeSafeArchiveSlug(`${'a'.repeat(59)} bbbb`, 'campaign').endsWith('-'));
+  assert.equal(api.formatBackupDateStamp(new Date(2026, 11, 5, 12, 0, 0)), '2026-12-05');
+
+  const fixedNow = new Date(2026, 11, 21, 10, 0, 0);
+  const srvZip = api.buildCampaignSheetsZip({
+    scope: 'server',
+    campaigns: [
+      {
+        name: 'Lost Mine',
+        characters: [
+          { name: 'Lyra Vance', payload: { format: api.FORMAT_ID, character: { name: 'Lyra Vance' } } },
+          { name: 'Lyra Vance', payload: { format: api.FORMAT_ID, character: { name: 'Lyra Vance 2' } } }
+        ]
+      },
+      {
+        name: 'Lost Mine',
+        characters: [
+          { name: 'Thorin', payload: { format: api.FORMAT_ID, character: { name: 'Thorin' } } }
+        ]
+      },
+      { name: 'Empty Campaign', characters: [] }
+    ],
+    now: fixedNow
+  });
+  assert.equal(srvZip.fileName, '5echar-server-backup-2026-12-21.zip');
+  assert.equal(srvZip.count, 3);
+  assert.deepEqual(srvZip.fileNames, [
+    '5echar-server-backup-2026-12-21/lost-mine/lyra-vance.5echar',
+    '5echar-server-backup-2026-12-21/lost-mine/lyra-vance-2.5echar',
+    '5echar-server-backup-2026-12-21/lost-mine-2/thorin.5echar'
+  ]);
+  assert.equal(srvZip.bytes[0], 0x50);
+  assert.equal(srvZip.bytes[1], 0x4b);
+  assert.equal(srvZip.bytes[2], 0x03);
+  assert.equal(srvZip.bytes[3], 0x04);
+  const srvEocd = srvZip.bytes.length - 22;
+  assert.equal(srvZip.bytes[srvEocd], 0x50);
+  assert.equal(srvZip.bytes[srvEocd + 1], 0x4b);
+  assert.equal(srvZip.bytes[srvEocd + 2], 0x05);
+  assert.equal(srvZip.bytes[srvEocd + 3], 0x06);
+  const srvZipText = new TextDecoder().decode(srvZip.bytes);
+  assert.ok(srvZipText.includes('"name": "Lyra Vance 2"'));
+  assert.ok(srvZipText.includes('"name": "Thorin"'));
+
+  const cmpZip = api.buildCampaignSheetsZip({
+    scope: 'campaign',
+    label: 'Friday Group',
+    campaigns: [
+      {
+        name: 'Friday Group',
+        characters: [
+          { name: 'Vex', payload: '{"format":"dnd5e-character-sheet","character":{"name":"Vex"}}' },
+          { name: 'Vex', payload: { format: api.FORMAT_ID, character: { name: 'Vex Copy' } } }
+        ]
+      }
+    ],
+    now: fixedNow
+  });
+  assert.equal(cmpZip.fileName, 'friday-group-2026-12-21.zip');
+  assert.deepEqual(cmpZip.fileNames, [
+    'friday-group-2026-12-21/vex.5echar',
+    'friday-group-2026-12-21/vex-2.5echar'
+  ]);
+  assert.equal(cmpZip.count, 2);
+  const cmpZipText = new TextDecoder().decode(cmpZip.bytes);
+  assert.ok(cmpZipText.includes('"name":"Vex"'));
+  assert.ok(cmpZipText.includes('"name": "Vex Copy"'));
 });
 
 await test('Extra party sample files under samples/party/ parse cleanly at current schemaVersion', () => {

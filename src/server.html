@@ -130,9 +130,12 @@
 
         <!-- Admin Overview Tab -->
         <div id="paneOverview" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <div class="campaign-section-label">Server Overview</div>
-            <button type="button" class="btn btn-xs" id="btnRefreshOverview">↻ Refresh</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs btn-primary" id="btnDownloadAllSheetsZip" title="Download every character sheet on this server as a .zip folder">Download All Sheets (.zip)</button>
+              <button type="button" class="btn btn-xs" id="btnRefreshOverview">↻ Refresh</button>
+            </div>
           </div>
 
           <div class="admin-stats-grid" id="adminStatsGrid">
@@ -194,9 +197,12 @@
           </div>
 
           <div id="campaignActiveSettings" class="campaign-settings-box hidden">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <div class="campaign-section-label">Manage Campaign</div>
-              <a class="btn btn-xs btn-primary" id="btnOpenActiveCampaignParty" href="./party.html?mode=server">Open Party View</a>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-xs" id="btnDownloadCampaignZip" title="Download all character sheets in this campaign as a .zip folder">Download .zip</button>
+                <a class="btn btn-xs btn-primary" id="btnOpenActiveCampaignParty" href="./party.html?mode=server">Open Party View</a>
+              </div>
             </div>
             <div class="campaign-form-row">
               <select id="campaignSelect" class="party-select" style="flex:1;" aria-label="Active campaign"></select>

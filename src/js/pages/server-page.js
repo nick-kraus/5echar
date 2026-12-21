@@ -8,7 +8,7 @@ import {
 } from '../campaign-helpers.js';
 import {
   getStoredCampaignAuth, saveStoredCampaignAuth, clearStoredCampaignAuth,
-  campaignFetch, formatBytes, copyTextToClipboard
+  campaignFetch, formatBytes, copyTextToClipboard, downloadCampaignSheetsZip
 } from '../campaign-api.js';
 
 let auth = null;
@@ -21,6 +21,7 @@ let activeTab = 'overview'; // 'overview' | 'users' | 'campaigns'
 let authTab = 'login'; // 'login' | 'register'
 let resetExpanded = false;
 let inviteExpanded = false;
+let exportInFlight = false;
 
 function setStatus(msg, type = 'info') {
   const el = $('serverStatusMsg');
@@ -874,6 +875,58 @@ function bindEvents() {
   $('btnDeleteCampaign').addEventListener('click', () => {
     const cmp = campaigns.find(c => c.id === selectedCampaignId);
     if (cmp) deleteCampaign(cmp);
+  });
+
+  const runZipExport = async ({ scope, campaignId = '', campaignName = '' }) => {
+    if (!auth || exportInFlight) return;
+    exportInFlight = true;
+    const serverBtn = $('btnDownloadAllSheetsZip');
+    const cmpBtn = $('btnDownloadCampaignZip');
+    if (serverBtn) serverBtn.disabled = true;
+    if (cmpBtn) cmpBtn.disabled = true;
+    try {
+      setStatus(scope === 'server' ? 'Listing server campaigns…' : 'Listing campaign sheets…', 'info');
+      const res = await downloadCampaignSheetsZip({
+        serverUrl: auth.serverUrl,
+        token: auth.token,
+        scope,
+        campaignId,
+        campaignName,
+        onProgress: (done, total) => setStatus(`Exporting ${done} / ${total} character sheets…`, 'info')
+      });
+      if (res.count === 0) {
+        setStatus(
+          scope === 'server'
+            ? 'No character sheets on this server yet.'
+            : `No character sheets in "${campaignName || 'campaign'}" yet.`,
+          'info'
+        );
+      } else {
+        setStatus(
+          scope === 'server'
+            ? `Downloaded ${res.fileName} (${res.count} sheet${res.count === 1 ? '' : 's'} across ${res.campaignCount} campaign${res.campaignCount === 1 ? '' : 's'}).`
+            : `Downloaded ${res.fileName} (${res.count} sheet${res.count === 1 ? '' : 's'}).`,
+          'info'
+        );
+      }
+    } catch (err) {
+      setStatus(`Export failed: ${err.message}`, 'error');
+    } finally {
+      exportInFlight = false;
+      if (serverBtn) serverBtn.disabled = false;
+      if (cmpBtn) cmpBtn.disabled = false;
+    }
+  };
+
+  $('btnDownloadAllSheetsZip').addEventListener('click', () => {
+    if (auth?.role !== 'admin') return;
+    runZipExport({ scope: 'server' });
+  });
+
+  $('btnDownloadCampaignZip').addEventListener('click', () => {
+    const cmp = campaigns.find(c => c.id === selectedCampaignId);
+    if (!cmp) return;
+    runZipExport({ scope: 'campaign', campaignId: cmp.id, campaignName: cmp.name });
   });
 }
 

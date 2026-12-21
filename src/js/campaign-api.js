@@ -1,6 +1,6 @@
 import {
   CAMPAIGN_AUTH_DB_NAME, CAMPAIGN_AUTH_STORE, CAMPAIGN_HANDOFF_STORE, CAMPAIGN_DB_VERSION,
-  CAMPAIGN_AUTH_RECORD_KEY, normalizeServerUrl, parseCampaignAuthStorage
+  CAMPAIGN_AUTH_RECORD_KEY, normalizeServerUrl, parseCampaignAuthStorage, buildCampaignSheetsZip
 } from './campaign-helpers.js';
 
 const LOCAL_HANDOFF_TTL_MS = 5 * 60 * 1000;
@@ -213,6 +213,94 @@ async function copyTextToClipboard(text) {
   }
 }
 
+function triggerBlobDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function downloadCampaignSheetsZip({
+  serverUrl,
+  token,
+  scope = 'campaign',
+  campaignId = '',
+  campaignName = '',
+  onProgress = null
+} = {}) {
+  let targetCampaigns = [];
+  if (scope === 'server') {
+    const cmpRes = await campaignFetch(serverUrl, '/api/campaigns', { token });
+    targetCampaigns = Array.isArray(cmpRes?.campaigns) ? cmpRes.campaigns : [];
+  } else {
+    if (!campaignId) throw new Error('Select a campaign to export.');
+    targetCampaigns = [{ id: campaignId, name: campaignName || 'campaign' }];
+  }
+
+  const buckets = [];
+  const queue = [];
+  for (const cmp of targetCampaigns) {
+    const listRes = await campaignFetch(
+      serverUrl,
+      `/api/campaigns/${encodeURIComponent(cmp.id)}/characters`,
+      { token }
+    );
+    const chars = Array.isArray(listRes?.characters) ? listRes.characters : [];
+    const cmpIdx = buckets.length;
+    buckets.push({ name: cmp.name || 'campaign', characters: [] });
+    for (const ch of chars) {
+      queue.push({ cmpIdx, charId: ch.id, charName: ch.name || 'character' });
+    }
+  }
+
+  if (queue.length === 0) {
+    return { count: 0, campaignCount: 0, fileName: '', bytesLength: 0 };
+  }
+
+  let completed = 0;
+  let nextIdx = 0;
+  const concurrency = Math.min(4, queue.length);
+  onProgress?.(0, queue.length);
+
+  async function worker() {
+    while (nextIdx < queue.length) {
+      const i = nextIdx++;
+      const item = queue[i];
+      const res = await campaignFetch(
+        serverUrl,
+        `/api/characters/${encodeURIComponent(item.charId)}`,
+        { token }
+      );
+      buckets[item.cmpIdx].characters.push({
+        name: res?.name || item.charName,
+        payload: res?.payload ?? {}
+      });
+      completed++;
+      onProgress?.(completed, queue.length);
+    }
+  }
+
+  await Promise.all(Array.from({ length: concurrency }, worker));
+
+  const nonEmptyCampaigns = buckets.filter(b => b.characters.length > 0);
+  const zip = buildCampaignSheetsZip({
+    scope,
+    label: campaignName || nonEmptyCampaigns[0]?.name || 'campaign',
+    campaigns: nonEmptyCampaigns
+  });
+  triggerBlobDownload(new Blob([zip.bytes], { type: 'application/zip' }), zip.fileName);
+  return {
+    count: zip.count,
+    campaignCount: nonEmptyCampaigns.length,
+    fileName: zip.fileName,
+    bytesLength: zip.bytes.length
+  };
+}
+
 export {
   getStoredCampaignAuth,
   saveStoredCampaignAuth,
@@ -221,5 +309,6 @@ export {
   idbTakeLocalTabHandoff,
   campaignFetch,
   formatBytes,
-  copyTextToClipboard
+  copyTextToClipboard,
+  downloadCampaignSheetsZip
 };

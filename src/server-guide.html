@@ -232,7 +232,8 @@ npm run dev</code></pre>
       <section class="guide-section" id="secOps">
         <h2>Backups, Updates, and Troubleshooting</h2>
         <h3>Export a backup</h3>
-        <p>For point-in-time recovery, <code>cf</code> includes D1 Time Travel (<code>npx cf d1 time-travel get-bookmark &lt;DATABASE_ID&gt;</code> and <code>restore</code>). To export a plain SQL dump file, run the bundled Wrangler export script:</p>
+        <p>For everyday character backups, admins can click <strong>Download All Sheets (.zip)</strong> in <strong>Server Overview</strong> on <a class="guide-demo-link" href="./server.html#overview">Campaign Server</a> to save every sheet sorted into campaign folders. DMs can click <strong>Download .zip</strong> inside <strong>Campaign &amp; Invites</strong> or on <a class="guide-demo-link" href="./party.html?mode=server">Party Dashboard</a> to grab their own campaign's sheets.</p>
+        <p>For full database point-in-time recovery, <code>cf</code> includes D1 Time Travel (<code>npx cf d1 time-travel get-bookmark &lt;DATABASE_ID&gt;</code> and <code>restore</code>). To export a plain SQL dump file (including user accounts and invite records), run the bundled Wrangler export script:</p>
         <pre class="guide-pre"><code>cd sync-server
 npm run db:export</code></pre>
 
