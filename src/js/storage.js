@@ -75,9 +75,13 @@ function createHistoryManager(maxSteps = 50) {
 function buildSessionSnapshot(state) {
   if (!state || !state.character) return null;
   const envelope = serializeEnvelope(state.character, state.preservedEnvelope);
-  const dropboxPath = String(state.dropboxPath || '');
-  const gdriveFileId = dropboxPath ? '' : String(state.gdriveFileId || '');
-  const hasHandle = dropboxPath || gdriveFileId ? false : Boolean(state.hasHandle);
+  const campaignCharId = String(state.campaignCharId || '');
+  const campaignId = campaignCharId ? String(state.campaignId || '') : '';
+  const campaignVersion = campaignCharId ? (Number(state.campaignVersion) || 0) : 0;
+  const readOnly = campaignCharId ? Boolean(state.readOnly) : false;
+  const dropboxPath = campaignCharId ? '' : String(state.dropboxPath || '');
+  const gdriveFileId = campaignCharId || dropboxPath ? '' : String(state.gdriveFileId || '');
+  const hasHandle = campaignCharId || dropboxPath || gdriveFileId ? false : Boolean(state.hasHandle);
   return {
     tabId: String(state.tabId || ''),
     rawEnvelope: JSON.stringify(envelope),
@@ -87,7 +91,11 @@ function buildSessionSnapshot(state) {
     hasHandle,
     fileLastModified: Number(state.fileLastModified) || 0,
     dropboxPath,
-    gdriveFileId
+    gdriveFileId,
+    campaignCharId,
+    campaignId,
+    campaignVersion,
+    readOnly
   };
 }
 
@@ -105,7 +113,11 @@ function parseSessionSnapshot(raw) {
       hasHandle: Boolean(obj.hasHandle),
       fileLastModified: Number(obj.fileLastModified) || 0,
       dropboxPath: String(obj.dropboxPath || ''),
-      gdriveFileId: String(obj.gdriveFileId || '')
+      gdriveFileId: String(obj.gdriveFileId || ''),
+      campaignCharId: String(obj.campaignCharId || ''),
+      campaignId: String(obj.campaignId || ''),
+      campaignVersion: Number(obj.campaignVersion) || 0,
+      readOnly: Boolean(obj.readOnly)
     };
   } catch {
     return null;

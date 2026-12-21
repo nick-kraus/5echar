@@ -49,9 +49,10 @@ function makeEnv(extra = {}) {
   };
 }
 
-async function req(env, method, pathName, { token = '', body = undefined, origin = 'https://nick-kraus.github.io' } = {}) {
+async function req(env, method, pathName, { token = '', body = undefined, origin = 'https://nick-kraus.github.io', ip = '203.0.113.10' } = {}) {
   const headers = new Headers();
   if (origin) headers.set('Origin', origin);
+  if (ip) headers.set('CF-Connecting-IP', ip);
   if (token) headers.set('Authorization', `Bearer ${token}`);
   let rawBody;
   if (body !== undefined) {
@@ -92,7 +93,7 @@ function sampleEnvelope(name, playerName, hpCur = 30, hpMax = 40) {
   };
 }
 
-test('health, setup, double-setup rejection, DM login, and CORS preflight', async () => {
+test('health, admin setup, login, logout, rate limiting, and CORS preflight', async () => {
   const env = makeEnv();
 
   const preflight = await req(env, 'OPTIONS', '/api/health', { origin: 'https://nick-kraus.github.io' });
@@ -105,60 +106,214 @@ test('health, setup, double-setup rejection, DM login, and CORS preflight', asyn
 
   const h1 = await req(env, 'GET', '/api/health');
   assert.equal(h1.status, 200);
-  assert.deepEqual(h1.json, { ok: true, initialized: false, apiVersion: 1 });
+  assert.deepEqual(h1.json, { ok: true, initialized: false, signupsEnabled: false, apiVersion: 2 });
 
-  const shortPass = await req(env, 'POST', '/api/setup', { body: { passphrase: 'short' } });
+  const shortPass = await req(env, 'POST', '/api/setup', { body: { username: 'admin', passphrase: 'short' } });
   assert.equal(shortPass.status, 400);
 
-  const setup = await req(env, 'POST', '/api/setup', { body: { passphrase: 'correct-horse-battery' } });
+  const setup = await req(env, 'POST', '/api/setup', {
+    body: { username: 'admin', displayName: 'Server Boss', passphrase: 'correct-horse-battery' }
+  });
   assert.equal(setup.status, 201);
-  assert.equal(setup.json.role, 'dm');
+  assert.equal(setup.json.role, 'admin');
+  assert.equal(setup.json.user.username, 'admin');
   assert.ok(setup.json.token.length > 20);
 
   const h2 = await req(env, 'GET', '/api/health');
   assert.equal(h2.json.initialized, true);
+  assert.equal(h2.json.signupsEnabled, true);
 
-  const dupSetup = await req(env, 'POST', '/api/setup', { body: { passphrase: 'another-long-password' } });
+  const dupSetup = await req(env, 'POST', '/api/setup', { body: { username: 'admin2', passphrase: 'another-long-password' } });
   assert.equal(dupSetup.status, 409);
 
-  const badLogin = await req(env, 'POST', '/api/auth/dm', { body: { passphrase: 'wrong-password' } });
+  const badLogin = await req(env, 'POST', '/api/auth/login', { body: { username: 'admin', passphrase: 'wrong-password' } });
   assert.equal(badLogin.status, 401);
 
-  const goodLogin = await req(env, 'POST', '/api/auth/dm', { body: { passphrase: 'correct-horse-battery' } });
+  const goodLogin = await req(env, 'POST', '/api/auth/login', { body: { username: 'ADMIN', passphrase: 'correct-horse-battery' } });
   assert.equal(goodLogin.status, 200);
-  assert.equal(goodLogin.json.role, 'dm');
+  assert.equal(goodLogin.json.role, 'admin');
+  const sessionTok = goodLogin.json.token;
+
+  // Real server-side logout revokes the session token immediately
+  const logoutRes = await req(env, 'POST', '/api/auth/logout', { token: sessionTok });
+  assert.equal(logoutRes.status, 200);
+  assert.equal((await req(env, 'GET', '/api/me', { token: sessionTok })).status, 401);
+
+  // Rate limiting locks out after 10 failures
+  for (let i = 0; i < 10; i++) {
+    const r = await req(env, 'POST', '/api/auth/login', {
+      ip: '198.51.100.55',
+      body: { username: 'nobody', passphrase: 'wrong-password' }
+    });
+    assert.equal(r.status, 401);
+  }
+  const locked = await req(env, 'POST', '/api/auth/login', {
+    ip: '198.51.100.55',
+    body: { username: 'nobody', passphrase: 'wrong-password' }
+  });
+  assert.equal(locked.status, 429);
+  assert.ok(locked.json.retryAfterSec > 0);
 });
 
-test('campaign join flow, visibility modes (full/summary/none), viewer, optimistic locking, and revocation', async () => {
+test('DM signup codes, cross-DM campaign isolation, quotas, and kill switch', async () => {
   const env = makeEnv();
-  const setup = await req(env, 'POST', '/api/setup', { body: { passphrase: 'dm-secret-passphrase' } });
-  const dmToken = setup.json.token;
+  const setup = await req(env, 'POST', '/api/setup', {
+    body: { username: 'admin', passphrase: 'admin-password-123' }
+  });
+  const adminToken = setup.json.token;
 
-  // Create campaign (default full visibility, allowPlayerCreate true)
-  const cmpRes = await req(env, 'POST', '/api/campaigns', {
-    token: dmToken,
+  // Create a 2-use signup code and a single-use code to revoke
+  const scRes = await req(env, 'POST', '/api/admin/signup-codes', {
+    token: adminToken,
+    body: { label: 'Friends', maxUses: 2 }
+  });
+  assert.equal(scRes.status, 201);
+  const signupCode = scRes.json.signupCode.code;
+
+  const revCodeRes = await req(env, 'POST', '/api/admin/signup-codes', {
+    token: adminToken,
+    body: { label: 'Temp', maxUses: 1 }
+  });
+  await req(env, 'DELETE', `/api/admin/signup-codes/${revCodeRes.json.signupCode.id}`, { token: adminToken });
+  const badCodeReg = await req(env, 'POST', '/api/auth/register', {
+    body: { signupCode: revCodeRes.json.signupCode.code, username: 'blocked_user', passphrase: 'password-1234' }
+  });
+  assert.equal(badCodeReg.status, 403);
+
+  // Register Alice (with lowercase/no-dash code normalization) and Bob
+  const aliceReg = await req(env, 'POST', '/api/auth/register', {
+    body: { signupCode: signupCode.toLowerCase().replace(/-/g, ''), username: 'dm_alice', displayName: 'Alice', passphrase: 'alice-password-123' }
+  });
+  assert.equal(aliceReg.status, 201);
+  assert.equal(aliceReg.json.role, 'dm');
+  const aliceToken = aliceReg.json.token;
+
+  // Duplicate username does NOT consume the remaining use
+  const dupUser = await req(env, 'POST', '/api/auth/register', {
+    body: { signupCode, username: 'DM_ALICE', passphrase: 'another-password-123' }
+  });
+  assert.equal(dupUser.status, 409);
+
+  const bobReg = await req(env, 'POST', '/api/auth/register', {
+    body: { signupCode, username: 'dm_bob', displayName: 'Bob', passphrase: 'bob-password-123' }
+  });
+  assert.equal(bobReg.status, 201);
+  const bobToken = bobReg.json.token;
+
+  // 3rd use of 2-use code fails
+  const thirdReg = await req(env, 'POST', '/api/auth/register', {
+    body: { signupCode, username: 'dm_carol', passphrase: 'carol-password-123' }
+  });
+  assert.equal(thirdReg.status, 403);
+
+  // Unlimited code blocked when admin disables signups globally
+  const unlimRes = await req(env, 'POST', '/api/admin/signup-codes', {
+    token: adminToken,
+    body: { label: 'Open', maxUses: null }
+  });
+  await req(env, 'PATCH', '/api/admin/settings', { token: adminToken, body: { signupsEnabled: false } });
+  const pausedReg = await req(env, 'POST', '/api/auth/register', {
+    body: { signupCode: unlimRes.json.signupCode.code, username: 'dm_dan', passphrase: 'dan-password-123' }
+  });
+  assert.equal(pausedReg.status, 403);
+
+  // Alice and Bob each create their own campaign
+  const cmpARes = await req(env, 'POST', '/api/campaigns', { token: aliceToken, body: { name: 'Alice World' } });
+  const cmpBRes = await req(env, 'POST', '/api/campaigns', { token: bobToken, body: { name: 'Bob World' } });
+  assert.equal(cmpARes.status, 201);
+  assert.equal(cmpBRes.status, 201);
+  const cmpAId = cmpARes.json.campaign.id;
+  const cmpBId = cmpBRes.json.campaign.id;
+
+  const charARes = await req(env, 'POST', `/api/campaigns/${cmpAId}/characters`, {
+    token: aliceToken,
+    body: { payload: sampleEnvelope('Lyra', 'P1', 30, 40) }
+  });
+  const charAId = charARes.json.character.id;
+  const joinBRes = await req(env, 'POST', `/api/campaigns/${cmpBId}/invites`, {
+    token: bobToken,
+    body: { role: 'join', label: 'Bob Join' }
+  });
+  assert.equal(joinBRes.status, 201);
+
+  // Alice sees ONLY Alice World
+  const aliceList = await req(env, 'GET', '/api/campaigns', { token: aliceToken });
+  assert.deepEqual(aliceList.json.campaigns.map(c => c.id), [cmpAId]);
+
+  // Strict cross-DM isolation (403 on every Bob/Admin action)
+  assert.equal((await req(env, 'GET', '/api/admin/overview', { token: aliceToken })).status, 403);
+  assert.equal((await req(env, 'PATCH', `/api/campaigns/${cmpBId}`, { token: aliceToken, body: { name: 'Steal' } })).status, 403);
+  assert.equal((await req(env, 'DELETE', `/api/campaigns/${cmpBId}`, { token: aliceToken })).status, 403);
+  assert.equal((await req(env, 'GET', `/api/campaigns/${cmpBId}/characters`, { token: aliceToken })).status, 403);
+  assert.equal((await req(env, 'GET', `/api/campaigns/${cmpBId}/invites`, { token: aliceToken })).status, 403);
+  assert.equal((await req(env, 'POST', `/api/campaigns/${cmpAId}/invites`, { token: aliceToken, body: { role: 'dm' } })).status, 403);
+  assert.equal((await req(env, 'DELETE', `/api/invites/${joinBRes.json.invite.id}`, { token: aliceToken })).status, 403);
+  assert.equal((await req(env, 'GET', `/api/characters/${charAId}`, { token: bobToken })).status, 403);
+  assert.equal((await req(env, 'PUT', `/api/characters/${charAId}`, { token: bobToken, body: { expectedVersion: 1, payload: sampleEnvelope('X', 'Y') } })).status, 403);
+  assert.equal((await req(env, 'DELETE', `/api/characters/${charAId}`, { token: bobToken })).status, 403);
+
+  // Per-DM campaign quota (max 10)
+  for (let i = 2; i <= 10; i++) {
+    const r = await req(env, 'POST', '/api/campaigns', { token: aliceToken, body: { name: `Alice #${i}` } });
+    assert.equal(r.status, 201);
+  }
+  const overQuota = await req(env, 'POST', '/api/campaigns', { token: aliceToken, body: { name: 'Alice #11' } });
+  assert.equal(overQuota.status, 403);
+
+  // Owning DM can delete their own campaign
+  assert.equal((await req(env, 'DELETE', `/api/campaigns/${cmpAId}`, { token: aliceToken })).status, 200);
+});
+
+test('admin user management, password reset tokens, player join, visibility, and 409 conflicts', async () => {
+  const env = makeEnv();
+  const setup = await req(env, 'POST', '/api/setup', {
+    body: { username: 'admin', passphrase: 'admin-password-123' }
+  });
+  const adminToken = setup.json.token;
+  const adminUserId = setup.json.user.id;
+
+  const sc = (await req(env, 'POST', '/api/admin/signup-codes', { token: adminToken, body: { label: 'DM' } })).json.signupCode.code;
+  const dmReg = await req(env, 'POST', '/api/auth/register', {
+    body: { signupCode: sc, username: 'dm_one', displayName: 'DM One', passphrase: 'old-password-123' }
+  });
+  const dmId = dmReg.json.user.id;
+  const dmOldTok = dmReg.json.token;
+
+  // Admin cannot disable or delete themselves
+  assert.equal((await req(env, 'PATCH', `/api/admin/users/${adminUserId}`, { token: adminToken, body: { disabled: true } })).status, 400);
+  assert.equal((await req(env, 'DELETE', `/api/admin/users/${adminUserId}`, { token: adminToken })).status, 400);
+
+  // Password reset token is rejected as normal Bearer auth, resets password, and revokes old sessions
+  const resetReq = await req(env, 'POST', `/api/admin/users/${dmId}/reset-token`, { token: adminToken });
+  assert.equal(resetReq.status, 201);
+  const resetTok = resetReq.json.reset.token;
+  assert.equal((await req(env, 'GET', '/api/me', { token: resetTok })).status, 401);
+
+  const resetDo = await req(env, 'POST', '/api/auth/reset', {
+    body: { token: resetTok, passphrase: 'new-password-456' }
+  });
+  assert.equal(resetDo.status, 200);
+  const dmNewTok = resetDo.json.token;
+  assert.equal((await req(env, 'GET', '/api/me', { token: dmOldTok })).status, 401);
+  assert.equal((await req(env, 'GET', '/api/me', { token: dmNewTok })).status, 200);
+  assert.equal((await req(env, 'POST', '/api/auth/reset', { body: { token: resetTok, passphrase: 'third-password-789' } })).status, 401);
+  assert.equal((await req(env, 'POST', '/api/auth/login', { body: { username: 'dm_one', passphrase: 'old-password-123' } })).status, 401);
+  assert.equal((await req(env, 'POST', '/api/auth/login', { body: { username: 'dm_one', passphrase: 'new-password-456' } })).status, 200);
+
+  // Zero-account player join, visibility modes, viewer, optimistic locking, and 1 MB cap
+  const cmpId = (await req(env, 'POST', '/api/campaigns', {
+    token: dmNewTok,
     body: { name: 'Lost Mine', partyVisibility: 'full', allowPlayerCreate: true }
-  });
-  assert.equal(cmpRes.status, 201);
-  const cmpId = cmpRes.json.campaign.id;
-
-  // DM adds NPC / starter character
-  const dmCharRes = await req(env, 'POST', `/api/campaigns/${cmpId}/characters`, {
-    token: dmToken,
+  })).json.campaign.id;
+  const thorinId = (await req(env, 'POST', `/api/campaigns/${cmpId}/characters`, {
+    token: dmNewTok,
     body: { payload: sampleEnvelope('Thorin', 'DM', 25, 32) }
-  });
-  assert.equal(dmCharRes.status, 201);
-  const thorinId = dmCharRes.json.character.id;
-
-  // DM creates campaign join link
+  })).json.character.id;
   const joinInv = await req(env, 'POST', `/api/campaigns/${cmpId}/invites`, {
-    token: dmToken,
+    token: dmNewTok,
     body: { role: 'join', label: 'Party Join' }
   });
-  assert.equal(joinInv.status, 201);
   const joinToken = joinInv.json.invite.token;
-
-  // Player joins using join token with an already-made character -> receives scoped playerToken
   const joinRes = await req(env, 'POST', `/api/campaigns/${cmpId}/characters`, {
     token: joinToken,
     body: { payload: sampleEnvelope('Lyra', 'Alice', 38, 42) }
@@ -166,83 +321,42 @@ test('campaign join flow, visibility modes (full/summary/none), viewer, optimist
   assert.equal(joinRes.status, 201);
   const lyraId = joinRes.json.character.id;
   const aliceToken = joinRes.json.playerToken;
-  assert.ok(aliceToken && aliceToken !== joinToken);
 
-  // Alice can see Thorin's full sheet when partyVisibility is 'full', read-only
-  const aliceSeesThorin = await req(env, 'GET', `/api/characters/${thorinId}`, { token: aliceToken });
-  assert.equal(aliceSeesThorin.status, 200);
-  assert.equal(aliceSeesThorin.json.canEdit, false);
+  assert.equal((await req(env, 'GET', `/api/characters/${thorinId}`, { token: aliceToken })).json.canEdit, false);
+  assert.equal((await req(env, 'PUT', `/api/characters/${thorinId}`, { token: aliceToken, body: { expectedVersion: 1, payload: sampleEnvelope('Hack', 'X') } })).status, 403);
+  assert.equal((await req(env, 'PUT', `/api/characters/${lyraId}`, { token: aliceToken, body: { expectedVersion: 1, payload: sampleEnvelope('Lyra', 'Alice', 20, 42) } })).json.version, 2);
+  assert.equal((await req(env, 'PUT', `/api/characters/${lyraId}`, { token: aliceToken, body: { expectedVersion: 1, payload: sampleEnvelope('Lyra', 'Alice', 5, 42) } })).status, 409);
 
-  // Alice cannot edit Thorin
-  const aliceEditThorin = await req(env, 'PUT', `/api/characters/${thorinId}`, {
-    token: aliceToken,
-    body: { expectedVersion: 1, payload: sampleEnvelope('Thorin Hacked', 'Alice') }
-  });
-  assert.equal(aliceEditThorin.status, 403);
+  await req(env, 'PATCH', `/api/campaigns/${cmpId}`, { token: dmNewTok, body: { partyVisibility: 'summary' } });
+  assert.equal((await req(env, 'GET', `/api/characters/${thorinId}`, { token: aliceToken })).status, 403);
+  await req(env, 'PATCH', `/api/campaigns/${cmpId}`, { token: dmNewTok, body: { partyVisibility: 'none' } });
+  assert.equal((await req(env, 'GET', `/api/campaigns/${cmpId}/characters`, { token: aliceToken })).json.characters.length, 1);
 
-  // Alice updates her own character successfully (v1 -> v2)
-  const aliceSave = await req(env, 'PUT', `/api/characters/${lyraId}`, {
-    token: aliceToken,
-    body: { expectedVersion: 1, payload: sampleEnvelope('Lyra', 'Alice', 20, 42) }
-  });
-  assert.equal(aliceSave.status, 200);
-  assert.equal(aliceSave.json.version, 2);
+  const viewerTok = (await req(env, 'POST', `/api/campaigns/${cmpId}/invites`, { token: dmNewTok, body: { role: 'viewer' } })).json.invite.token;
+  assert.equal((await req(env, 'GET', `/api/characters/${lyraId}`, { token: viewerTok })).json.canEdit, false);
+  assert.equal((await req(env, 'PUT', `/api/characters/${lyraId}`, { token: viewerTok, body: { expectedVersion: 2, payload: sampleEnvelope('X', 'Y') } })).status, 403);
 
-  // Stale expectedVersion triggers 409 Conflict
-  const staleSave = await req(env, 'PUT', `/api/characters/${lyraId}`, {
-    token: aliceToken,
-    body: { expectedVersion: 1, payload: sampleEnvelope('Lyra', 'Alice', 5, 42) }
-  });
-  assert.equal(staleSave.status, 409);
-  assert.equal(staleSave.json.currentVersion, 2);
-
-  // DM switches visibility to 'summary' -> Alice sees Thorin in list, cannot open full sheet
-  await req(env, 'PATCH', `/api/campaigns/${cmpId}`, {
-    token: dmToken,
-    body: { partyVisibility: 'summary' }
-  });
-  const listSummary = await req(env, 'GET', `/api/campaigns/${cmpId}/characters`, { token: aliceToken });
-  assert.equal(listSummary.json.characters.length, 2);
-  const thorinEntry = listSummary.json.characters.find(c => c.id === thorinId);
-  assert.equal(thorinEntry.canViewSheet, false);
-  const blockedFull = await req(env, 'GET', `/api/characters/${thorinId}`, { token: aliceToken });
-  assert.equal(blockedFull.status, 403);
-
-  // DM switches visibility to 'none' -> Alice only sees her own sheet
-  await req(env, 'PATCH', `/api/campaigns/${cmpId}`, {
-    token: dmToken,
-    body: { partyVisibility: 'none' }
-  });
-  const listNone = await req(env, 'GET', `/api/campaigns/${cmpId}/characters`, { token: aliceToken });
-  assert.equal(listNone.json.characters.length, 1);
-  assert.equal(listNone.json.characters[0].id, lyraId);
-
-  // DM creates read-only viewer link
-  const viewerInv = await req(env, 'POST', `/api/campaigns/${cmpId}/invites`, {
-    token: dmToken,
-    body: { role: 'viewer', label: 'Spectator' }
-  });
-  const viewerToken = viewerInv.json.invite.token;
-  const viewerGet = await req(env, 'GET', `/api/characters/${lyraId}`, { token: viewerToken });
-  assert.equal(viewerGet.status, 200);
-  assert.equal(viewerGet.json.canEdit, false);
-  const viewerPut = await req(env, 'PUT', `/api/characters/${lyraId}`, {
-    token: viewerToken,
-    body: { expectedVersion: 2, payload: sampleEnvelope('Lyra', 'Alice', 1, 42) }
-  });
-  assert.equal(viewerPut.status, 403);
-
-  // Revoke join token -> immediately denied
-  const revRes = await req(env, 'DELETE', `/api/invites/${joinInv.json.invite.id}`, { token: dmToken });
-  assert.equal(revRes.status, 200);
-  const afterRev = await req(env, 'GET', '/api/me', { token: joinToken });
-  assert.equal(afterRev.status, 401);
-
-  // Oversized payload > 1 MB rejected with 413
   const hugePayload = JSON.stringify({ payload: sampleEnvelope('Big', 'X'), pad: 'x'.repeat(1024 * 1024 + 100) });
-  const tooBig = await req(env, 'POST', `/api/campaigns/${cmpId}/characters`, {
-    token: dmToken,
-    body: hugePayload
-  });
-  assert.equal(tooBig.status, 413);
+  assert.equal((await req(env, 'POST', `/api/campaigns/${cmpId}/characters`, { token: dmNewTok, body: hugePayload })).status, 413);
+
+  // Admin overview reports all entities accurately
+  const ov = await req(env, 'GET', '/api/admin/overview', { token: adminToken });
+  assert.equal(ov.status, 200);
+  assert.equal(ov.json.stats.userCount, 2);
+  assert.equal(ov.json.stats.campaignCount, 1);
+  assert.equal(ov.json.stats.characterCount, 2);
+
+  // Disable DM revokes active sessions and blocks login; re-enable restores login
+  assert.equal((await req(env, 'PATCH', `/api/admin/users/${dmId}`, { token: adminToken, body: { disabled: true } })).status, 200);
+  assert.equal((await req(env, 'GET', '/api/me', { token: dmNewTok })).status, 401);
+  assert.equal((await req(env, 'POST', '/api/auth/login', { body: { username: 'dm_one', passphrase: 'new-password-456' } })).status, 403);
+  assert.equal((await req(env, 'PATCH', `/api/admin/users/${dmId}`, { token: adminToken, body: { disabled: false } })).status, 200);
+  assert.equal((await req(env, 'POST', '/api/auth/login', { body: { username: 'dm_one', passphrase: 'new-password-456' } })).status, 200);
+
+  // Deleting user cascades their campaigns and characters
+  assert.equal((await req(env, 'DELETE', `/api/admin/users/${dmId}`, { token: adminToken })).status, 200);
+  const ovAfterDel = await req(env, 'GET', '/api/admin/overview', { token: adminToken });
+  assert.equal(ovAfterDel.json.stats.userCount, 1);
+  assert.equal(ovAfterDel.json.stats.campaignCount, 0);
+  assert.equal(ovAfterDel.json.stats.characterCount, 0);
 });

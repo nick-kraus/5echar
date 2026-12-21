@@ -24,7 +24,7 @@ import {
 } from './modals.js';
 import { closeDropboxModal, closeGDriveModal } from './cloud.js';
 import {
-  closeCampaignModal, closeConflictModal, closePartyView,
+  closeConflictModal,
   renderPartySwitcherBar, renderReadOnlyBanner
 } from './campaign.js';
 import { renderCompanions } from './companions.js';
@@ -1405,10 +1405,7 @@ function showStartScreen(openCreateForm = false) {
   closeShareModal();
   closeDropboxModal();
   closeGDriveModal();
-  closeCampaignModal();
   closeConflictModal();
-  closePartyView();
-  $('partyView')?.classList.add('hidden');
   updateUndoRedoButtons();
   $('startChoiceView').classList.toggle('hidden', openCreateForm);
   $('createCharacterForm').classList.toggle('hidden', !openCreateForm);

@@ -3,12 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "db:migrations:apply": "wrangler d1 migrations apply DB --remote",
-    "deploy": "npm run db:migrations:apply && wrangler deploy",
+    "dev": "cf dev --mode local",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local",
+    "db:export": "wrangler d1 export 5echar-sync-db --remote --output=backup.sql",
     "test": "node --test test/worker.test.mjs"
   },
   "devDependencies": {
+    "cf": "^1.2.0",
     "wrangler": "^4.0.0"
   }
 }

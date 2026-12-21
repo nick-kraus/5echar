@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campaign Server Guide | 5echar</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <span class="brand">5echar <span class="brand-tag">Campaign Server</span></span>
+    </div>
+    <nav class="topbar-right topbar-nav" aria-label="Site navigation">
+      <a class="btn btn-sm" href="./">Character Sheet</a>
+      <a class="btn btn-sm" href="./party.html">Party</a>
+      <a class="btn btn-sm" href="./server.html">Campaign Server</a>
+      <a class="btn btn-sm btn-primary" href="./server-guide.html" aria-current="page">Server Guide</a>
+    </nav>
+  </header>
+
+  <main class="guide-screen" id="serverGuideView" aria-labelledby="serverGuideTitle">
+    <div class="guide-card">
+      <div class="guide-head">
+        <div>
+          <h1 id="serverGuideTitle">Campaign Server Guide</h1>
+          <p class="guide-subtitle">Run your own free 5echar sync server on Cloudflare Workers and D1. Invite friends to run isolated campaigns without asking them to deploy anything.</p>
+        </div>
+        <a class="btn btn-sm" href="./">← Back to 5echar</a>
+      </div>
+
+      <nav class="guide-nav" aria-label="Guide Sections">
+        <a class="guide-nav-btn" href="#secOverview">How It Works</a>
+        <a class="guide-nav-btn" href="#secDeploy">Deploy a Server</a>
+        <a class="guide-nav-btn" href="#secRoles">Accounts &amp; Roles</a>
+        <a class="guide-nav-btn" href="#secSecurity">Security &amp; Privacy</a>
+        <a class="guide-nav-btn" href="#secLimits">Limits &amp; Caveats</a>
+        <a class="guide-nav-btn" href="#secOps">Backups &amp; Fixes</a>
+      </nav>
+
+      <section class="guide-section" id="secOverview">
+        <h2>How Campaign Servers Work</h2>
+        <p>5echar does not run a central server for everyone. Instead, you deploy the tiny backend in <code>sync-server/</code> to your own free Cloudflare account (no credit card needed). Your server runs on Cloudflare Workers with a D1 SQLite database.</p>
+        <p>One server handles both solo tables and friend groups. You claim the server as admin, create signup codes for other DMs, and share links. Each DM owns their campaigns and can't see anyone else's sheets. Players don't need accounts at all. They just open the invite link their DM sends.</p>
+        <ul class="guide-list">
+          <li><strong>No server needed for local viewing:</strong> Want to inspect multiple character sheets during a session without hosting anything? Open <strong>Party</strong> in the hosted app and drop several <code>.5echar</code> files into the Local Party Binder.</li>
+          <li><strong>Offline file stays offline:</strong> The downloadable single-file <code>5echar.html</code> strips all Campaign Server and Party View code. It keeps the full character sheet working without internet access.</li>
+          <li><strong>Bring your own backend:</strong> Anyone who doesn't want to use your server can deploy their own copy in a few minutes and point 5echar at that URL instead.</li>
+        </ul>
+      </section>
+
+      <section class="guide-section" id="secDeploy">
+        <h2>Deploy Your Own Server</h2>
+        <p>You'll need a free <a class="guide-demo-link" href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare account</a> (skip adding a payment method) and Node.js 18 or newer if you use the CLI. Don't bind Cloudflare R2 storage to this Worker unless you want to put a card on file. Workers and D1 alone run free.</p>
+
+        <h3>Option 1: Cloudflare <code>cf</code> CLI (recommended)</h3>
+        <p>Cloudflare's <code>cf</code> 1.0 CLI replaces Wrangler as the default tool. Run these commands from a terminal to create the database, apply the schema migration, and deploy:</p>
+        <pre class="guide-pre"><code>git clone https://github.com/nick-kraus/5echar.git
+cd 5echar/sync-server
+npm install
+npx cf auth login
+npx cf d1 create --name 5echar-sync-db</code></pre>
+        <p>Copy the returned database ID and pass it when applying migrations (<code>cf d1</code> uses the database UUID on remote commands):</p>
+        <pre class="guide-pre"><code>npx cf d1 migrations apply &lt;DATABASE_ID&gt; --dir migrations
+npm run deploy</code></pre>
+        <p>You can also add <code>id: "&lt;DATABASE_ID&gt;"</code> inside <code>bindings.d1({ name: "5echar-sync-db", id: "&lt;DATABASE_ID&gt;" })</code> in <code>sync-server/cloudflare.config.ts</code> to pin that exact database. <code>cf deploy</code> prints your live URL like <code>https://5echar-sync.your-subdomain.workers.dev</code>. Save that URL.</p>
+
+        <h3>Option 2: One-click Cloudflare button</h3>
+        <p>You can try <a class="guide-demo-link" href="https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar/tree/main/sync-server" target="_blank" rel="noopener">Deploy to Cloudflare</a> directly from your browser. Cloudflare clones <code>sync-server/</code>, sets up D1, and runs <code>npm run deploy</code>. If Cloudflare's deployer fails to clone this SHA-256 GitHub repository, fall back to Option 1 above.</p>
+
+        <h3>Allowed origins</h3>
+        <p><code>ALLOWED_ORIGINS</code> in <code>cloudflare.config.ts</code> lists which browser origins can call your Worker. It defaults to:</p>
+        <pre class="guide-pre"><code>https://nick-kraus.github.io,http://localhost:8000</code></pre>
+        <p>If you fork and host 5echar on your own domain, add that origin (comma-separated, no trailing slash) and redeploy.</p>
+
+        <h3>Run it locally first</h3>
+        <p>You can test the full backend on your own computer without a Cloudflare account:</p>
+        <pre class="guide-pre"><code>cd sync-server
+npm install
+npm run db:migrate:local
+npm run dev</code></pre>
+        <p>That starts the Worker at <code>http://localhost:8787</code>. Run <code>npm run dev</code> in the repo root to serve the frontend at <code>http://localhost:8000/</code>, then connect on <a class="guide-demo-link" href="./server.html">server.html</a> using <code>http://localhost:8787</code>. Use <code>localhost</code>, not <code>127.0.0.1</code>, so CORS matches.</p>
+      </section>
+
+      <section class="guide-section" id="secRoles">
+        <h2>First-Time Setup, Accounts, and Roles</h2>
+        <p>Once your Worker is live, open <a class="guide-demo-link" href="./server.html">Campaign Server</a> (<code>server.html</code>), paste your server URL, and click <strong>Check Server</strong>. Because the database starts empty, 5echar shows the <strong>Claim New Server (Admin Setup)</strong> form. Pick a username and an 8+ character passphrase to lock down the server as admin. You can bookmark <code>server.html#overview</code>, <code>server.html#users</code>, <code>server.html#campaigns</code>, and <code>party.html</code> directly.</p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead>
+              <tr>
+                <th>Role</th>
+                <th>Account?</th>
+                <th>Scope</th>
+                <th>What they can do</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Server Admin</strong></td>
+                <td>Yes (first setup)</td>
+                <td>Whole server</td>
+                <td>See Server Overview (counts, storage, all campaigns, active links), toggle signups, create or revoke DM signup codes, disable or delete users, send 24-hour password reset links, and manage any campaign.</td>
+              </tr>
+              <tr>
+                <td><strong>Registered DM</strong></td>
+                <td>Yes (signup code)</td>
+                <td>Campaigns they own</td>
+                <td>Sign in from any device, create up to 10 campaigns, edit or delete characters in their campaigns, pick teammate visibility, and send or revoke join, player, and viewer links. Can't see other DMs' campaigns.</td>
+              </tr>
+              <tr>
+                <td><strong>Scoped DM Link</strong></td>
+                <td>No (admin link)</td>
+                <td>One campaign</td>
+                <td>Optional invite-only co-DM access minted by the server admin for a single campaign. Can't create or delete campaigns or see other games.</td>
+              </tr>
+              <tr>
+                <td><strong>Campaign Join Link</strong></td>
+                <td>No</td>
+                <td>One campaign</td>
+                <td>Shared by a DM so players who already built a <code>.5echar</code> file can upload it and join. Once they upload, the app upgrades them to a Player link tied to that character.</td>
+              </tr>
+              <tr>
+                <td><strong>Player</strong></td>
+                <td>No</td>
+                <td>One character</td>
+                <td>Edit and save (<code>Ctrl+S</code>) their own sheet. Teammate access follows the campaign's visibility setting: <strong>Full sheets (read-only)</strong>, <strong>Summary cards only</strong>, or <strong>Own sheet only</strong>.</td>
+              </tr>
+              <tr>
+                <td><strong>Read-Only Viewer</strong></td>
+                <td>No</td>
+                <td>One campaign</td>
+                <td>Browse Party View and open full sheets without edit access. Handy for spectators or note-takers.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="guide-grid" style="margin-top:12px;">
+          <div class="guide-subcard">
+            <h3>Inviting other DMs</h3>
+            <p>Open <strong>Server &amp; Campaigns → Users &amp; Signups</strong>. Create a signup code with a label and optional limit (<code>1</code>, <code>5</code>, <code>10</code>, or unlimited uses). 5echar copies a clickable <code>#signup=</code> link. Your friend opens it, picks a username and passphrase, and lands straight on <strong>Create Campaign</strong>.</p>
+          </div>
+          <div class="guide-subcard">
+            <h3>Playing in multiple tabs</h3>
+            <p>From <strong>Party</strong>, click <strong>New Tab</strong> on a card or <code>↗</code> in the table view (or <code>Ctrl+click</code> / middle-click <strong>Open Sheet</strong>) to keep several characters open side by side. Same-browser tabs use token-free links and keep independent reload state.</p>
+          </div>
+          <div class="guide-subcard">
+            <h3>Simultaneous edit conflicts</h3>
+            <p>Every sheet tracks a version number. If a DM and a player save the same character at the same time, the server returns a conflict prompt instead of overwriting silently. You can reload the latest version, overwrite with yours, or download a local backup file.</p>
+          </div>
+          <div class="guide-subcard">
+            <h3>No-email password resets</h3>
+            <p>Free Workers don't send email. If a DM forgets their passphrase, the server admin clicks <strong>Reset Link</strong> next to their account in <strong>Users &amp; Signups</strong>. That creates a single-use 24-hour link that sets a new passphrase and signs out all old sessions.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="guide-section" id="secSecurity">
+        <h2>Security &amp; Privacy</h2>
+        <p>Here is what protects accounts and sheets on a shared server, along with the honest trust boundary.</p>
+        <ul class="guide-list">
+          <li><strong>Salted passphrase hashing:</strong> Passphrases use a random 16-byte salt per user and PBKDF2-SHA256 at <code>100,000</code> iterations, compared in constant time. Missing usernames still run a dummy hash check to reduce timing leaks.</li>
+          <li><strong>Hashed session tokens with expiry:</strong> Sessions use 256-bit random tokens stored only as SHA-256 hashes in D1. Login sessions expire after <strong>30 days</strong>. Clicking <strong>Sign Out</strong> revokes the token on the server right away.</li>
+          <li><strong>Brute-force rate limiting:</strong> Failed sign-in, signup, and password reset attempts are counted in D1. After <strong>10 failures in 15 minutes</strong> per IP or username, the server locks that key out and returns HTTP <code>429</code>.</li>
+          <li><strong>Cross-DM isolation:</strong> Every campaign, character, and invite route checks ownership on the server. DM A gets HTTP <code>403</code> for DM B's campaigns, characters, and links even with hand-crafted requests.</li>
+          <li><strong>Kill switch and account controls:</strong> Admins can pause new DM signups globally, revoke any signup code or active session, disable a user (revoking their sessions immediately), or delete a user and cascade-remove their campaigns.</li>
+          <li><strong>Clean browser URLs:</strong> Invite, signup, and reset links keep secrets in the URL hash fragment (never sent to the server in the initial page request). 5echar strips the hash immediately after reading it. Same-browser <strong>New Tab</strong> links carry no tokens at all.</li>
+          <li><strong>Reset token isolation:</strong> Password reset tokens last <strong>24 hours</strong>, work once, and get rejected if someone tries to send them as a normal login token.</li>
+        </ul>
+        <p style="margin-top:10px;"><strong>Trust boundary:</strong> DMs and players are isolated from each other, not from the server admin. Character sheets are stored as readable records in the server owner's D1 database (they aren't end-to-end encrypted). Only join servers run by someone you trust, or deploy your own copy.</p>
+        <p><strong>Browser storage:</strong> 5echar never writes character sheets to <code>localStorage</code> or cookies. Your connection token stays in IndexedDB for that browser until you sign out.</p>
+      </section>
+
+      <section class="guide-section" id="secLimits">
+        <h2>Limits, Quotas, and Caveats</h2>
+        <div class="guide-grid">
+          <div class="guide-subcard">
+            <h3>Built-in server quotas</h3>
+            <table class="guide-table">
+              <thead>
+                <tr>
+                  <th>Limit</th>
+                  <th>Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Max single character upload</td><td><code>1 MB</code></td></tr>
+                <tr><td>Portrait shown on Party cards</td><td><code>45 KB</code> data URL (full image still saved in sheet)</td></tr>
+                <tr><td>Campaigns per DM (admin exempt)</td><td><code>10</code></td></tr>
+                <tr><td>Characters per campaign (admin exempt)</td><td><code>25</code></td></tr>
+                <tr><td>Login session lifetime</td><td><code>30 days</code></td></tr>
+                <tr><td>Password reset link lifetime</td><td><code>24 hours</code> (single use)</td></tr>
+                <tr><td>Auth lockout threshold</td><td><code>10</code> failures / <code>15 min</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="guide-subcard">
+            <h3>Cloudflare free tier (Workers + D1)</h3>
+            <table class="guide-table">
+              <thead>
+                <tr>
+                  <th>Resource</th>
+                  <th>Free Allowance</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Worker requests</td><td><code>100,000 / day</code></td></tr>
+                <tr><td>Worker CPU time</td><td><code>10 ms / request</code></td></tr>
+                <tr><td>D1 row reads</td><td><code>5,000,000 / day</code></td></tr>
+                <tr><td>D1 row writes</td><td><code>100,000 / day</code></td></tr>
+                <tr><td>D1 database storage</td><td><code>500 MB</code></td></tr>
+                <tr><td>Idle pausing</td><td>None (stays warm)</td></tr>
+              </tbody>
+            </table>
+            <p style="margin-top:8px;font-size:12px;">Even a dozen active groups playing on the same night use a small fraction of these daily caps. Check Cloudflare's docs for the latest tier numbers.</p>
+          </div>
+        </div>
+
+        <h3 style="margin-top:14px;">Known caveats</h3>
+        <ul class="guide-list">
+          <li><strong>Polling, not live sockets:</strong> Party View refreshes when you open it, click <strong>Refresh</strong>, or leave the 30-second <strong>Auto</strong> toggle checked. Changes don't push instantly across screens.</li>
+          <li><strong>No email or self-serve recovery:</strong> Forgetting the admin passphrase means resetting the hash directly in D1 or redeploying a fresh database.</li>
+          <li><strong>No automatic backups:</strong> Export your D1 database periodically if you care about long-running campaigns. Players can always keep a local <code>.5echar</code> backup via <strong>Download Copy</strong>.</li>
+          <li><strong>Hosted HTTPS or localhost only:</strong> Campaign Server sync can't run inside a <code>file://</code> offline copy.</li>
+          <li><strong>Single shared admin role:</strong> There's one server admin tier. Don't hand out the admin passphrase if you only want a friend to run their own game. Give them a DM signup code instead.</li>
+        </ul>
+      </section>
+
+      <section class="guide-section" id="secOps">
+        <h2>Backups, Updates, and Troubleshooting</h2>
+        <h3>Export a backup</h3>
+        <p>For point-in-time recovery, <code>cf</code> includes D1 Time Travel (<code>npx cf d1 time-travel get-bookmark &lt;DATABASE_ID&gt;</code> and <code>restore</code>). To export a plain SQL dump file, run the bundled Wrangler export script:</p>
+        <pre class="guide-pre"><code>cd sync-server
+npm run db:export</code></pre>
+
+        <h3>Update to a newer version</h3>
+        <p>Pull the latest repo changes, apply any new migrations, and redeploy from <code>sync-server/</code>:</p>
+        <pre class="guide-pre"><code>git pull
+cd sync-server
+npm install
+npx cf d1 migrations apply &lt;DATABASE_ID&gt; --dir migrations
+npm run deploy</code></pre>
+
+        <h3>Reset local dev database</h3>
+        <p>If an older local schema fails after pulling changes, wipe the local state folder and re-apply migrations:</p>
+        <pre class="guide-pre"><code>cd sync-server
+rm -rf .cloudflare/state .wrangler/state
+npm run db:migrate:local</code></pre>
+
+        <h3>Quick fixes</h3>
+        <ul class="guide-list">
+          <li><strong>Blocked by CORS in local dev:</strong> Open <code>http://localhost:8000/</code> instead of <code>http://127.0.0.1:8000/</code>, or add your exact origin to <code>ALLOWED_ORIGINS</code> in <code>cloudflare.config.ts</code>.</li>
+          <li><strong>HTTP 401 when refreshing Party View:</strong> Your 30-day session expired, an admin revoked your link, or the account was disabled. Sign in again or ask for a fresh link.</li>
+          <li><strong>HTTP 429 on sign-in or signup:</strong> Too many failed tries triggered the 15-minute lockout. Wait for the timer shown in the error message.</li>
+          <li><strong>One-click deploy fails to clone:</strong> Cloudflare's button sometimes rejects SHA-256 GitHub repositories. Deploy with the Wrangler CLI steps in <a class="guide-demo-link" href="#secDeploy">Deploy Your Own Server</a>.</li>
+          <li><strong>Signup link opens an old account:</strong> Opening a <code>#signup=</code> or <code>#reset=</code> link clears the saved browser session first, so make sure you open the full URL including the <code>#</code> part.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer no-print">
+    5echar · <a class="guide-demo-link" href="./">Open Character Sheet</a> · <a class="guide-demo-link" href="https://github.com/nick-kraus/5echar" target="_blank" rel="noopener">GitHub</a>
+  </footer>
+</body>
+</html>

@@ -4,6 +4,8 @@ import { bytesToBase64Url, base64UrlToBytes } from './share.js';
 
 const CAMPAIGN_AUTH_DB_NAME = '5echar-campaign-v1';
 const CAMPAIGN_AUTH_STORE = 'auth';
+const CAMPAIGN_HANDOFF_STORE = 'handoff';
+const CAMPAIGN_DB_VERSION = 2;
 const CAMPAIGN_AUTH_RECORD_KEY = 'current';
 const MAX_SUMMARY_PORTRAIT_CHARS = 45000;
 
@@ -62,8 +64,7 @@ function decodeServerInviteFragment(hashStr) {
   }
 }
 
-function buildServerInviteUrl(inviteObj, baseHref = '') {
-  const fragment = encodeServerInviteFragment(inviteObj);
+function resolveAppPageUrl(baseHref = '', pageFile = '') {
   let base = PUBLIC_SHARE_URL;
   if (baseHref) {
     try {
@@ -75,7 +76,128 @@ function buildServerInviteUrl(inviteObj, baseHref = '') {
       base = PUBLIC_SHARE_URL;
     }
   }
-  return `${base}${fragment}`;
+  base = base.replace(/(?:index|party|server|server-guide)\.html$/i, '');
+  if (!base.endsWith('/')) base += '/';
+  const cleanPage = String(pageFile || '').replace(/^\/+/, '');
+  return `${base}${cleanPage}`;
+}
+
+function buildServerInviteUrl(inviteObj, baseHref = '', pageFile = '') {
+  const targetPage = pageFile !== '' ? pageFile : (inviteObj?.charId ? '' : 'party.html');
+  return `${resolveAppPageUrl(baseHref, targetPage)}${encodeServerInviteFragment(inviteObj)}`;
+}
+
+function encodeServerSignupFragment({ url, code } = {}) {
+  const normUrl = normalizeServerUrl(url);
+  const cleanCode = String(code || '').trim();
+  if (!normUrl || !cleanCode) throw new Error('Server URL and signup code are required.');
+  const bytes = new TextEncoder().encode(JSON.stringify({ u: normUrl, k: cleanCode }));
+  return `#signup=${bytesToBase64Url(bytes)}`;
+}
+
+function decodeServerSignupFragment(hashStr) {
+  const raw = String(hashStr || '').trim();
+  if (!raw.startsWith('#signup=')) return null;
+  const b64u = raw.slice('#signup='.length).split('&')[0].trim();
+  if (!b64u) return null;
+  try {
+    const json = new TextDecoder('utf-8', { fatal: true }).decode(base64UrlToBytes(b64u));
+    const obj = JSON.parse(json);
+    if (!isPlainObject(obj)) return null;
+    const url = normalizeServerUrl(obj.u || obj.url || '');
+    const code = String(obj.k || obj.code || '').trim();
+    if (!url || !code) return null;
+    return { url, code };
+  } catch {
+    return null;
+  }
+}
+
+function buildServerSignupUrl(obj, baseHref = '') {
+  return `${resolveAppPageUrl(baseHref, 'server.html')}${encodeServerSignupFragment(obj)}`;
+}
+
+function encodePasswordResetFragment({ url, token, username = '' } = {}) {
+  const normUrl = normalizeServerUrl(url);
+  const cleanToken = String(token || '').trim();
+  if (!normUrl || !cleanToken) throw new Error('Server URL and reset token are required.');
+  const payload = { u: normUrl, t: cleanToken };
+  if (username) payload.n = String(username).trim();
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  return `#reset=${bytesToBase64Url(bytes)}`;
+}
+
+function decodePasswordResetFragment(hashStr) {
+  const raw = String(hashStr || '').trim();
+  if (!raw.startsWith('#reset=')) return null;
+  const b64u = raw.slice('#reset='.length).split('&')[0].trim();
+  if (!b64u) return null;
+  try {
+    const json = new TextDecoder('utf-8', { fatal: true }).decode(base64UrlToBytes(b64u));
+    const obj = JSON.parse(json);
+    if (!isPlainObject(obj)) return null;
+    const url = normalizeServerUrl(obj.u || obj.url || '');
+    const token = String(obj.t || obj.token || '').trim();
+    if (!url || !token) return null;
+    return { url, token, username: String(obj.n || obj.username || '').trim() };
+  } catch {
+    return null;
+  }
+}
+
+function buildPasswordResetUrl(obj, baseHref = '') {
+  return `${resolveAppPageUrl(baseHref, 'server.html')}${encodePasswordResetFragment(obj)}`;
+}
+
+function encodePartyTabFragment(opts = {}) {
+  if (opts?.mode === 'server') {
+    const campaignId = String(opts.campaignId || '').trim();
+    const charId = String(opts.charId || '').trim();
+    if (!campaignId || !charId) {
+      throw new Error('Campaign ID and character ID are required for a server party tab link.');
+    }
+    return `#party-tab=server:${encodeURIComponent(campaignId)}:${encodeURIComponent(charId)}`;
+  }
+  if (opts?.mode === 'local') {
+    const handoffId = String(opts.handoffId || '').trim();
+    if (!handoffId) {
+      throw new Error('Handoff ID is required for a local party tab link.');
+    }
+    return `#party-tab=local:${encodeURIComponent(handoffId)}`;
+  }
+  throw new Error('Invalid party tab mode.');
+}
+
+function decodePartyTabFragment(hashStr) {
+  const raw = String(hashStr || '').trim();
+  if (!raw.startsWith('#party-tab=')) return null;
+  const spec = raw.slice('#party-tab='.length).split('&')[0].trim();
+  if (!spec) return null;
+  const parts = spec.split(':');
+  try {
+    if (parts[0] === 'server' && parts.length === 3) {
+      const campaignId = decodeURIComponent(parts[1]).trim();
+      const charId = decodeURIComponent(parts[2]).trim();
+      if (!campaignId || !charId) return null;
+      return { mode: 'server', campaignId, charId };
+    }
+    if (parts[0] === 'local' && parts.length === 2) {
+      const handoffId = decodeURIComponent(parts[1]).trim();
+      if (!handoffId) return null;
+      return { mode: 'local', handoffId };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function buildSameOriginPartyTabUrl(tabOpts, baseHref = '') {
+  return `${resolveAppPageUrl(baseHref, '')}${encodePartyTabFragment(tabOpts)}`;
+}
+
+function isCampaignManagerRole(role) {
+  return role === 'admin' || role === 'dm';
 }
 
 function parseCampaignAuthStorage(raw) {
@@ -84,12 +206,15 @@ function parseCampaignAuthStorage(raw) {
     if (!isPlainObject(obj)) return null;
     const serverUrl = normalizeServerUrl(obj.serverUrl || '');
     const token = String(obj.token || '').trim();
-    const role = ['dm', 'player', 'join', 'viewer'].includes(obj.role) ? obj.role : '';
+    const role = ['admin', 'dm', 'player', 'join', 'viewer'].includes(obj.role) ? obj.role : '';
     if (!serverUrl || !token || !role) return null;
     return {
       serverUrl,
       token,
       role,
+      userId: String(obj.userId || ''),
+      username: String(obj.username || ''),
+      displayName: String(obj.displayName || ''),
       campaignId: String(obj.campaignId || ''),
       characterId: String(obj.characterId || ''),
       label: String(obj.label || '')
@@ -197,8 +322,14 @@ function formatRelativeTime(isoStr) {
 }
 
 export {
-  CAMPAIGN_AUTH_DB_NAME, CAMPAIGN_AUTH_STORE, CAMPAIGN_AUTH_RECORD_KEY,
+  CAMPAIGN_AUTH_DB_NAME, CAMPAIGN_AUTH_STORE, CAMPAIGN_HANDOFF_STORE, CAMPAIGN_DB_VERSION,
+  CAMPAIGN_AUTH_RECORD_KEY,
+  resolveAppPageUrl,
   normalizeServerUrl, encodeServerInviteFragment, decodeServerInviteFragment,
-  buildServerInviteUrl, parseCampaignAuthStorage, buildCharacterPartySummary,
+  buildServerInviteUrl,
+  encodeServerSignupFragment, decodeServerSignupFragment, buildServerSignupUrl,
+  encodePasswordResetFragment, decodePasswordResetFragment, buildPasswordResetUrl,
+  encodePartyTabFragment, decodePartyTabFragment, buildSameOriginPartyTabUrl,
+  isCampaignManagerRole, parseCampaignAuthStorage, buildCharacterPartySummary,
   sortPartySummaries, formatRelativeTime
 };

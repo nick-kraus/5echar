@@ -1,0 +1,412 @@
+{
+  "format": "dnd5e-character-sheet",
+  "schemaVersion": 12,
+  "appVersion": "1.12.0",
+  "savedAt": "2026-12-20T20:25:00.000Z",
+  "character": {
+    "name": "Thorin Stonehelm",
+    "playerName": "Sam",
+    "classes": [
+      {
+        "name": "Paladin",
+        "level": 9
+      }
+    ],
+    "background": "Soldier",
+    "race": "Mountain Dwarf",
+    "alignment": "LG",
+    "xp": 48000,
+    "inspiration": false,
+    "proficiencyBonusOverride": null,
+    "abilities": {
+      "str": 18,
+      "dex": 10,
+      "con": 16,
+      "int": 10,
+      "wis": 12,
+      "cha": 16
+    },
+    "savingThrows": {
+      "str": false,
+      "dex": false,
+      "con": false,
+      "int": false,
+      "wis": true,
+      "cha": true
+    },
+    "savingThrowOverrides": {},
+    "skills": {
+      "acrobatics": 0,
+      "animal_handling": 0,
+      "arcana": 0,
+      "athletics": 1,
+      "deception": 0,
+      "history": 0,
+      "insight": 1,
+      "intimidation": 1,
+      "investigation": 0,
+      "medicine": 0,
+      "nature": 0,
+      "perception": 0,
+      "performance": 0,
+      "persuasion": 1,
+      "religion": 1,
+      "sleight_of_hand": 0,
+      "stealth": 0,
+      "survival": 0
+    },
+    "skillOverrides": {},
+    "otherProficiencies": "**Armor:** All armor, shields\n**Weapons:** Simple, martial\n**Tools:** Smith's tools, dice set\n**Languages:** Common, Dwarvish",
+    "combat": {
+      "ac": 20,
+      "initiativeOverride": null,
+      "speed": "25 ft",
+      "hpMax": 85,
+      "hpCurrent": 68,
+      "hpTemp": 8,
+      "hitDiceTotal": "9d10",
+      "hitDiceCurrent": "7d10",
+      "deathSaves": {
+        "successes": 0,
+        "failures": 0
+      }
+    },
+    "attacks": [
+      {
+        "name": "Warhammer +1",
+        "atkBonus": "+9",
+        "damageType": "1d8+5 bludgeoning"
+      },
+      {
+        "name": "Javelin",
+        "atkBonus": "+8",
+        "damageType": "1d6+4 piercing"
+      },
+      {
+        "name": "Divine Smite (L1)",
+        "atkBonus": "On hit",
+        "damageType": "2d8 radiant"
+      }
+    ],
+    "attacksNotes": "**Extra Attack:** 2 attacks per Attack action.\n**Aura of Protection:** Allies within 10 ft add `+3` to saving throws.",
+    "currency": {
+      "cp": 25,
+      "sp": 80,
+      "ep": 0,
+      "gp": 210,
+      "pp": 4
+    },
+    "equipment": "- **Plate Armor** (AC 18)\n- **Shield** (+2 AC)\n- **Warhammer +1**\n- 4× Javelin\n- Holy Symbol (amulet)\n- Explorer's Pack",
+    "personality": {
+      "traits": "I stand between danger and my companions without waiting to be asked.",
+      "ideals": "An oath kept in hard times holds more weight than a hundred victories.",
+      "bonds": "My clan forge keeps the names of every shield-bearer who fell defending the valley.",
+      "flaws": "I refuse to retreat even when a tactical withdrawal would save time."
+    },
+    "featuresAndTraits": "### Mountain Dwarf\n- **Darkvision** 60 ft · **Dwarven Resilience** (poison saves & resistance)\n- Speed is not reduced by heavy armor\n\n### Paladin 9\n- **Divine Sense** (4/LR) · **Lay on Hands** (45 HP/LR)\n- **Fighting Style:** Defense (+1 AC not stacked here) / **Extra Attack**\n- **Aura of Protection** (+3 to saves within 10 ft)\n- **Aura of Courage** (immune to frightened within 10 ft)",
+    "details": {
+      "age": "84",
+      "height": "4'6\"",
+      "weight": "178 lb",
+      "eyes": "Dark brown",
+      "skin": "Weathered tan",
+      "hair": "Braided auburn",
+      "appearance": "Wears battered steel plate engraved with anvil runes and a faded green wool cloak fastened by a brass clasp.",
+      "portrait": "",
+      "backstory": "Served ten years guarding mountain supply caravans before swearing an oath to keep frontier roads open for settlers and merchants alike.",
+      "allies": "- **Captain Maeve Harlan** — Phandalin watch\n- **Mara Ashwood** — travel companion",
+      "organizationName": "Ironwatch Guild",
+      "organizationSymbol": "",
+      "additionalFeatures": "### Tactics\nOpen fights with *Bless* on the front line, then hold slots for *Revivify* or critical Divine Smites.",
+      "treasure": "Carved slate token from the old Stonehelm hall; 1× diamond (300 gp) kept for *Revivify*."
+    },
+    "spellcasting": {
+      "className": "Paladin",
+      "ability": "cha",
+      "saveDcOverride": null,
+      "attackBonusOverride": null,
+      "preparedMaxOverride": null,
+      "pactMagic": {
+        "slotLevel": 1,
+        "slotsTotal": 0,
+        "slotsExpended": 0
+      },
+      "cantrips": [],
+      "levels": {
+        "1": {
+          "slotsTotal": 4,
+          "slotsExpended": 1,
+          "spells": [
+            {
+              "name": "Bless",
+              "prepared": true,
+              "school": "Enchantment",
+              "castingTime": "1 action",
+              "range": "30 feet",
+              "components": "V, S, M (a sprinkling of holy water)",
+              "duration": "Concentration, up to 1 minute",
+              "ritual": false,
+              "concentration": true,
+              "materialCost": "",
+              "description": "Up to **3 creatures** of your choice within range add **`1d4`** to attack rolls and saving throws while the spell lasts."
+            },
+            {
+              "name": "Cure Wounds",
+              "prepared": true,
+              "school": "Evocation",
+              "castingTime": "1 action",
+              "range": "Touch",
+              "components": "V, S",
+              "duration": "Instantaneous",
+              "ritual": false,
+              "concentration": false,
+              "materialCost": "",
+              "description": "A creature you touch regains **`1d8 + 3`** hit points. No effect on undead or constructs."
+            },
+            {
+              "name": "Shield of Faith",
+              "prepared": true,
+              "school": "Abjuration",
+              "castingTime": "1 bonus action",
+              "range": "60 feet",
+              "components": "V, S, M (small parchment with holy text)",
+              "duration": "Concentration, up to 10 minutes",
+              "ritual": false,
+              "concentration": true,
+              "materialCost": "",
+              "description": "A shimmering field surrounds a creature of your choice, granting **+2 AC**."
+            },
+            {
+              "name": "Protection from Evil and Good",
+              "prepared": true,
+              "school": "Abjuration",
+              "castingTime": "1 action",
+              "range": "Touch",
+              "components": "V, S, M (holy water or powdered silver and iron, consumed)",
+              "duration": "Concentration, up to 10 minutes",
+              "ritual": false,
+              "concentration": true,
+              "materialCost": "",
+              "description": "Wards one willing creature against aberrations, celestials, elementals, fey, fiends, and undead."
+            }
+          ]
+        },
+        "2": {
+          "slotsTotal": 3,
+          "slotsExpended": 0,
+          "spells": [
+            {
+              "name": "Lesser Restoration",
+              "prepared": true,
+              "school": "Abjuration",
+              "castingTime": "1 action",
+              "range": "Touch",
+              "components": "V, S",
+              "duration": "Instantaneous",
+              "ritual": false,
+              "concentration": false,
+              "materialCost": "",
+              "description": "Ends one disease or one condition afflicting the target: blinded, deafened, paralyzed, or poisoned."
+            },
+            {
+              "name": "Find Steed",
+              "prepared": false,
+              "school": "Conjuration",
+              "castingTime": "10 minutes",
+              "range": "30 feet",
+              "components": "V, S",
+              "duration": "Instantaneous",
+              "ritual": false,
+              "concentration": false,
+              "materialCost": "",
+              "description": "Summon a loyal celestial, fey, or fiend spirit in the form of a warhorse or other steed."
+            }
+          ]
+        },
+        "3": {
+          "slotsTotal": 2,
+          "slotsExpended": 0,
+          "spells": [
+            {
+              "name": "Revivify",
+              "prepared": true,
+              "school": "Necromancy",
+              "castingTime": "1 action",
+              "range": "Touch",
+              "components": "V, S, M (diamonds worth 300 gp, consumed)",
+              "duration": "Instantaneous",
+              "ritual": false,
+              "concentration": false,
+              "materialCost": "300 gp diamond",
+              "description": "Touch a creature that died within the last minute. It returns to life with **1 HP**."
+            },
+            {
+              "name": "Daylight",
+              "prepared": true,
+              "school": "Evocation",
+              "castingTime": "1 action",
+              "range": "60 feet",
+              "components": "V, S",
+              "duration": "1 hour",
+              "ritual": false,
+              "concentration": false,
+              "materialCost": "",
+              "description": "A **60-foot-radius sphere** of bright light spreads from a point or object, dispelling magical darkness of 3rd level or lower."
+            }
+          ]
+        },
+        "4": {
+          "slotsTotal": 0,
+          "slotsExpended": 0,
+          "spells": []
+        },
+        "5": {
+          "slotsTotal": 0,
+          "slotsExpended": 0,
+          "spells": []
+        },
+        "6": {
+          "slotsTotal": 0,
+          "slotsExpended": 0,
+          "spells": []
+        },
+        "7": {
+          "slotsTotal": 0,
+          "slotsExpended": 0,
+          "spells": []
+        },
+        "8": {
+          "slotsTotal": 0,
+          "slotsExpended": 0,
+          "spells": []
+        },
+        "9": {
+          "slotsTotal": 0,
+          "slotsExpended": 0,
+          "spells": []
+        }
+      }
+    },
+    "status": {
+      "exhaustion": 0,
+      "conditions": [],
+      "concentration": "Bless"
+    },
+    "resources": [
+      {
+        "id": "res_1",
+        "name": "Lay on Hands",
+        "current": 35,
+        "max": 45,
+        "resetOn": "long",
+        "display": "counter"
+      },
+      {
+        "id": "res_2",
+        "name": "Channel Divinity",
+        "current": 1,
+        "max": 1,
+        "resetOn": "short",
+        "display": "pips"
+      },
+      {
+        "id": "res_3",
+        "name": "Divine Sense",
+        "current": 3,
+        "max": 4,
+        "resetOn": "long",
+        "display": "pips"
+      }
+    ],
+    "companions": [],
+    "notes": [
+      {
+        "id": "note_1",
+        "title": "Watch Rotation",
+        "tag": "Party",
+        "date": "2026-12-20",
+        "body": "- First watch: **Vex Kestrel**\n- Second watch: **Thorin Stonehelm**\n- Third watch: **Mara Ashwood** & **Lyra Vance** (trance)"
+      },
+      {
+        "id": "note_2",
+        "title": "Supply Checklist",
+        "tag": "Gear",
+        "date": "2026-12-20",
+        "body": "- [x] 300 gp diamond for *Revivify*\n- [x] Spare oil flasks and torches\n- [ ] Replace bent javelin shaft in town"
+      }
+    ],
+    "modifiers": [
+      {
+        "id": "mod_1",
+        "label": "Aura of Protection",
+        "enabled": true,
+        "target": "allSaves",
+        "mode": "add",
+        "value": 3
+      }
+    ],
+    "inventory": {
+      "trackEncumbrance": true,
+      "variantEncumbrance": false,
+      "countCoinWeight": true,
+      "items": [
+        {
+          "id": "item_1",
+          "name": "Plate Armor",
+          "quantity": 1,
+          "weight": 65,
+          "category": "Armor",
+          "equipped": true,
+          "attuned": false,
+          "value": "1500 gp",
+          "notes": "AC 18; stealth disadvantage."
+        },
+        {
+          "id": "item_2",
+          "name": "Shield",
+          "quantity": 1,
+          "weight": 6,
+          "category": "Armor",
+          "equipped": true,
+          "attuned": false,
+          "value": "10 gp",
+          "notes": "+2 AC."
+        },
+        {
+          "id": "item_3",
+          "name": "Warhammer +1",
+          "quantity": 1,
+          "weight": 2,
+          "category": "Weapon",
+          "equipped": true,
+          "attuned": false,
+          "value": "Uncommon",
+          "notes": "Versatile (`1d10`); +1 attack and damage."
+        },
+        {
+          "id": "item_4",
+          "name": "Javelin",
+          "quantity": 4,
+          "weight": 2,
+          "category": "Weapon",
+          "equipped": false,
+          "attuned": false,
+          "value": "5 sp",
+          "notes": "Thrown (30/120 ft)."
+        },
+        {
+          "id": "item_5",
+          "name": "Diamond (Revivify)",
+          "quantity": 1,
+          "weight": null,
+          "category": "Gear",
+          "equipped": false,
+          "attuned": false,
+          "value": "300 gp",
+          "notes": "Consumed by *Revivify*."
+        }
+      ]
+    }
+  },
+  "extensions": {}
+}

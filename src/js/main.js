@@ -62,7 +62,7 @@ import {
 } from './ui/file-io.js';
 import {
   initCampaignUI, hydrateCampaignSession, maybeHandleServerInviteHash,
-  closeCampaignModal, closeConflictModal, closePartyView
+  maybeHandlePartyTabHash, closeConflictModal
 } from './ui/campaign.js';
 
 function bindEvents() {
@@ -1801,7 +1801,6 @@ function bindEvents() {
         !$('shareModalBackdrop').classList.contains('hidden') ||
         !$('dropboxModalBackdrop').classList.contains('hidden') ||
         !$('gdriveModalBackdrop').classList.contains('hidden') ||
-        Boolean($('campaignModalBackdrop') && !$('campaignModalBackdrop').classList.contains('hidden')) ||
         Boolean($('conflictModalBackdrop') && !$('conflictModalBackdrop').classList.contains('hidden')) ||
         !$('diceDrawer').classList.contains('hidden');
       closeAllInlineOverrides();
@@ -1813,12 +1812,10 @@ function bindEvents() {
       closeShareModal();
       closeDropboxModal();
       closeGDriveModal();
-      closeCampaignModal();
       closeConflictModal();
       setDiceDrawerOpen(false);
       clearRollToast();
       if (state.guideOpen && !hadOverlayOpen) closeGuideView();
-      else if (!hadOverlayOpen && $('partyView') && !$('partyView').classList.contains('hidden')) closePartyView();
     }
   });
 
@@ -1867,11 +1864,15 @@ async function startupInit() {
   await hydrateDropboxAuth();
   await hydrateGDriveAuth();
   const hash = typeof window !== 'undefined' ? window.location.hash : '';
-  if (hash && hash.startsWith('#server=')) {
+  if (hash && (hash.startsWith('#server=') || hash.startsWith('#signup=') || hash.startsWith('#reset='))) {
     const handledServer = await maybeHandleServerInviteHash();
     if (handledServer) return;
   }
   await hydrateCampaignSession();
+  if (hash && hash.startsWith('#party-tab=')) {
+    const handledPartyTab = await maybeHandlePartyTabHash();
+    if (handledPartyTab) return;
+  }
   if (hash && (hash.startsWith('#s=') || hash.startsWith('#u='))) {
     const loaded = await maybeLoadFromHash();
     if (loaded) return;

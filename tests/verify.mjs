@@ -37,6 +37,13 @@ const srcHtmlPath = path.join(rootDir, 'src', 'index.html');
 const html = fs.readFileSync(srcHtmlPath, 'utf8');
 const htmlWithoutScript = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
 
+const partyHtml = fs.readFileSync(path.join(rootDir, 'src', 'party.html'), 'utf8');
+const partyHtmlWithoutScript = partyHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+const serverHtml = fs.readFileSync(path.join(rootDir, 'src', 'server.html'), 'utf8');
+const serverHtmlWithoutScript = serverHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+const serverGuideHtml = fs.readFileSync(path.join(rootDir, 'src', 'server-guide.html'), 'utf8');
+const serverGuideHtmlWithoutScript = serverGuideHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+
 function listJsFiles(dir) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -63,10 +70,17 @@ async function test(name, fn) {
 }
 
 await test('Zero external http(s) URLs (offline single-file guarantee)', () => {
-  const externalRefs = [
-    ...html.matchAll(/<(?:script|link|img|iframe|source|audio|video)\b[^>]*\b(?:src|href)="(https?:\/\/[^"]+)"/gi)
-  ].map(m => m[1]);
-  assert.deepEqual(externalRefs, []);
+  for (const [pageName, pageHtml] of [
+    ['index.html', html],
+    ['party.html', partyHtml],
+    ['server.html', serverHtml],
+    ['server-guide.html', serverGuideHtml]
+  ]) {
+    const externalRefs = [
+      ...pageHtml.matchAll(/<(?:script|link|img|iframe|source|audio|video)\b[^>]*\b(?:src|href)="(https?:\/\/[^"]+)"/gi)
+    ].map(m => m[1]);
+    assert.deepEqual(externalRefs, [], `External asset URLs found in ${pageName}`);
+  }
   // Verify inline brand icons and GitHub repo link exist
   assert.ok(html.includes('<symbol id="ico-dropbox"'));
   assert.ok(html.includes('<symbol id="ico-gdrive"'));
@@ -83,13 +97,35 @@ await test('No persistent character database APIs used (localStorage, document.c
   assert.ok(codeOnly.includes('indexedDB'), 'IndexedDB expected strictly for FileSystemFileHandle persistence');
 });
 
-// 2. DOM integrity checks
-await test('All static $("id") references exist in HTML markup', () => {
-  const ids = new Set([...htmlWithoutScript.matchAll(/id="([^"]+)"/g)].map(m => m[1]));
-  const dollarRefs = [...script.matchAll(/\$\('([^']+)'\)/g)].map(m => m[1]);
-  const optionalBuildTimeIds = new Set(['embeddedSampleData']);
-  const missing = [...new Set(dollarRefs.filter(id => !ids.has(id) && !optionalBuildTimeIds.has(id)))];
-  assert.deepEqual(missing, []);
+// 2. DOM integrity checks (scoped per HTML page)
+await test('All static $("id") references exist in their corresponding HTML markup', () => {
+  const pageChecks = [
+    {
+      label: 'index.html',
+      markup: htmlWithoutScript,
+      files: jsFiles.filter(f => !f.includes(`${path.sep}pages${path.sep}`)),
+      optionalIds: new Set(['embeddedSampleData'])
+    },
+    {
+      label: 'party.html',
+      markup: partyHtmlWithoutScript,
+      files: [path.join(rootDir, 'src', 'js', 'pages', 'party-page.js')],
+      optionalIds: new Set()
+    },
+    {
+      label: 'server.html',
+      markup: serverHtmlWithoutScript,
+      files: [path.join(rootDir, 'src', 'js', 'pages', 'server-page.js')],
+      optionalIds: new Set()
+    }
+  ];
+  for (const check of pageChecks) {
+    const ids = new Set([...check.markup.matchAll(/id="([^"]+)"/g)].map(m => m[1]));
+    const pageScript = check.files.map(f => fs.readFileSync(f, 'utf8')).join('\n');
+    const dollarRefs = [...pageScript.matchAll(/\$\('([^']+)'\)/g)].map(m => m[1]);
+    const missing = [...new Set(dollarRefs.filter(id => !ids.has(id) && !check.optionalIds.has(id)))];
+    assert.deepEqual(missing, [], `Missing DOM IDs in ${check.label}: ${missing.join(', ')}`);
+  }
 });
 
 await test('All print-mirror targets exist in HTML markup', () => {
@@ -1699,6 +1735,47 @@ await test('In-app Guide page is accessible from menu, non-printing, and free of
   assert.ok(!guideText.includes('—'), 'Guide prose must avoid em-dash crutches');
 });
 
+await test('Campaign Server guide page and sync-server README follow human prose rules and stay offline-safe', () => {
+  const sgPath = path.join(rootDir, 'src', 'server-guide.html');
+  assert.ok(fs.existsSync(sgPath), 'Missing src/server-guide.html');
+  const sgHtml = fs.readFileSync(sgPath, 'utf8');
+
+  for (const id of ['secOverview', 'secDeploy', 'secRoles', 'secSecurity', 'secLimits', 'secOps']) {
+    assert.ok(sgHtml.includes(`id="${id}"`), `Missing server guide section #${id}`);
+  }
+  const externalRefs = [
+    ...sgHtml.matchAll(/<(?:script|link|img|iframe|source|audio|video)\b[^>]*\b(?:src|href)="(https?:\/\/[^"]+)"/gi)
+  ].map(m => m[1]);
+  assert.deepEqual(externalRefs, [], 'server-guide.html must not load external assets');
+
+  const sgText = sgHtml
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ');
+  const readmeText = fs.readFileSync(path.join(rootDir, 'sync-server', 'README.md'), 'utf8');
+
+  const bannedPhrases = [
+    'delve', 'leverage', 'utilize', 'facilitate', 'foster', 'underscore', 'showcase',
+    'embark', 'navigate', 'harness', 'elevate', 'streamline', 'revolutionize',
+    'crucial', 'vital', 'pivotal', 'seamless', 'robust', 'comprehensive', 'intricate',
+    'meticulous', 'nuanced', 'testament', 'game-changing', 'cutting-edge',
+    'tapestry', 'landscape', 'realm', 'paradigm', 'synergy', 'beacon', 'symphony',
+    'furthermore', 'moreover', 'additionally', 'consequently', 'that being said',
+    'at the end of the day'
+  ];
+  for (const [label, text] of [['server-guide.html', sgText], ['sync-server/README.md', readmeText]]) {
+    for (const phrase of bannedPhrases) {
+      const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      assert.ok(!new RegExp(`\\b${escaped}\\b`, 'i').test(text), `Banned phrase "${phrase}" in ${label}`);
+    }
+    assert.ok(!text.includes('—'), `${label} must not contain em-dashes`);
+  }
+  assert.ok(!/\bjson\b/i.test(sgText), 'server-guide.html must not mention JSON');
+  assert.ok(!/\.json(?!c)\b/i.test(sgText), 'server-guide.html must not mention .json files');
+});
+
 await test('Feature H: Global Modifiers normalize, apply speed math, cascade ability sets, respect overrides, and round-trip', () => {
   const norm = api.normalizeModifierEntry({
     label: 'Ring of Protection',
@@ -2066,18 +2143,25 @@ await test('Static lint guards: balanced CSS comments/braces, defined CSS vars, 
   const undefinedVars = [...new Set(usedVars.filter(v => !definedVars.has(v)))];
   assert.deepEqual(undefinedVars, [], `Undefined CSS variables: ${undefinedVars.join(', ')}`);
 
-  // 4. Zero duplicate HTML id attributes
-  const bodyNoStyle = htmlWithoutScript.replace(/<style>[\s\S]*?<\/style>/, '');
-  const idCounts = new Map();
-  for (const m of bodyNoStyle.matchAll(/\bid="([^"]+)"/g)) {
-    idCounts.set(m[1], (idCounts.get(m[1]) || 0) + 1);
+  // 4. Zero duplicate HTML id attributes within each page
+  for (const [pageName, pageMarkup] of [
+    ['index.html', htmlWithoutScript],
+    ['party.html', partyHtmlWithoutScript],
+    ['server.html', serverHtmlWithoutScript],
+    ['server-guide.html', serverGuideHtmlWithoutScript]
+  ]) {
+    const bodyNoStyle = pageMarkup.replace(/<style>[\s\S]*?<\/style>/, '');
+    const idCounts = new Map();
+    for (const m of bodyNoStyle.matchAll(/\bid="([^"]+)"/g)) {
+      idCounts.set(m[1], (idCounts.get(m[1]) || 0) + 1);
+    }
+    const dupIds = [...idCounts.entries()].filter(([, c]) => c > 1).map(([id]) => id);
+    assert.deepEqual(dupIds, [], `Duplicate HTML IDs in ${pageName}: ${dupIds.join(', ')}`);
   }
-  const dupIds = [...idCounts.entries()].filter(([, c]) => c > 1).map(([id]) => id);
-  assert.deepEqual(dupIds, [], `Duplicate HTML IDs: ${dupIds.join(', ')}`);
 
-  // 5. Zero duplicate top-level JS function declarations across src/js/**/*.js
+  // 5. Zero duplicate top-level JS function declarations across shared/app modules (pages are isolated entrypoints)
   const fnCounts = new Map();
-  for (const f of jsFiles) {
+  for (const f of jsFiles.filter(f => !f.includes(`${path.sep}pages${path.sep}`))) {
     const content = fs.readFileSync(f, 'utf8');
     for (const m of content.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+([a-zA-Z0-9_$]+)\s*\(/gm)) {
       fnCounts.set(m[1], (fnCounts.get(m[1]) || 0) + 1);
@@ -2192,9 +2276,36 @@ await test('Batch 3 QA regressions: booleans, notes zip, prototype safety, share
   const s2 = api.buildSessionSnapshot({ character: c, dropboxPath: '', gdriveFileId: 'gd1', hasHandle: true });
   assert.equal(s2.gdriveFileId, 'gd1');
   assert.equal(s2.hasHandle, false);
+  const s3 = api.buildSessionSnapshot({
+    character: c,
+    campaignCharId: 'chr_42',
+    campaignId: 'cmp_7',
+    campaignVersion: 3,
+    readOnly: true,
+    dropboxPath: '/a.5echar',
+    gdriveFileId: 'gd1',
+    hasHandle: true
+  });
+  assert.equal(s3.campaignCharId, 'chr_42');
+  assert.equal(s3.campaignId, 'cmp_7');
+  assert.equal(s3.campaignVersion, 3);
+  assert.equal(s3.readOnly, true);
+  assert.equal(s3.dropboxPath, '');
+  assert.equal(s3.gdriveFileId, '');
+  assert.equal(s3.hasHandle, false);
+  const parsedS3 = api.parseSessionSnapshot(JSON.stringify(s3));
+  assert.equal(parsedS3.campaignCharId, 'chr_42');
+  assert.equal(parsedS3.campaignId, 'cmp_7');
+  assert.equal(parsedS3.campaignVersion, 3);
+  assert.equal(parsedS3.readOnly, true);
+  const parsedLegacy = api.parseSessionSnapshot(JSON.stringify({ rawEnvelope: '{}' }));
+  assert.equal(parsedLegacy.campaignCharId, '');
+  assert.equal(parsedLegacy.campaignId, '');
+  assert.equal(parsedLegacy.campaignVersion, 0);
+  assert.equal(parsedLegacy.readOnly, false);
 });
 
-await test('Campaign helpers: URL normalization, #server= invites, summaries, sorting, and offline markers', () => {
+await test('Campaign helpers: URL normalization, #server= invites, token-free #party-tab= links, summaries, sorting, and offline markers', () => {
   assert.equal(api.normalizeServerUrl('https://my-sync.workers.dev/'), 'https://my-sync.workers.dev');
   assert.equal(api.normalizeServerUrl('my-sync.workers.dev'), 'https://my-sync.workers.dev');
   assert.equal(api.normalizeServerUrl('http://localhost:8787/'), 'http://localhost:8787');
@@ -2219,14 +2330,83 @@ await test('Campaign helpers: URL normalization, #server= invites, summaries, so
   assert.equal(api.decodeServerInviteFragment('#s=something'), null);
   assert.equal(api.decodeServerInviteFragment('#server=%%%'), null);
 
+  assert.equal(api.resolveAppPageUrl('https://nick-kraus.github.io/5echar/party.html?mode=server', 'server.html'), 'https://nick-kraus.github.io/5echar/server.html');
+  assert.equal(api.resolveAppPageUrl('http://localhost:8000/server.html#overview', ''), 'http://localhost:8000/');
+  assert.equal(api.resolveAppPageUrl('file:///C:/sheet/5echar.html', 'party.html'), `${api.PUBLIC_SHARE_URL}party.html`);
+
   const inviteUrl = api.buildServerInviteUrl({ url: 'https://my-sync.workers.dev', token: 't1', campaignId: 'c1' }, 'file:///C:/sheet/5echar.html');
-  assert.ok(inviteUrl.startsWith(api.PUBLIC_SHARE_URL + '#server='));
+  assert.ok(inviteUrl.startsWith(api.PUBLIC_SHARE_URL + 'party.html#server='));
+  const directCharUrl = api.buildServerInviteUrl({ url: 'https://my-sync.workers.dev', token: 't1', campaignId: 'c1', charId: 'chr_9' }, 'file:///C:/sheet/5echar.html');
+  assert.ok(directCharUrl.startsWith(api.PUBLIC_SHARE_URL + '#server='));
+
+  const signupFrag = api.encodeServerSignupFragment({ url: 'https://my-sync.workers.dev/', code: '5EC-AB23-CD45' });
+  assert.ok(signupFrag.startsWith('#signup='));
+  assert.deepEqual(api.decodeServerSignupFragment(signupFrag), { url: 'https://my-sync.workers.dev', code: '5EC-AB23-CD45' });
+  assert.equal(api.decodeServerSignupFragment('#server=abc'), null);
+  assert.equal(api.decodeServerSignupFragment('#signup=%%%'), null);
+  assert.ok(api.buildServerSignupUrl({ url: 'https://my-sync.workers.dev', code: '5EC-AB23-CD45' }, 'http://localhost:8000/').startsWith('http://localhost:8000/server.html#signup='));
+
+  const resetFrag = api.encodePasswordResetFragment({ url: 'https://my-sync.workers.dev/', token: 'rst_123', username: 'dm_alice' });
+  assert.ok(resetFrag.startsWith('#reset='));
+  assert.deepEqual(api.decodePasswordResetFragment(resetFrag), { url: 'https://my-sync.workers.dev', token: 'rst_123', username: 'dm_alice' });
+  assert.equal(api.decodePasswordResetFragment('#signup=abc'), null);
+  assert.equal(api.decodePasswordResetFragment('#reset=%%%'), null);
+  assert.ok(api.buildPasswordResetUrl({ url: 'https://my-sync.workers.dev', token: 'rst_123' }, 'http://localhost:8000/').startsWith('http://localhost:8000/server.html#reset='));
+
+  // Token-free party tab launch fragments
+  const srvFrag = api.encodePartyTabFragment({
+    mode: 'server',
+    campaignId: 'cmp:1/a',
+    charId: 'chr 9',
+    token: 'SECRET_MUST_NOT_APPEAR'
+  });
+  assert.ok(srvFrag.startsWith('#party-tab=server:'));
+  assert.ok(!srvFrag.includes('SECRET_MUST_NOT_APPEAR'));
+  assert.ok(!srvFrag.includes('#server='));
+  assert.deepEqual(api.decodePartyTabFragment(srvFrag), {
+    mode: 'server',
+    campaignId: 'cmp:1/a',
+    charId: 'chr 9'
+  });
+  const srvTabUrl = api.buildSameOriginPartyTabUrl(
+    { mode: 'server', campaignId: 'cmp_1', charId: 'chr_9', token: 'SECRET_MUST_NOT_APPEAR' },
+    'http://localhost:8000/party.html?mode=server&c=cmp_1#old'
+  );
+  assert.equal(srvTabUrl, 'http://localhost:8000/#party-tab=server:cmp_1:chr_9');
+  assert.ok(!srvTabUrl.includes('SECRET_MUST_NOT_APPEAR'));
+
+  const locFrag = api.encodePartyTabFragment({ mode: 'local', handoffId: 'h_abc:123' });
+  assert.ok(locFrag.startsWith('#party-tab=local:'));
+  assert.deepEqual(api.decodePartyTabFragment(locFrag), { mode: 'local', handoffId: 'h_abc:123' });
+  const locTabUrl = api.buildSameOriginPartyTabUrl({ mode: 'local', handoffId: 'h_1' }, 'file:///C:/sheet/5echar.html');
+  assert.equal(locTabUrl, `${api.PUBLIC_SHARE_URL}#party-tab=local:h_1`);
+
+  assert.throws(() => api.encodePartyTabFragment({ mode: 'server', campaignId: 'cmp_1' }));
+  assert.throws(() => api.encodePartyTabFragment({ mode: 'local', handoffId: '   ' }));
+  assert.throws(() => api.encodePartyTabFragment({ mode: 'other', handoffId: 'h_1' }));
+  assert.equal(api.decodePartyTabFragment('#server=abc'), null);
+  assert.equal(api.decodePartyTabFragment('#party-tab='), null);
+  assert.equal(api.decodePartyTabFragment('#party-tab=server:onlyone'), null);
+  assert.equal(api.decodePartyTabFragment('#party-tab=server::chr'), null);
+  assert.equal(api.decodePartyTabFragment('#party-tab=local:'), null);
+  assert.equal(api.decodePartyTabFragment('#party-tab=local:a:b'), null);
+  assert.equal(api.decodePartyTabFragment('#party-tab=local:%E0%A4%A'), null);
+  assert.equal(api.decodePartyTabFragment('#party-tab=unknown:id'), null);
 
   assert.equal(api.parseCampaignAuthStorage({ serverUrl: 'http://bad.example', token: 't', role: 'dm' }), null);
-  assert.equal(api.parseCampaignAuthStorage({ serverUrl: 'https://ok.workers.dev', token: 't', role: 'admin' }), null);
+  assert.equal(api.parseCampaignAuthStorage({ serverUrl: 'https://ok.workers.dev', token: 't', role: 'superadmin' }), null);
+  assert.equal(api.isCampaignManagerRole('admin'), true);
+  assert.equal(api.isCampaignManagerRole('dm'), true);
+  assert.equal(api.isCampaignManagerRole('player'), false);
+  assert.equal(api.isCampaignManagerRole('viewer'), false);
+  assert.equal(api.isCampaignManagerRole('join'), false);
+  assert.deepEqual(
+    api.parseCampaignAuthStorage({ serverUrl: 'https://ok.workers.dev/', token: 't', role: 'admin', userId: 'usr_1', username: 'admin', displayName: 'Boss' }),
+    { serverUrl: 'https://ok.workers.dev', token: 't', role: 'admin', userId: 'usr_1', username: 'admin', displayName: 'Boss', campaignId: '', characterId: '', label: '' }
+  );
   assert.deepEqual(
     api.parseCampaignAuthStorage({ serverUrl: 'https://ok.workers.dev/', token: 't', role: 'join', campaignId: 'cmp_1' }),
-    { serverUrl: 'https://ok.workers.dev', token: 't', role: 'join', campaignId: 'cmp_1', characterId: '', label: '' }
+    { serverUrl: 'https://ok.workers.dev', token: 't', role: 'join', userId: '', username: '', displayName: '', campaignId: 'cmp_1', characterId: '', label: '' }
   );
 
   const hero = api.createDefaultCharacter();
@@ -2253,14 +2433,49 @@ await test('Campaign helpers: URL normalization, #server= invites, summaries, so
   ], 'hp', 'desc');
   assert.deepEqual(sortedByHp.map(x => x.name), ['A', 'C', 'B']);
 
-  // Static online-only HTML marker pairs
+  // Static online-only HTML marker pairs & multi-page structure
   const starts = (html.match(/<!--\s*online-only:campaign:start\s*-->/g) || []).length;
   const ends = (html.match(/<!--\s*online-only:campaign:end\s*-->/g) || []).length;
   assert.equal(starts, ends, 'Mismatched online-only:campaign start/end markers');
   assert.ok(starts >= 5);
-  assert.ok(htmlWithoutScript.includes('id="partyView"'));
-  assert.ok(htmlWithoutScript.includes('id="campaignModalBackdrop"'));
-  assert.ok(htmlWithoutScript.includes('id="localBinderDropzone"'));
+  assert.ok(htmlWithoutScript.includes('id="partySwitcherBar"'));
+  assert.ok(htmlWithoutScript.includes('id="readOnlySheetBanner"'));
+  assert.ok(htmlWithoutScript.includes('id="conflictModalBackdrop"'));
+  assert.ok(htmlWithoutScript.includes('href="./party.html"'));
+  assert.ok(htmlWithoutScript.includes('href="./server.html"'));
+  assert.ok(htmlWithoutScript.includes('href="./server-guide.html"'));
+  assert.ok(!htmlWithoutScript.includes('id="partyView"'));
+  assert.ok(!htmlWithoutScript.includes('id="campaignModalBackdrop"'));
+  assert.ok(partyHtmlWithoutScript.includes('id="partyView"'));
+  assert.ok(partyHtmlWithoutScript.includes('id="localBinderDropzone"'));
+  assert.ok(serverHtmlWithoutScript.includes('id="campaignConnectPane"'));
+  assert.ok(serverHtmlWithoutScript.includes('id="paneOverview"'));
+  assert.ok(serverHtmlWithoutScript.includes('id="paneUsers"'));
+  assert.ok(serverHtmlWithoutScript.includes('id="paneCampaigns"'));
+});
+
+await test('Extra party sample files under samples/party/ parse cleanly at current schemaVersion', () => {
+  const partyDir = path.join(rootDir, 'samples', 'party');
+  const files = fs.readdirSync(partyDir).filter(f => f.endsWith('.5echar')).sort();
+  assert.ok(files.length >= 3, `Expected at least 3 party sample files, found ${files.length}`);
+
+  const summaries = [];
+  for (const f of files) {
+    const raw = fs.readFileSync(path.join(partyDir, f), 'utf8');
+    const loaded = api.parseAndLoadJsonText(raw);
+    assert.equal(loaded.migratedFrom, null, `${f} should not require migration`);
+    assert.equal(loaded.isFutureVersion, false, `${f} should not be a future schema version`);
+    assert.equal(loaded.originalSchemaVersion, api.SCHEMA_VERSION, `${f} should match current SCHEMA_VERSION`);
+    const sum = api.buildCharacterPartySummary(loaded.character, api.computeDerived(loaded.character));
+    assert.ok(sum.name && sum.name !== 'Unnamed Character', `${f} should have a character name`);
+    summaries.push(sum);
+  }
+
+  const names = new Set(summaries.map(s => s.name));
+  assert.equal(names.size, summaries.length, 'Party sample character names should be distinct');
+  assert.ok(summaries.some(s => s.spellSaveDc === null), 'Expected at least one non-caster sample');
+  assert.ok(summaries.some(s => s.hpCurrent === 0), 'Expected at least one 0 HP sample');
+  assert.ok(summaries.some(s => Boolean(s.concentration)), 'Expected at least one concentrating sample');
 });
 
 console.log(`\nAll ${passed} tests passed.`);

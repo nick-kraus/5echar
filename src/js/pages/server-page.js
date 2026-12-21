@@ -1,0 +1,943 @@
+import { APP_VERSION } from '../constants.js';
+import { $, escHtml } from '../utils.js';
+import {
+  normalizeServerUrl, decodeServerInviteFragment, buildServerInviteUrl,
+  decodeServerSignupFragment, buildServerSignupUrl,
+  decodePasswordResetFragment, buildPasswordResetUrl,
+  isCampaignManagerRole, formatRelativeTime
+} from '../campaign-helpers.js';
+import {
+  getStoredCampaignAuth, saveStoredCampaignAuth, clearStoredCampaignAuth,
+  campaignFetch, formatBytes, copyTextToClipboard
+} from '../campaign-api.js';
+
+let auth = null;
+let campaigns = [];
+let selectedCampaignId = '';
+let invites = [];
+let overview = null;
+let lastHealth = null;
+let activeTab = 'overview'; // 'overview' | 'users' | 'campaigns'
+let authTab = 'login'; // 'login' | 'register'
+let resetExpanded = false;
+let inviteExpanded = false;
+
+function setStatus(msg, type = 'info') {
+  const el = $('serverStatusMsg');
+  if (!el) return;
+  if (!msg) {
+    el.classList.add('hidden');
+    el.textContent = '';
+    return;
+  }
+  el.textContent = msg;
+  el.className = `party-status-msg${type === 'warning' ? ' warning' : type === 'error' ? ' error' : ''}`;
+}
+
+function updateTabHash(tab) {
+  try {
+    const qs = selectedCampaignId && tab === 'campaigns' ? `?c=${encodeURIComponent(selectedCampaignId)}` : '';
+    window.history.replaceState(null, '', `${window.location.pathname}${qs}#${tab}`);
+  } catch { /* ignore */ }
+}
+
+async function copyLink(url, msg) {
+  const copied = await copyTextToClipboard(url);
+  setStatus(copied ? msg : 'Copy the link from the prompt.', 'info');
+}
+
+async function connectWithToken(serverUrl, token, { preferredCampaignId = '', openCharId = '' } = {}) {
+  const normUrl = normalizeServerUrl(serverUrl);
+  if (!normUrl || !token) {
+    setStatus('Enter a valid server URL and invite link.', 'error');
+    return false;
+  }
+  try {
+    const me = await campaignFetch(normUrl, '/api/me', { token });
+    auth = await saveStoredCampaignAuth({
+      serverUrl: normUrl,
+      token,
+      role: me.role,
+      userId: me.userId || '',
+      username: me.username || '',
+      displayName: me.displayName || me.username || '',
+      campaignId: preferredCampaignId || me.campaignId || '',
+      characterId: me.characterId || '',
+      label: me.label || ''
+    });
+    selectedCampaignId = auth.campaignId || '';
+    if (openCharId) {
+      window.location.assign(`./#party-tab=server:${encodeURIComponent(selectedCampaignId || me.campaignId || '')}:${encodeURIComponent(openCharId)}`);
+      return true;
+    }
+    if (auth.role === 'player' && auth.characterId) {
+      window.location.assign(`./#party-tab=server:${encodeURIComponent(auth.campaignId)}:${encodeURIComponent(auth.characterId)}`);
+      return true;
+    }
+    if (auth.role === 'join' || auth.role === 'viewer') {
+      const cParam = selectedCampaignId ? `&c=${encodeURIComponent(selectedCampaignId)}` : '';
+      window.location.assign(`./party.html?mode=server${cParam}`);
+      return true;
+    }
+    if (auth.role === 'admin') activeTab = activeTab === 'campaigns' || activeTab === 'users' ? activeTab : 'overview';
+    else activeTab = 'campaigns';
+
+    await refreshAll({ quiet: true });
+    render();
+    setStatus(
+      auth.role === 'dm' && campaigns.length === 0
+        ? 'Welcome. Create your first campaign below.'
+        : `Signed in${auth.username ? ` as ${auth.username}` : ''} (${auth.role.toUpperCase()}).`,
+      'info'
+    );
+    return true;
+  } catch (err) {
+    setStatus(`Could not connect: ${err.message}`, 'error');
+    return false;
+  }
+}
+
+async function refreshAll({ quiet = false } = {}) {
+  if (!auth) return;
+  try {
+    const cmpRes = await campaignFetch(auth.serverUrl, '/api/campaigns', { token: auth.token });
+    campaigns = Array.isArray(cmpRes?.campaigns) ? cmpRes.campaigns : [];
+    if (!selectedCampaignId || !campaigns.some(c => c.id === selectedCampaignId)) {
+      selectedCampaignId = auth.campaignId && campaigns.some(c => c.id === auth.campaignId)
+        ? auth.campaignId
+        : (campaigns[0]?.id || '');
+    }
+    if (isCampaignManagerRole(auth.role)) {
+      await refreshInvites();
+    }
+    if (auth.role === 'admin') {
+      await refreshOverview({ quiet: true });
+    }
+    render();
+    if (!quiet) setStatus('Refreshed.', 'info');
+  } catch (err) {
+    if (err.status === 401) {
+      await clearStoredCampaignAuth();
+      auth = null;
+      campaigns = [];
+      invites = [];
+      overview = null;
+      setStatus('Session expired or revoked. Sign in again.', 'warning');
+      render();
+      return;
+    }
+    if (!quiet) setStatus(`Could not load server data: ${err.message}`, 'error');
+  }
+}
+
+async function refreshOverview({ quiet = false } = {}) {
+  if (!auth || auth.role !== 'admin') {
+    overview = null;
+    return;
+  }
+  try {
+    const res = await campaignFetch(auth.serverUrl, '/api/admin/overview', { token: auth.token });
+    overview = res;
+    if (Array.isArray(res?.campaigns)) {
+      campaigns = res.campaigns;
+      if (!selectedCampaignId || !campaigns.some(c => c.id === selectedCampaignId)) {
+        selectedCampaignId = campaigns[0]?.id || '';
+      }
+    }
+    renderOverview();
+    renderUsers();
+    renderCampaignControls();
+    if (!quiet) setStatus('Refreshed server overview.', 'info');
+  } catch (err) {
+    if (err.status === 401) {
+      await clearStoredCampaignAuth();
+      auth = null;
+      overview = null;
+      campaigns = [];
+      setStatus('Admin session expired or revoked. Sign in again.', 'warning');
+      render();
+      return;
+    }
+    if (!quiet) setStatus(`Could not load overview: ${err.message}`, 'error');
+  }
+}
+
+async function refreshInvites() {
+  if (!auth || !isCampaignManagerRole(auth.role) || !selectedCampaignId) {
+    invites = [];
+    renderInvites();
+    return;
+  }
+  try {
+    const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(selectedCampaignId)}/invites`, {
+      token: auth.token
+    });
+    invites = Array.isArray(res?.invites) ? res.invites : [];
+    renderInvites();
+  } catch {
+    invites = [];
+    renderInvites();
+  }
+}
+
+async function createAndCopyInvite(role, label = '', campaignIdOverride = '') {
+  const targetCmpId = campaignIdOverride || selectedCampaignId;
+  if (!auth || !isCampaignManagerRole(auth.role) || !targetCmpId) return;
+  if (role === 'dm' && auth.role !== 'admin') return;
+  try {
+    const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(targetCmpId)}/invites`, {
+      method: 'POST',
+      token: auth.token,
+      body: { role, label }
+    });
+    const url = buildServerInviteUrl({
+      url: auth.serverUrl,
+      token: res.invite.token,
+      campaignId: targetCmpId
+    }, window.location.href, 'party.html');
+    const kind = role === 'dm' ? 'Scoped DM Link' : role === 'join' ? 'Campaign Join Link' : 'Read-Only Party Link';
+    await copyLink(url, `Copied ${kind}.`);
+    await refreshInvites();
+    if (auth.role === 'admin') await refreshOverview({ quiet: true });
+  } catch (err) {
+    setStatus(`Could not create invite: ${err.message}`, 'error');
+  }
+}
+
+async function deleteCampaign(cmp) {
+  if (!auth || !cmp?.id) return;
+  const canDelete = auth.role === 'admin' || (auth.role === 'dm' && auth.userId && cmp.ownerUserId === auth.userId);
+  if (!canDelete) return;
+  if (!confirm(`Delete campaign "${cmp.name}" and all characters inside it?`)) return;
+  try {
+    await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(cmp.id)}`, {
+      method: 'DELETE',
+      token: auth.token
+    });
+    if (selectedCampaignId === cmp.id) selectedCampaignId = '';
+    await refreshAll({ quiet: true });
+    setStatus(`Deleted campaign "${cmp.name}".`, 'info');
+  } catch (err) {
+    setStatus(`Delete failed: ${err.message}`, 'error');
+  }
+}
+
+function renderOverview() {
+  const stats = overview?.stats || { campaignCount: 0, userCount: 0, characterCount: 0, totalPayloadBytes: 0 };
+  $('adminStatsGrid').innerHTML = [
+    ['Campaigns', stats.campaignCount],
+    ['Users', stats.userCount ?? 0],
+    ['Characters', stats.characterCount],
+    ['Storage', formatBytes(stats.totalPayloadBytes)]
+  ].map(([lbl, val]) => `<div class="admin-stat-box"><div class="admin-stat-lbl">${lbl}</div><div class="admin-stat-val">${escHtml(String(val))}</div></div>`).join('');
+
+  const cmpList = $('adminCampaignsList');
+  cmpList.innerHTML = '';
+  const cmps = Array.isArray(overview?.campaigns) ? overview.campaigns : [];
+  if (cmps.length === 0) {
+    cmpList.innerHTML = '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No campaigns yet. Create one in Campaign &amp; Invites.</div>';
+  } else {
+    cmps.forEach(cmp => {
+      const row = document.createElement('div');
+      row.className = 'admin-campaign-row';
+      const info = document.createElement('div');
+      info.className = 'admin-campaign-info';
+      const nm = document.createElement('div');
+      nm.className = 'admin-campaign-name';
+      nm.textContent = cmp.name;
+      const meta = document.createElement('div');
+      meta.className = 'admin-campaign-meta';
+      const vis = cmp.partyVisibility === 'summary' ? 'Summary only' : cmp.partyVisibility === 'none' ? 'Own sheet only' : 'Full sheets';
+      meta.textContent = [
+        cmp.ownerUsername ? `Owner: ${cmp.ownerUsername}` : '',
+        `${cmp.characterCount ?? 0} char${cmp.characterCount === 1 ? '' : 's'}`,
+        `${cmp.activeInviteCount ?? 0} link${cmp.activeInviteCount === 1 ? '' : 's'}`,
+        vis,
+        formatBytes(cmp.payloadBytes || 0)
+      ].filter(Boolean).join(' · ');
+      info.append(nm, meta);
+
+      const act = document.createElement('div');
+      act.className = 'admin-campaign-actions';
+      const partyLink = document.createElement('a');
+      partyLink.className = 'btn btn-xs btn-primary';
+      partyLink.href = `./party.html?mode=server&c=${encodeURIComponent(cmp.id)}`;
+      partyLink.textContent = 'Party';
+
+      const manageBtn = document.createElement('button');
+      manageBtn.type = 'button';
+      manageBtn.className = 'btn btn-xs';
+      manageBtn.textContent = 'Manage';
+      manageBtn.addEventListener('click', async () => {
+        selectedCampaignId = cmp.id;
+        activeTab = 'campaigns';
+        updateTabHash('campaigns');
+        await refreshInvites();
+        render();
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-xs btn-ghost';
+      delBtn.style.color = 'var(--accent)';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', () => deleteCampaign(cmp));
+
+      act.append(partyLink, manageBtn, delBtn);
+      row.append(info, act);
+      cmpList.appendChild(row);
+    });
+  }
+
+  const tokList = $('adminTokensList');
+  tokList.innerHTML = '';
+  const tokens = Array.isArray(overview?.tokens) ? overview.tokens : [];
+  if (tokens.length === 0) {
+    tokList.innerHTML = '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No links or sessions yet.</div>';
+  } else {
+    tokens.forEach(tok => {
+      const row = document.createElement('div');
+      row.className = `campaign-invite-row${tok.revokedAt ? ' is-revoked' : ''}`;
+      const main = document.createElement('div');
+      main.className = 'admin-token-main';
+      const badge = document.createElement('span');
+      badge.className = `admin-role-badge role-${tok.role}`;
+      badge.textContent = tok.role;
+      const text = document.createElement('span');
+      text.textContent = [
+        tok.username || tok.label || tok.role,
+        tok.campaignName || '',
+        tok.createdAt ? formatRelativeTime(tok.createdAt) : '',
+        tok.revokedAt ? 'revoked' : ''
+      ].filter(Boolean).join(' · ');
+      main.append(badge, text);
+      row.appendChild(main);
+
+      if (tok.isCurrent) {
+        const cur = document.createElement('span');
+        cur.style.fontSize = '10.5px';
+        cur.style.color = 'var(--text-muted)';
+        cur.textContent = 'active';
+        row.appendChild(cur);
+      } else if (!tok.revokedAt) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-xs btn-ghost';
+        btn.style.color = 'var(--accent)';
+        btn.textContent = 'Revoke';
+        btn.addEventListener('click', async () => {
+          try {
+            await campaignFetch(auth.serverUrl, `/api/invites/${encodeURIComponent(tok.id)}`, {
+              method: 'DELETE',
+              token: auth.token
+            });
+            await refreshOverview({ quiet: true });
+            await refreshInvites();
+            setStatus('Revoked link or session.', 'info');
+          } catch (err) {
+            setStatus(`Could not revoke: ${err.message}`, 'error');
+          }
+        });
+        row.appendChild(btn);
+      }
+      tokList.appendChild(row);
+    });
+  }
+}
+
+function renderUsers() {
+  if (overview?.settings) {
+    $('toggleSignupsEnabled').checked = Boolean(overview.settings.signupsEnabled);
+  }
+  const codesList = $('adminSignupCodesList');
+  codesList.innerHTML = '';
+  const codes = Array.isArray(overview?.signupCodes) ? overview.signupCodes : [];
+  if (codes.length === 0) {
+    codesList.innerHTML = '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No signup codes yet. Create one above to invite DMs.</div>';
+  } else {
+    codes.forEach(sc => {
+      const exhausted = sc.maxUses !== null && sc.usesCount >= sc.maxUses;
+      const row = document.createElement('div');
+      row.className = `campaign-invite-row${sc.revokedAt || exhausted ? ' is-revoked' : ''}`;
+      const main = document.createElement('div');
+      main.className = 'admin-token-main';
+      const hint = document.createElement('code');
+      hint.textContent = sc.codeHint || '5EC';
+      const txt = document.createElement('span');
+      const useText = sc.maxUses === null ? `${sc.usesCount} used` : `${sc.usesCount}/${sc.maxUses} used`;
+      txt.textContent = [sc.label, useText, sc.revokedAt ? 'revoked' : (exhausted ? 'full' : '')].filter(Boolean).join(' · ');
+      main.append(hint, txt);
+      row.appendChild(main);
+      if (!sc.revokedAt) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-xs btn-ghost';
+        btn.style.color = 'var(--accent)';
+        btn.textContent = 'Revoke';
+        btn.addEventListener('click', async () => {
+          try {
+            await campaignFetch(auth.serverUrl, `/api/admin/signup-codes/${encodeURIComponent(sc.id)}`, {
+              method: 'DELETE',
+              token: auth.token
+            });
+            await refreshOverview({ quiet: true });
+            setStatus('Revoked signup code.', 'info');
+          } catch (err) {
+            setStatus(`Could not revoke code: ${err.message}`, 'error');
+          }
+        });
+        row.appendChild(btn);
+      }
+      codesList.appendChild(row);
+    });
+  }
+
+  const usersList = $('adminUsersList');
+  usersList.innerHTML = '';
+  const users = Array.isArray(overview?.users) ? overview.users : [];
+  if (users.length === 0) {
+    usersList.innerHTML = '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No registered accounts yet.</div>';
+  } else {
+    users.forEach(u => {
+      const row = document.createElement('div');
+      row.className = `admin-campaign-row${u.disabledAt ? ' is-disabled' : ''}`;
+      const info = document.createElement('div');
+      info.className = 'admin-campaign-info';
+      const title = document.createElement('div');
+      title.className = 'admin-token-main';
+      const badge = document.createElement('span');
+      badge.className = `admin-role-badge role-${u.role}`;
+      badge.textContent = u.role;
+      const nm = document.createElement('strong');
+      nm.style.fontSize = '12.5px';
+      nm.textContent = u.username;
+      title.append(badge, nm);
+      const meta = document.createElement('div');
+      meta.className = 'admin-campaign-meta';
+      meta.textContent = [
+        u.displayName && u.displayName !== u.username ? u.displayName : '',
+        `${u.campaignCount ?? 0} campaign${u.campaignCount === 1 ? '' : 's'}`,
+        u.disabledAt ? 'disabled' : ''
+      ].filter(Boolean).join(' · ');
+      info.append(title, meta);
+
+      const act = document.createElement('div');
+      act.className = 'admin-campaign-actions';
+      const resetBtn = document.createElement('button');
+      resetBtn.type = 'button';
+      resetBtn.className = 'btn btn-xs';
+      resetBtn.textContent = 'Reset Link';
+      resetBtn.addEventListener('click', async () => {
+        try {
+          const res = await campaignFetch(auth.serverUrl, `/api/admin/users/${encodeURIComponent(u.id)}/reset-token`, {
+            method: 'POST',
+            token: auth.token
+          });
+          const url = buildPasswordResetUrl({ url: auth.serverUrl, token: res.reset.token, username: u.username }, window.location.href);
+          await copyLink(url, `Copied 24-hour password reset link for ${u.username}.`);
+          await refreshOverview({ quiet: true });
+        } catch (err) {
+          setStatus(`Could not create reset link: ${err.message}`, 'error');
+        }
+      });
+      act.appendChild(resetBtn);
+
+      if (!u.isCurrent) {
+        const disBtn = document.createElement('button');
+        disBtn.type = 'button';
+        disBtn.className = 'btn btn-xs';
+        disBtn.textContent = u.disabledAt ? 'Enable' : 'Disable';
+        disBtn.addEventListener('click', async () => {
+          try {
+            await campaignFetch(auth.serverUrl, `/api/admin/users/${encodeURIComponent(u.id)}`, {
+              method: 'PATCH',
+              token: auth.token,
+              body: { disabled: !u.disabledAt }
+            });
+            await refreshOverview({ quiet: true });
+            setStatus(u.disabledAt ? `Enabled ${u.username}.` : `Disabled ${u.username}.`, 'info');
+          } catch (err) {
+            setStatus(`Update failed: ${err.message}`, 'error');
+          }
+        });
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-xs btn-ghost';
+        delBtn.style.color = 'var(--accent)';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', async () => {
+          if (!confirm(`Delete account "${u.username}" and all campaigns they own?`)) return;
+          try {
+            await campaignFetch(auth.serverUrl, `/api/admin/users/${encodeURIComponent(u.id)}`, {
+              method: 'DELETE',
+              token: auth.token
+            });
+            await refreshAll({ quiet: true });
+            setStatus(`Deleted account "${u.username}".`, 'info');
+          } catch (err) {
+            setStatus(`Delete failed: ${err.message}`, 'error');
+          }
+        });
+        act.append(disBtn, delBtn);
+      }
+      row.append(info, act);
+      usersList.appendChild(row);
+    });
+  }
+}
+
+function renderInvites() {
+  const container = $('campaignInviteList');
+  container.innerHTML = '';
+  if (invites.length === 0) {
+    container.innerHTML = '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No invite links created yet.</div>';
+    return;
+  }
+  invites.forEach(inv => {
+    const row = document.createElement('div');
+    row.className = `campaign-invite-row${inv.revokedAt ? ' is-revoked' : ''}`;
+    const info = document.createElement('span');
+    info.textContent = `${inv.label || inv.role} · ${inv.role.toUpperCase()}${inv.revokedAt ? ' (revoked)' : ''}`;
+    row.appendChild(info);
+    if (!inv.revokedAt) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-xs btn-ghost';
+      btn.style.color = 'var(--accent)';
+      btn.textContent = 'Revoke';
+      btn.addEventListener('click', async () => {
+        try {
+          await campaignFetch(auth.serverUrl, `/api/invites/${encodeURIComponent(inv.id)}`, {
+            method: 'DELETE',
+            token: auth.token
+          });
+          await refreshInvites();
+          if (auth.role === 'admin') await refreshOverview({ quiet: true });
+          setStatus('Revoked invite link.', 'info');
+        } catch (err) {
+          setStatus(`Could not revoke invite: ${err.message}`, 'error');
+        }
+      });
+      row.appendChild(btn);
+    }
+    container.appendChild(row);
+  });
+}
+
+function renderCampaignControls() {
+  const sel = $('campaignSelect');
+  sel.innerHTML = '';
+  campaigns.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = `${c.name} (${c.characterCount ?? 0})`;
+    if (c.id === selectedCampaignId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  const activeCmp = campaigns.find(c => c.id === selectedCampaignId);
+  const isAdmin = auth?.role === 'admin';
+  const isDmAccount = auth?.role === 'dm' && Boolean(auth.userId);
+  $('campaignCreateBox').classList.toggle('hidden', !isAdmin && !isDmAccount);
+  $('campaignActiveSettings').classList.toggle('hidden', !activeCmp);
+  $('btnDeleteCampaign').classList.toggle('hidden', !(isAdmin || (isDmAccount && activeCmp?.ownerUserId === auth.userId)));
+  $('btnCopyDmInvite').classList.toggle('hidden', !isAdmin);
+  if (activeCmp) {
+    $('campaignVisibilitySelect').value = activeCmp.partyVisibility || 'full';
+    $('campaignAllowJoinToggle').checked = Boolean(activeCmp.allowPlayerCreate);
+    $('btnOpenActiveCampaignParty').href = `./party.html?mode=server&c=${encodeURIComponent(activeCmp.id)}`;
+  }
+}
+
+function render() {
+  $('campaignConnectPane').classList.toggle('hidden', Boolean(auth));
+  $('campaignManagePane').classList.toggle('hidden', !auth);
+
+  if (!auth) {
+    $('campaignSetupBox').classList.toggle('hidden', !lastHealth || lastHealth.initialized !== false);
+    $('campaignAuthBox').classList.toggle('hidden', !lastHealth || lastHealth.initialized !== true);
+    $('btnAuthTabLogin').classList.toggle('active', authTab === 'login');
+    $('btnAuthTabLogin').setAttribute('aria-selected', authTab === 'login' ? 'true' : 'false');
+    $('btnAuthTabRegister').classList.toggle('active', authTab === 'register');
+    $('btnAuthTabRegister').setAttribute('aria-selected', authTab === 'register' ? 'true' : 'false');
+    $('campaignLoginPane').classList.toggle('hidden', authTab !== 'login');
+    $('campaignRegisterPane').classList.toggle('hidden', authTab !== 'register');
+    $('campaignResetPane').classList.toggle('hidden', !resetExpanded);
+    $('campaignInvitePasteBox').classList.toggle('hidden', !inviteExpanded);
+    return;
+  }
+
+  $('campaignConnectedMeta').textContent = auth.username
+    ? `${auth.username} (${auth.role.toUpperCase()}) · ${auth.serverUrl}`
+    : `${auth.serverUrl} · ${auth.role.toUpperCase()}`;
+  $('btnOpenPartyLink').href = selectedCampaignId
+    ? `./party.html?mode=server&c=${encodeURIComponent(selectedCampaignId)}`
+    : './party.html?mode=server';
+
+  const isAdmin = auth.role === 'admin';
+  const isMgr = isCampaignManagerRole(auth.role);
+  $('campaignNonManagerPane').classList.toggle('hidden', isMgr);
+  if (!isMgr) {
+    $('campaignNonManagerText').textContent = `Connected as ${auth.role.toUpperCase()}. Use the Party Dashboard or Character Sheet to play.`;
+  }
+  $('campaignAdminTabs').classList.toggle('hidden', !isAdmin);
+  if (!isAdmin) activeTab = 'campaigns';
+
+  $('btnTabOverview').classList.toggle('active', isAdmin && activeTab === 'overview');
+  $('btnTabOverview').setAttribute('aria-selected', isAdmin && activeTab === 'overview' ? 'true' : 'false');
+  $('btnTabUsers').classList.toggle('active', isAdmin && activeTab === 'users');
+  $('btnTabUsers').setAttribute('aria-selected', isAdmin && activeTab === 'users' ? 'true' : 'false');
+  $('btnTabCampaigns').classList.toggle('active', activeTab === 'campaigns');
+  $('btnTabCampaigns').setAttribute('aria-selected', activeTab === 'campaigns' ? 'true' : 'false');
+
+  $('paneOverview').classList.toggle('hidden', !isAdmin || activeTab !== 'overview');
+  $('paneUsers').classList.toggle('hidden', !isAdmin || activeTab !== 'users');
+  $('paneCampaigns').classList.toggle('hidden', !isMgr || (isAdmin && activeTab !== 'campaigns'));
+
+  if (isMgr) renderCampaignControls();
+  if (isAdmin) {
+    renderOverview();
+    renderUsers();
+  }
+}
+
+function bindEvents() {
+  $('btnCampaignCheckServer').addEventListener('click', async () => {
+    const url = normalizeServerUrl($('campaignServerUrlInput').value);
+    if (!url) {
+      setStatus('Enter a valid HTTPS URL (or http://localhost).', 'error');
+      return;
+    }
+    try {
+      setStatus('Checking server…', 'info');
+      lastHealth = await campaignFetch(url, '/api/health');
+      $('campaignServerUrlInput').value = url;
+      setStatus(
+        lastHealth.initialized
+          ? (lastHealth.signupsEnabled
+            ? 'Server found. Sign in, or register a DM account with a signup code.'
+            : 'Server found. Sign in with your account (new DM signups are currently paused).')
+          : 'Fresh server detected. Create the server admin account to get started.',
+        'info'
+      );
+      render();
+    } catch (err) {
+      lastHealth = null;
+      setStatus(`Could not reach server: ${err.message}`, 'error');
+      render();
+    }
+  });
+
+  $('btnAuthTabLogin').addEventListener('click', () => { authTab = 'login'; render(); });
+  $('btnAuthTabRegister').addEventListener('click', () => { authTab = 'register'; resetExpanded = false; render(); });
+  $('btnToggleResetPane').addEventListener('click', () => { resetExpanded = !resetExpanded; render(); });
+  $('btnToggleInvitePaste').addEventListener('click', () => { inviteExpanded = !inviteExpanded; render(); });
+
+  $('btnConnectInviteLink').addEventListener('click', async () => {
+    const raw = $('campaignInviteLinkInput').value.trim();
+    const hashPart = raw.includes('#server=') ? raw.slice(raw.indexOf('#server=')) : raw;
+    const inv = decodeServerInviteFragment(hashPart);
+    if (!inv) {
+      setStatus('That does not look like a valid invite link.', 'error');
+      return;
+    }
+    await connectWithToken(inv.url, inv.token, { preferredCampaignId: inv.campaignId, openCharId: inv.charId });
+  });
+
+  $('btnCampaignSetupSubmit').addEventListener('click', async () => {
+    const url = normalizeServerUrl($('campaignServerUrlInput').value);
+    const username = $('campaignSetupUserInput').value.trim() || 'admin';
+    const displayName = $('campaignSetupDisplayInput').value.trim();
+    const passphrase = $('campaignSetupPassInput').value;
+    if (!url || passphrase.length < 8) {
+      setStatus('Enter a valid server URL and a passphrase of at least 8 characters.', 'error');
+      return;
+    }
+    try {
+      const res = await campaignFetch(url, '/api/setup', { method: 'POST', body: { username, displayName, passphrase } });
+      $('campaignSetupPassInput').value = '';
+      activeTab = 'overview';
+      await connectWithToken(url, res.token);
+    } catch (err) {
+      setStatus(`Setup failed: ${err.message}`, 'error');
+    }
+  });
+
+  $('btnCampaignLoginSubmit').addEventListener('click', async () => {
+    const url = normalizeServerUrl($('campaignServerUrlInput').value);
+    const username = $('campaignLoginUserInput').value.trim();
+    const passphrase = $('campaignLoginPassInput').value;
+    if (!url || !username || !passphrase) {
+      setStatus('Enter your server URL, username, and passphrase.', 'error');
+      return;
+    }
+    try {
+      const res = await campaignFetch(url, '/api/auth/login', { method: 'POST', body: { username, passphrase } });
+      $('campaignLoginPassInput').value = '';
+      activeTab = res.role === 'admin' ? 'overview' : 'campaigns';
+      await connectWithToken(url, res.token);
+    } catch (err) {
+      setStatus(`Sign-in failed: ${err.message}`, 'error');
+    }
+  });
+
+  $('btnCampaignRegisterSubmit').addEventListener('click', async () => {
+    const url = normalizeServerUrl($('campaignServerUrlInput').value);
+    const signupCode = $('campaignRegCodeInput').value.trim();
+    const username = $('campaignRegUserInput').value.trim();
+    const displayName = $('campaignRegDisplayInput').value.trim();
+    const passphrase = $('campaignRegPassInput').value;
+    if (!url || !signupCode || !username || passphrase.length < 8) {
+      setStatus('Enter server URL, signup code, username, and a passphrase of at least 8 characters.', 'error');
+      return;
+    }
+    try {
+      const res = await campaignFetch(url, '/api/auth/register', {
+        method: 'POST',
+        body: { signupCode, username, displayName, passphrase }
+      });
+      $('campaignRegPassInput').value = '';
+      $('campaignRegCodeInput').value = '';
+      activeTab = 'campaigns';
+      await connectWithToken(url, res.token);
+    } catch (err) {
+      setStatus(`Registration failed: ${err.message}`, 'error');
+    }
+  });
+
+  $('btnCampaignResetSubmit').addEventListener('click', async () => {
+    const rawTok = $('campaignResetTokenInput').value.trim();
+    const parsedFromUrl = rawTok.includes('#reset=')
+      ? decodePasswordResetFragment(rawTok.slice(rawTok.indexOf('#reset=')))
+      : null;
+    const url = normalizeServerUrl(parsedFromUrl?.url || $('campaignServerUrlInput').value);
+    const token = parsedFromUrl?.token || rawTok;
+    const passphrase = $('campaignResetPassInput').value;
+    if (!url || !token || passphrase.length < 8) {
+      setStatus('Enter a valid reset link/token and a new passphrase of at least 8 characters.', 'error');
+      return;
+    }
+    try {
+      const res = await campaignFetch(url, '/api/auth/reset', { method: 'POST', body: { token, passphrase } });
+      $('campaignResetPassInput').value = '';
+      $('campaignResetTokenInput').value = '';
+      resetExpanded = false;
+      if (res.disabled || !res.token) {
+        setStatus(res.message || 'Passphrase updated, but this account is disabled.', 'warning');
+        render();
+        return;
+      }
+      activeTab = res.role === 'admin' ? 'overview' : 'campaigns';
+      await connectWithToken(url, res.token);
+    } catch (err) {
+      setStatus(`Reset failed: ${err.message}`, 'error');
+    }
+  });
+
+  $('btnCampaignSignOut').addEventListener('click', async () => {
+    if (auth?.serverUrl && auth?.token) {
+      try {
+        await campaignFetch(auth.serverUrl, '/api/auth/logout', { method: 'POST', token: auth.token });
+      } catch { /* ignore */ }
+    }
+    await clearStoredCampaignAuth();
+    auth = null;
+    campaigns = [];
+    invites = [];
+    overview = null;
+    selectedCampaignId = '';
+    lastHealth = null;
+    activeTab = 'overview';
+    authTab = 'login';
+    resetExpanded = false;
+    setStatus('Signed out.', 'info');
+    render();
+  });
+
+  $('btnTabOverview').addEventListener('click', async () => {
+    activeTab = 'overview';
+    updateTabHash('overview');
+    render();
+    await refreshOverview({ quiet: true });
+  });
+  $('btnTabUsers').addEventListener('click', async () => {
+    activeTab = 'users';
+    updateTabHash('users');
+    render();
+    await refreshOverview({ quiet: true });
+  });
+  $('btnTabCampaigns').addEventListener('click', async () => {
+    activeTab = 'campaigns';
+    updateTabHash('campaigns');
+    render();
+    await refreshInvites();
+  });
+
+  $('btnRefreshOverview').addEventListener('click', () => refreshOverview({ quiet: false }));
+  $('btnRefreshUsers').addEventListener('click', () => refreshOverview({ quiet: false }));
+
+  $('toggleSignupsEnabled').addEventListener('change', async e => {
+    if (!auth || auth.role !== 'admin') return;
+    try {
+      await campaignFetch(auth.serverUrl, '/api/admin/settings', {
+        method: 'PATCH',
+        token: auth.token,
+        body: { signupsEnabled: Boolean(e.target.checked) }
+      });
+      await refreshOverview({ quiet: true });
+      setStatus(e.target.checked ? 'New DM signups enabled.' : 'New DM signups paused.', 'info');
+    } catch (err) {
+      setStatus(`Could not update signup setting: ${err.message}`, 'error');
+    }
+  });
+
+  $('btnCreateSignupCode').addEventListener('click', async () => {
+    if (!auth || auth.role !== 'admin') return;
+    const label = $('signupLabelInput').value.trim() || 'DM Signup';
+    const rawUses = $('signupUsesSelect').value;
+    const maxUses = rawUses ? Number(rawUses) : null;
+    try {
+      const res = await campaignFetch(auth.serverUrl, '/api/admin/signup-codes', {
+        method: 'POST',
+        token: auth.token,
+        body: { label, maxUses }
+      });
+      $('signupLabelInput').value = '';
+      const url = buildServerSignupUrl({ url: auth.serverUrl, code: res.signupCode.code }, window.location.href);
+      await copyLink(url, `Copied signup link (code: ${res.signupCode.code}).`);
+      await refreshOverview({ quiet: true });
+    } catch (err) {
+      setStatus(`Could not create signup code: ${err.message}`, 'error');
+    }
+  });
+
+  $('btnCreateCampaign').addEventListener('click', async () => {
+    const name = $('campaignNewNameInput').value.trim();
+    const canCreate = auth && (auth.role === 'admin' || (auth.role === 'dm' && Boolean(auth.userId)));
+    if (!canCreate || !name) return;
+    try {
+      const res = await campaignFetch(auth.serverUrl, '/api/campaigns', {
+        method: 'POST',
+        token: auth.token,
+        body: { name, partyVisibility: 'full', allowPlayerCreate: true }
+      });
+      $('campaignNewNameInput').value = '';
+      selectedCampaignId = res.campaign.id;
+      await refreshAll({ quiet: true });
+      setStatus(`Created campaign "${res.campaign.name}".`, 'info');
+    } catch (err) {
+      setStatus(`Could not create campaign: ${err.message}`, 'error');
+    }
+  });
+
+  $('campaignSelect').addEventListener('change', async e => {
+    selectedCampaignId = e.target.value;
+    updateTabHash('campaigns');
+    await refreshInvites();
+    render();
+  });
+
+  $('campaignVisibilitySelect').addEventListener('change', async e => {
+    if (!auth || !selectedCampaignId) return;
+    try {
+      await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(selectedCampaignId)}`, {
+        method: 'PATCH',
+        token: auth.token,
+        body: { partyVisibility: e.target.value }
+      });
+      await refreshAll({ quiet: true });
+      setStatus('Updated teammate visibility.', 'info');
+    } catch (err) {
+      setStatus(`Update failed: ${err.message}`, 'error');
+    }
+  });
+
+  $('campaignAllowJoinToggle').addEventListener('change', async e => {
+    if (!auth || !selectedCampaignId) return;
+    try {
+      await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(selectedCampaignId)}`, {
+        method: 'PATCH',
+        token: auth.token,
+        body: { allowPlayerCreate: Boolean(e.target.checked) }
+      });
+      await refreshAll({ quiet: true });
+    } catch (err) {
+      setStatus(`Update failed: ${err.message}`, 'error');
+    }
+  });
+
+  $('btnCopyDmInvite').addEventListener('click', () => {
+    const cmp = campaigns.find(c => c.id === selectedCampaignId);
+    createAndCopyInvite('dm', cmp ? `${cmp.name} DM Link` : 'Campaign DM Link');
+  });
+  $('btnCopyJoinInvite').addEventListener('click', () => createAndCopyInvite('join', 'Campaign Join Link'));
+  $('btnCopyViewerInvite').addEventListener('click', () => createAndCopyInvite('viewer', 'Read-Only Party Link'));
+  $('btnDeleteCampaign').addEventListener('click', () => {
+    const cmp = campaigns.find(c => c.id === selectedCampaignId);
+    if (cmp) deleteCampaign(cmp);
+  });
+}
+
+async function init() {
+  $('siteFooter').textContent = `5echar v${APP_VERSION}`;
+  bindEvents();
+
+  const params = new URLSearchParams(window.location.search);
+  const queryCmp = params.get('c') || '';
+  const hash = window.location.hash || '';
+
+  const signup = decodeServerSignupFragment(hash);
+  if (signup) {
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    await clearStoredCampaignAuth();
+    auth = null;
+    lastHealth = { ok: true, initialized: true, signupsEnabled: true };
+    authTab = 'register';
+    resetExpanded = false;
+    $('campaignServerUrlInput').value = signup.url;
+    $('campaignRegCodeInput').value = signup.code;
+    setStatus('Signup code loaded. Choose a username and passphrase to create your DM account.', 'info');
+    render();
+    $('campaignRegUserInput')?.focus();
+    return;
+  }
+
+  const reset = decodePasswordResetFragment(hash);
+  if (reset) {
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    await clearStoredCampaignAuth();
+    auth = null;
+    lastHealth = { ok: true, initialized: true };
+    authTab = 'login';
+    resetExpanded = true;
+    $('campaignServerUrlInput').value = reset.url;
+    $('campaignResetTokenInput').value = reset.token;
+    setStatus(`Enter a new passphrase (8+ characters)${reset.username ? ` for ${reset.username}` : ''}.`, 'info');
+    render();
+    $('campaignResetPassInput')?.focus();
+    return;
+  }
+
+  const invite = decodeServerInviteFragment(hash);
+  if (invite) {
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    await connectWithToken(invite.url, invite.token, {
+      preferredCampaignId: invite.campaignId,
+      openCharId: invite.charId
+    });
+    return;
+  }
+
+  if (hash === '#users') activeTab = 'users';
+  else if (hash === '#campaigns') activeTab = 'campaigns';
+  else activeTab = 'overview';
+
+  auth = await getStoredCampaignAuth();
+  if (queryCmp) selectedCampaignId = queryCmp;
+  if (auth) {
+    await refreshAll({ quiet: true });
+  } else {
+    render();
+  }
+}
+
+init();

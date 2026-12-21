@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Party Dashboard | 5echar</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <span class="brand">5echar <span class="brand-tag">Party View</span></span>
+    </div>
+    <nav class="topbar-right topbar-nav" aria-label="Site navigation">
+      <a class="btn btn-sm" href="./">Character Sheet</a>
+      <a class="btn btn-sm btn-primary" href="./party.html" aria-current="page">Party</a>
+      <a class="btn btn-sm" href="./server.html">Campaign Server</a>
+      <a class="btn btn-sm" href="./server-guide.html">Server Guide</a>
+    </nav>
+  </header>
+
+  <main class="party-screen" id="partyView" aria-labelledby="partyPageTitle">
+    <div class="party-card-shell">
+      <div class="party-head">
+        <div class="party-head-left">
+          <h1 class="party-title" id="partyPageTitle">Party Dashboard</h1>
+          <div class="party-mode-tabs" role="tablist" aria-label="Party View Source">
+            <button type="button" class="party-mode-btn active" id="btnPartyModeLocal" role="tab">Local Party Binder</button>
+            <button type="button" class="party-mode-btn" id="btnPartyModeServer" role="tab">Campaign Server</button>
+          </div>
+        </div>
+        <div class="party-head-actions">
+          <a class="btn btn-sm" href="./">← Character Sheet</a>
+        </div>
+      </div>
+
+      <div class="party-controls-bar">
+        <div class="party-controls-group hidden" id="partyServerControls">
+          <select id="partyCampaignSelect" class="party-select" aria-label="Select campaign">
+            <option value="">No campaigns yet</option>
+          </select>
+          <a class="btn btn-xs hidden" id="btnManageCampaign" href="./server.html#campaigns">Campaign &amp; Invites</a>
+          <input type="file" id="serverUploadFileInput" accept=".5echar,.json,application/json,text/plain" class="hidden" />
+          <button type="button" class="btn btn-xs btn-primary hidden" id="btnUploadFileToServer">+ Upload .5echar</button>
+          <label class="party-inline-toggle" title="Refresh party summaries every 30 seconds">
+            <input type="checkbox" id="togglePartyAutoRefresh" />
+            <span>Auto (30s)</span>
+          </label>
+        </div>
+        <div class="party-controls-group">
+          <button type="button" class="btn btn-xs" id="btnRefreshParty">Refresh</button>
+          <div class="party-view-toggle" role="group" aria-label="Party display layout">
+            <button type="button" class="party-view-btn active" id="btnPartyViewCards">Cards</button>
+            <button type="button" class="party-view-btn" id="btnPartyViewTable">Table</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="party-status-msg hidden" id="partyStatusMsg" role="status"></div>
+
+      <div id="localBinderBar">
+        <div class="party-dropzone" id="localBinderDropzone">
+          <div class="party-dropzone-text">
+            <strong>Drop one or more <code>.5echar</code> files here</strong> to inspect your party side by side. No server or login needed.
+          </div>
+          <div class="party-dropzone-actions">
+            <input type="file" id="localBinderFileInput" accept=".5echar,.json,application/json,text/plain" multiple class="hidden" />
+            <button type="button" class="btn btn-xs btn-primary" id="btnAddLocalPartyFiles">+ Add Character Files…</button>
+            <button type="button" class="btn btn-xs hidden" id="btnRefreshLocalBinder">Refresh from Disk</button>
+            <button type="button" class="btn btn-xs btn-ghost hidden" id="btnClearLocalBinder" style="color:var(--accent);">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="campaign-join-banner hidden" id="campaignJoinBanner">
+        <div class="campaign-join-info" id="campaignJoinInfo">Invited to join campaign.</div>
+        <div class="campaign-join-actions">
+          <input type="file" id="joinUploadFileInput" accept=".5echar,.json,application/json,text/plain" class="hidden" />
+          <button type="button" class="btn btn-xs btn-primary" id="btnJoinWithFile">Upload .5echar to Join</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="party-empty" id="partyEmptyState">
+      No local characters loaded yet. Drop one or more <code>.5echar</code> files above or click <strong>+ Add Character Files…</strong>.
+    </div>
+    <div class="party-grid hidden" id="partyCardsGrid"></div>
+    <div class="party-table-wrap hidden" id="partyTableWrap">
+      <table class="party-table">
+        <thead>
+          <tr>
+            <th><button type="button" class="party-sort-btn" data-sort-key="name">Character</button></th>
+            <th><button type="button" class="party-sort-btn" data-sort-key="player">Player</button></th>
+            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="hp">HP</button></th>
+            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="ac">AC</button></th>
+            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="passive">Passive</button></th>
+            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="dc">Spell DC</button></th>
+            <th class="num"><button type="button" class="party-sort-btn" data-sort-key="init">Init</button></th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="partyTableBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <footer class="site-footer no-print" id="siteFooter"></footer>
+  <script type="module" src="./js/pages/party-page.js"></script>
+</body>
+</html>

@@ -136,7 +136,11 @@ function persistSessionNow() {
       hasHandle: Boolean(state.currentFileHandle),
       fileLastModified: state.currentFileLastModified,
       dropboxPath: state.currentDropboxPath,
-      gdriveFileId: state.currentGDriveFileId
+      gdriveFileId: state.currentGDriveFileId,
+      campaignCharId: state.currentCampaignCharId,
+      campaignId: state.currentCampaignId,
+      campaignVersion: state.currentCampaignVersion,
+      readOnly: state.currentSheetReadOnly
     });
     if (snap) {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(snap));
@@ -170,6 +174,11 @@ function clearSessionState() {
   state.currentFileLastModified = 0;
   state.currentDropboxPath = '';
   state.currentGDriveFileId = '';
+  state.currentCampaignCharId = '';
+  state.currentCampaignId = '';
+  state.currentCampaignVersion = 0;
+  state.currentSheetReadOnly = false;
+  state.currentLocalBinderId = '';
   try {
     if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(SESSION_KEY);
   } catch { /* ignore */ }
@@ -188,7 +197,6 @@ function openGuideView() {
   state.guidePrevTitle = document.title;
   $('startScreen').classList.add('hidden');
   $('sheetContainer').classList.add('hidden');
-  $('partyView')?.classList.add('hidden');
   $('guideView').classList.remove('hidden');
   const backLabel = state.character ? '← Back to Character' : '← Back to Start';
   $('btnCloseGuideTop').textContent = backLabel;

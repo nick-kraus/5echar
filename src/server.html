@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campaign Server | 5echar</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <span class="brand">5echar <span class="brand-tag">Campaign Server</span></span>
+    </div>
+    <nav class="topbar-right topbar-nav" aria-label="Site navigation">
+      <a class="btn btn-sm" href="./">Character Sheet</a>
+      <a class="btn btn-sm" href="./party.html">Party</a>
+      <a class="btn btn-sm btn-primary" href="./server.html" aria-current="page">Campaign Server</a>
+      <a class="btn btn-sm" href="./server-guide.html">Server Guide</a>
+    </nav>
+  </header>
+
+  <main class="server-screen" aria-labelledby="serverPageTitle">
+    <div class="party-card-shell">
+      <div class="party-head">
+        <div class="party-head-left">
+          <h1 class="party-title" id="serverPageTitle">Campaign Server</h1>
+        </div>
+        <div class="party-head-actions">
+          <a class="btn btn-sm" href="./server-guide.html">Setup &amp; Security Guide</a>
+        </div>
+      </div>
+
+      <div class="party-status-msg hidden" id="serverStatusMsg" role="status"></div>
+
+      <!-- Disconnected / Auth Pane -->
+      <div id="campaignConnectPane" class="dropbox-section-view" style="gap:12px;">
+        <p class="share-meta" style="margin:0;">
+          Connect to your own free Cloudflare Workers + D1 server, register a DM account with a signup code, or paste a player invite link. <a href="./server-guide.html" style="color:var(--accent);font-weight:600;">Read the setup &amp; security guide</a>
+        </p>
+        <div class="campaign-form-row">
+          <input type="url" id="campaignServerUrlInput" placeholder="https://5echar-sync.your-subdomain.workers.dev" aria-label="Campaign server URL" />
+          <button type="button" class="btn btn-sm btn-primary" id="btnCampaignCheckServer">Check Server</button>
+        </div>
+
+        <div id="campaignSetupBox" class="campaign-settings-box hidden">
+          <div class="campaign-section-label">Claim New Server (Admin Setup)</div>
+          <div class="campaign-form-row">
+            <input type="text" id="campaignSetupUserInput" value="admin" placeholder="Admin username" aria-label="Admin username" autocomplete="username" />
+            <input type="text" id="campaignSetupDisplayInput" placeholder="Display name (optional)" aria-label="Admin display name" />
+          </div>
+          <div class="campaign-form-row">
+            <input type="password" id="campaignSetupPassInput" placeholder="Choose admin passphrase (8+ chars)" aria-label="Choose admin passphrase" autocomplete="new-password" />
+            <button type="button" class="btn btn-sm btn-primary" id="btnCampaignSetupSubmit">Create Admin Account</button>
+          </div>
+        </div>
+
+        <div id="campaignAuthBox" class="campaign-settings-box hidden">
+          <div id="campaignAuthTabs" class="party-mode-tabs" role="tablist" aria-label="Account access" style="align-self:flex-start;">
+            <button type="button" class="party-mode-btn active" id="btnAuthTabLogin" role="tab" aria-selected="true">Sign In</button>
+            <button type="button" class="party-mode-btn" id="btnAuthTabRegister" role="tab" aria-selected="false">Register DM</button>
+          </div>
+
+          <div id="campaignLoginPane" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="campaign-form-row">
+              <input type="text" id="campaignLoginUserInput" placeholder="Username" aria-label="Username" autocomplete="username" />
+              <input type="password" id="campaignLoginPassInput" placeholder="Passphrase" aria-label="Passphrase" autocomplete="current-password" />
+              <button type="button" class="btn btn-sm btn-primary" id="btnCampaignLoginSubmit">Sign In</button>
+            </div>
+            <button type="button" class="btn btn-xs btn-ghost" id="btnToggleResetPane" style="align-self:flex-start;">Have a password reset link?</button>
+          </div>
+
+          <div id="campaignRegisterPane" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="campaign-form-row">
+              <input type="text" id="campaignRegCodeInput" placeholder="Signup code (e.g. 5EC-XXXX-XXXX)" aria-label="DM signup code" />
+            </div>
+            <div class="campaign-form-row">
+              <input type="text" id="campaignRegUserInput" placeholder="Choose username" aria-label="Choose username" autocomplete="username" />
+              <input type="text" id="campaignRegDisplayInput" placeholder="Display name (optional)" aria-label="Display name" />
+            </div>
+            <div class="campaign-form-row">
+              <input type="password" id="campaignRegPassInput" placeholder="Passphrase (8+ chars)" aria-label="Passphrase" autocomplete="new-password" />
+              <button type="button" class="btn btn-sm btn-primary" id="btnCampaignRegisterSubmit">Create DM Account</button>
+            </div>
+          </div>
+
+          <div id="campaignResetPane" class="hidden" style="display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--border);padding-top:8px;">
+            <div class="campaign-section-label">Reset Passphrase</div>
+            <div class="campaign-form-row">
+              <input type="text" id="campaignResetTokenInput" placeholder="Paste #reset=... link or reset token" aria-label="Password reset link or token" />
+            </div>
+            <div class="campaign-form-row">
+              <input type="password" id="campaignResetPassInput" placeholder="New passphrase (8+ chars)" aria-label="New passphrase" autocomplete="new-password" />
+              <button type="button" class="btn btn-sm btn-primary" id="btnCampaignResetSubmit">Set New Passphrase</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="border-top:1px dashed var(--border-strong);padding-top:10px;display:flex;flex-direction:column;gap:7px;">
+          <button type="button" class="btn btn-xs" id="btnToggleInvitePaste" style="align-self:flex-start;">Have a player or party invite link?</button>
+          <div id="campaignInvitePasteBox" class="campaign-form-row hidden">
+            <input type="text" id="campaignInviteLinkInput" placeholder="Paste #server=... invite link" aria-label="Invite link" />
+            <button type="button" class="btn btn-sm" id="btnConnectInviteLink">Join</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Connected Management Pane -->
+      <div id="campaignManagePane" class="dropbox-section-view hidden" style="gap:12px;">
+        <div class="dropbox-account-bar">
+          <span class="dropbox-account-text" id="campaignConnectedMeta">Connected</span>
+          <div class="dropbox-account-actions">
+            <a class="btn btn-xs btn-primary" id="btnOpenPartyLink" href="./party.html?mode=server">Open Party Dashboard</a>
+            <button type="button" class="btn btn-xs btn-ghost" id="btnCampaignSignOut" style="color:var(--accent);">Sign Out</button>
+          </div>
+        </div>
+
+        <div id="campaignNonManagerPane" class="campaign-settings-box hidden">
+          <div id="campaignNonManagerText" style="font-size:12.5px;color:var(--text-main);">You are connected to a campaign as a player or viewer.</div>
+          <div class="campaign-form-row">
+            <a class="btn btn-sm btn-primary" href="./party.html?mode=server">Go to Party Dashboard</a>
+            <a class="btn btn-sm" href="./">Open Character Sheet</a>
+          </div>
+        </div>
+
+        <div id="campaignAdminTabs" class="party-mode-tabs hidden" role="tablist" aria-label="Server admin sections" style="align-self:flex-start;">
+          <button type="button" class="party-mode-btn active" id="btnTabOverview" role="tab" aria-selected="true">Server Overview</button>
+          <button type="button" class="party-mode-btn" id="btnTabUsers" role="tab" aria-selected="false">Users &amp; Signups</button>
+          <button type="button" class="party-mode-btn" id="btnTabCampaigns" role="tab" aria-selected="false">Campaign &amp; Invites</button>
+        </div>
+
+        <!-- Admin Overview Tab -->
+        <div id="paneOverview" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div class="campaign-section-label">Server Overview</div>
+            <button type="button" class="btn btn-xs" id="btnRefreshOverview">↻ Refresh</button>
+          </div>
+
+          <div class="admin-stats-grid" id="adminStatsGrid">
+            <div class="admin-stat-box"><div class="admin-stat-lbl">Campaigns</div><div class="admin-stat-val">0</div></div>
+            <div class="admin-stat-box"><div class="admin-stat-lbl">Users</div><div class="admin-stat-val">0</div></div>
+            <div class="admin-stat-box"><div class="admin-stat-lbl">Characters</div><div class="admin-stat-val">0</div></div>
+            <div class="admin-stat-box"><div class="admin-stat-lbl">Storage</div><div class="admin-stat-val">0 B</div></div>
+          </div>
+
+          <div class="campaign-settings-box">
+            <div class="campaign-section-label">All Campaigns</div>
+            <div class="admin-campaign-list" id="adminCampaignsList"></div>
+          </div>
+
+          <div class="campaign-settings-box">
+            <div class="campaign-section-label">All Active &amp; Revoked Links / Sessions</div>
+            <div class="campaign-invite-list" id="adminTokensList"></div>
+          </div>
+        </div>
+
+        <!-- Admin Users & Signups Tab -->
+        <div id="paneUsers" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="campaign-settings-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div class="campaign-section-label">DM Signup Controls</div>
+              <button type="button" class="btn btn-xs" id="btnRefreshUsers">↻ Refresh</button>
+            </div>
+            <label class="party-inline-toggle">
+              <input type="checkbox" id="toggleSignupsEnabled" checked />
+              <span>Allow new DM signups with a signup code</span>
+            </label>
+            <div class="campaign-form-row">
+              <input type="text" id="signupLabelInput" placeholder="Code label (e.g. Friday Group)" aria-label="Signup code label" />
+              <select id="signupUsesSelect" class="party-select" aria-label="Max uses">
+                <option value="">Unlimited uses</option>
+                <option value="1">1 use</option>
+                <option value="5">5 uses</option>
+                <option value="10">10 uses</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-primary" id="btnCreateSignupCode">Create &amp; Copy Link</button>
+            </div>
+            <div class="campaign-invite-list" id="adminSignupCodesList"></div>
+          </div>
+
+          <div class="campaign-settings-box">
+            <div class="campaign-section-label">Registered Accounts</div>
+            <div class="admin-campaign-list" id="adminUsersList"></div>
+          </div>
+        </div>
+
+        <!-- Campaign & Invites Tab (Admin + DM) -->
+        <div id="paneCampaigns" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="campaign-settings-box hidden" id="campaignCreateBox">
+            <div class="campaign-section-label">Create Campaign</div>
+            <div class="campaign-form-row">
+              <input type="text" id="campaignNewNameInput" placeholder="e.g. Lost Mine of Phandelver" aria-label="New campaign name" />
+              <button type="button" class="btn btn-sm btn-primary" id="btnCreateCampaign">Create</button>
+            </div>
+          </div>
+
+          <div id="campaignActiveSettings" class="campaign-settings-box hidden">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div class="campaign-section-label">Manage Campaign</div>
+              <a class="btn btn-xs btn-primary" id="btnOpenActiveCampaignParty" href="./party.html?mode=server">Open Party View</a>
+            </div>
+            <div class="campaign-form-row">
+              <select id="campaignSelect" class="party-select" style="flex:1;" aria-label="Active campaign"></select>
+              <button type="button" class="btn btn-xs btn-ghost hidden" id="btnDeleteCampaign" style="color:var(--accent);">Delete</button>
+            </div>
+            <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
+              <span>Teammate visibility</span>
+              <select id="campaignVisibilitySelect" class="party-select" aria-label="Teammate visibility">
+                <option value="full">Full sheets (read-only)</option>
+                <option value="summary">Summary cards only</option>
+                <option value="none">Own sheet only</option>
+              </select>
+            </label>
+            <label class="party-inline-toggle">
+              <input type="checkbox" id="campaignAllowJoinToggle" />
+              <span>Allow players to join with an existing character</span>
+            </label>
+            <div class="campaign-form-row">
+              <button type="button" class="btn btn-sm hidden" id="btnCopyDmInvite">Copy Scoped DM Link</button>
+              <button type="button" class="btn btn-sm btn-primary" id="btnCopyJoinInvite">Copy Join Campaign Link</button>
+              <button type="button" class="btn btn-sm" id="btnCopyViewerInvite">Copy Read-Only Party Link</button>
+            </div>
+            <div class="campaign-section-label" style="margin-top:4px;">Active &amp; Revoked Invites</div>
+            <div class="campaign-invite-list" id="campaignInviteList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer no-print" id="siteFooter"></footer>
+  <script type="module" src="./js/pages/server-page.js"></script>
+</body>
+</html>

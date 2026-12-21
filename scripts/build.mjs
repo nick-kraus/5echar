@@ -24,7 +24,6 @@ function escapeInlineScript(text) {
     .replace(/<!--/g, '<\\!--');
 }
 
-// Safely strips HTML comments and collapses whitespace outside raw/preformatted tags.
 function minifyHtml(html) {
   const preserved = [];
   const token = idx => `\u0000PRESERVE_${idx}\u0000`;
@@ -48,6 +47,22 @@ function fmtBytes(n) {
 function reportFile(label, buf) {
   const gz = zlib.gzipSync(buf, { level: 9 }).length;
   console.log(`  ${label.padEnd(32)} ${fmtBytes(buf.length).padStart(9)} raw  | ${fmtBytes(gz).padStart(8)} gzip`);
+}
+
+async function bundleEsm(entryRelPath, outPrefix) {
+  const res = await esbuild.build({
+    entryPoints: [path.join(srcDir, entryRelPath)],
+    bundle: true,
+    minify: true,
+    format: 'esm',
+    target: ['es2020'],
+    write: false,
+    logLevel: 'silent'
+  });
+  const bytes = Buffer.from(res.outputFiles[0].contents);
+  const fileName = `${outPrefix}.${shortHash(bytes)}.js`;
+  fs.writeFileSync(path.join(assetsDir, fileName), bytes);
+  return { fileName, bytes };
 }
 
 async function build() {
@@ -75,7 +90,7 @@ async function build() {
     }
   };
 
-  // Target 1 CSS: Full stylesheet for hosted GitHub Pages site
+  // Target 1 CSS: Full stylesheet for hosted pages
   const cssRes = await esbuild.build({
     entryPoints: [path.join(srcDir, 'styles', 'main.css')],
     bundle: true,
@@ -84,8 +99,7 @@ async function build() {
     logLevel: 'silent'
   });
   const cssBytes = Buffer.from(cssRes.outputFiles[0].contents);
-  const cssHash = shortHash(cssBytes);
-  const cssFileName = `styles.${cssHash}.css`;
+  const cssFileName = `styles.${shortHash(cssBytes)}.css`;
   fs.writeFileSync(path.join(assetsDir, cssFileName), cssBytes);
 
   // Target 2 CSS: Offline stylesheet without campaign.css
@@ -105,20 +119,10 @@ async function build() {
   });
   const offlineCssBytes = Buffer.from(offlineCssRes.outputFiles[0].contents);
 
-  // Target 1: Multi-file ESM JS for GitHub Pages
-  const jsEsmRes = await esbuild.build({
-    entryPoints: [path.join(srcDir, 'js', 'main.js')],
-    bundle: true,
-    minify: true,
-    format: 'esm',
-    target: ['es2020'],
-    write: false,
-    logLevel: 'silent'
-  });
-  const jsEsmBytes = Buffer.from(jsEsmRes.outputFiles[0].contents);
-  const jsHash = shortHash(jsEsmBytes);
-  const jsFileName = `app.${jsHash}.js`;
-  fs.writeFileSync(path.join(assetsDir, jsFileName), jsEsmBytes);
+  // Hosted JS bundles
+  const appBundle = await bundleEsm('js/main.js', 'app');
+  const partyBundle = await bundleEsm('js/pages/party-page.js', 'party');
+  const serverBundle = await bundleEsm('js/pages/server-page.js', 'server');
 
   const sampleBytes = Buffer.from(sampleMin, 'utf8');
   fs.writeFileSync(path.join(distSamplesDir, 'lyra-vance.5echar'), sampleBytes);
@@ -129,15 +133,22 @@ async function build() {
     throw new Error('src/index.html is missing expected stylesheet or module script tags');
   }
 
-  const distIndexHtml = minifyHtml(
-    srcHtml
-      .replace('./styles/main.css', `./assets/${cssFileName}`)
-      .replace('./js/main.js', `./assets/${jsFileName}`)
-  );
-  const distIndexBytes = Buffer.from(distIndexHtml, 'utf8');
-  fs.writeFileSync(path.join(distDir, 'index.html'), distIndexBytes);
+  const buildHostedHtml = (srcName, replacements = []) => {
+    let html = fs.readFileSync(path.join(srcDir, srcName), 'utf8');
+    if (!cssLinkRe.test(html)) throw new Error(`src/${srcName} is missing expected stylesheet link`);
+    html = html.replace('./styles/main.css', `./assets/${cssFileName}`);
+    for (const [from, to] of replacements) html = html.replace(from, to);
+    const bytes = Buffer.from(minifyHtml(html), 'utf8');
+    fs.writeFileSync(path.join(distDir, srcName), bytes);
+    return bytes;
+  };
 
-  // Target 2: Standalone single-file offline HTML (IIFE so file:// works in every browser; strips campaign sync)
+  const distIndexBytes = buildHostedHtml('index.html', [['./js/main.js', `./assets/${appBundle.fileName}`]]);
+  const distPartyBytes = buildHostedHtml('party.html', [['./js/pages/party-page.js', `./assets/${partyBundle.fileName}`]]);
+  const distServerBytes = buildHostedHtml('server.html', [['./js/pages/server-page.js', `./assets/${serverBundle.fileName}`]]);
+  const distServerGuideBytes = buildHostedHtml('server-guide.html');
+
+  // Target 2: Standalone single-file offline HTML (strips all hosted pages/campaign code)
   const jsIifeRes = await esbuild.build({
     entryPoints: [path.join(srcDir, 'js', 'main.js')],
     bundle: true,
@@ -185,8 +196,13 @@ async function build() {
 
   console.log('Build complete:');
   reportFile('dist/index.html', distIndexBytes);
+  reportFile('dist/party.html', distPartyBytes);
+  reportFile('dist/server.html', distServerBytes);
+  reportFile('dist/server-guide.html', distServerGuideBytes);
   reportFile(`dist/assets/${cssFileName}`, cssBytes);
-  reportFile(`dist/assets/${jsFileName}`, jsEsmBytes);
+  reportFile(`dist/assets/${appBundle.fileName}`, appBundle.bytes);
+  reportFile(`dist/assets/${partyBundle.fileName}`, partyBundle.bytes);
+  reportFile(`dist/assets/${serverBundle.fileName}`, serverBundle.bytes);
   reportFile('dist/samples/lyra-vance.5echar', sampleBytes);
   reportFile('dist/5echar.html (offline)', offlineBytes);
   console.log(`  (uncompressed inner HTML: ${fmtBytes(offlineInnerBytes.length)})`);

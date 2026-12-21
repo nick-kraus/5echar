@@ -1,0 +1,456 @@
+{
+  "format": "dnd5e-character-sheet",
+  "schemaVersion": 12,
+  "appVersion": "1.12.0",
+  "savedAt": "2026-12-20T20:25:00.000Z",
+  "character": {
+    "name": "Mara Ashwood",
+    "playerName": "Taylor",
+    "classes": [
+      {
+        "name": "Cleric",
+        "level": 9
+      }
+    ],
+    "background": "Acolyte",
+    "race": "Wood Elf",
+    "alignment": "NG",
+    "xp": 48000,
+    "inspiration": false,
+    "proficiencyBonusOverride": null,
+    "abilities": {
+      "str": 10,
+      "dex": 14,
+      "con": 14,
+      "int": 12,
+      "wis": 20,
+      "cha": 12
+    },
+    "savingThrows": {
+      "str": false,
+      "dex": false,
+      "con": false,
+      "int": false,
+      "wis": true,
+      "cha": true
+    },
+    "savingThrowOverrides": {},
+    "skills": {
+      "acrobatics": 0,
+      "animal_handling": 0,
+      "arcana": 0,
+      "athletics": 0,
+      "deception": 0,
+      "history": 0,
+      "insight": 1,
+      "intimidation": 0,
+      "investigation": 0,
+      "medicine": 1,
+      "nature": 1,
+      "perception": 1,
+      "performance": 0,
+      "persuasion": 1,
+      "religion": 1,
+      "sleight_of_hand": 0,
+      "stealth": 0,
+      "survival": 0
+    },
+    "skillOverrides": {},
+    "otherProficiencies": "**Armor:** Light, medium, shields\n**Weapons:** Simple weapons, longswords, shortswords, longbows, shortbows\n**Languages:** Common, Elvish, Celestial",
+    "combat": {
+      "ac": 18,
+      "initiativeOverride": null,
+      "speed": "35 ft",
+      "hpMax": 66,
+      "hpCurrent": 0,
+      "hpTemp": 0,
+      "hitDiceTotal": "9d8",
+      "hitDiceCurrent": "5d8",
+      "deathSaves": {
+        "successes": 1,
+        "failures": 2
+      }
+    },
+    "attacks": [
+      {
+        "name": "Mace",
+        "atkBonus": "+4",
+        "damageType": "1d6 bludgeoning"
+      },
+      {
+        "name": "Sacred Flame",
+        "atkBonus": "DC 17 DEX",
+        "damageType": "2d8 radiant"
+      },
+      {
+        "name": "Spiritual Weapon",
+        "atkBonus": "+9",
+        "damageType": "1d8+5 force"
+      }
+    ],
+    "attacksNotes": "Always check *Death Ward* before front-line pushes.\n**Healing Word** is a bonus action; follow with *Sacred Flame* on the same turn.",
+    "currency": {
+      "cp": 0,
+      "sp": 30,
+      "ep": 0,
+      "gp": 165,
+      "pp": 1
+    },
+    "equipment": "- **Scale Mail** (AC 14 + DEX, max +2)\n- **Shield** (+2 AC)\n- Mace\n- Holy Symbol (wooden leaf pendant)\n- Priest's Pack\n- Diamond dust (100 gp)",
+    "personality": {
+      "traits": "I listen first and speak softly, even when the camp is arguing over dinner.",
+      "ideals": "Healing is not just mending bone. It is giving people enough breath to keep going.",
+      "bonds": "The timber shrine at the edge of town sheltered me for forty winters.",
+      "flaws": "I spend my last spell slot helping strangers before saving one for myself."
+    },
+    "featuresAndTraits": "### Wood Elf\n- **Darkvision** 60 ft · **Fey Ancestry** · **Trance** (4 hr)\n- **Fleet of Foot** (35 ft) · **Mask of the Wild**\n\n### Cleric 9\n- **Channel Divinity** (2/SR) — Turn/Destroy Undead (CR 1)\n- **Spellcasting** (WIS, DC 17, Attack +9)",
+    "details": {
+      "age": "142",
+      "height": "5'6\"",
+      "weight": "118 lb",
+      "eyes": "Green",
+      "skin": "Copper",
+      "hair": "Chestnut",
+      "appearance": "Wears woven cedar-green vestments over oiled scale mail and carries a crook carved with oak leaves.",
+      "portrait": "",
+      "backstory": "Left her grove shrine after a harsh winter blight drove refugees onto the eastern road. Travels with the party to tend wounded settlers and investigate signs of creeping rot.",
+      "allies": "- **Thorin Stonehelm** — shield partner\n- **Elder Bren** — caretaker of the ridge shrine",
+      "organizationName": "Circle of the Cedar",
+      "organizationSymbol": "",
+      "additionalFeatures": "### Recovery Reminder\nCurrently unconscious at 0 HP with 2 levels of exhaustion after shielding the wagon ambush.",
+      "treasure": "Small pouch of diamond dust (100 gp) for *Greater Restoration*."
+    },
+    "spellcasting": {
+      "className": "Cleric",
+      "ability": "wis",
+      "saveDcOverride": null,
+      "attackBonusOverride": null,
+      "preparedMaxOverride": null,
+      "pactMagic": {
+        "slotLevel": 1,
+        "slotsTotal": 0,
+        "slotsExpended": 0
+      },
+      "cantrips": [
+        {
+          "name": "Sacred Flame",
+          "school": "Evocation",
+          "castingTime": "1 action",
+          "range": "60 feet",
+          "components": "V, S",
+          "duration": "Instantaneous",
+          "ritual": false,
+          "concentration": false,
+          "materialCost": "",
+          "description": "Flame-like radiance descends on a creature you can see. **DEX save** or **`2d8` radiant** damage (ignores cover)."
+        },
+        {
+          "name": "Guidance",
+          "school": "Divination",
+          "castingTime": "1 action",
+          "range": "Touch",
+          "components": "V, S",
+          "duration": "Concentration, up to 1 minute",
+          "ritual": false,
+          "concentration": true,
+          "materialCost": "",
+          "description": "Touch one willing creature. Once before the spell ends, it can roll **`1d4`** and add it to one ability check."
+        },
+        {
+          "name": "Spare the Dying",
+          "school": "Necromancy",
+          "castingTime": "1 action",
+          "range": "Touch",
+          "components": "V, S",
+          "duration": "Instantaneous",
+          "ritual": false,
+          "concentration": false,
+          "materialCost": "",
+          "description": "Touch a living creature with 0 HP. It becomes stable."
+        },
+        {
+          "name": "Light",
+          "school": "Evocation",
+          "castingTime": "1 action",
+          "range": "Touch",
+          "components": "V, M (a firefly or phosphorescent moss)",
+          "duration": "1 hour",
+          "ritual": false,
+          "concentration": false,
+          "materialCost": "",
+          "description": "One object sheds bright light in a 20-foot radius and dim light for an additional 20 feet."
+        }
+      ],
+      "levels": {
+        "1": {
+          "slotsTotal": 4,
+          "slotsExpended": 2,
+          "spells": [
+            {
+              "name": "Healing Word",
+              "prepared": true,
+              "school": "Evocation",
+              "castingTime": "1 bonus action",
+              "range": "60 feet",
+              "components": "V",
+              "duration": "Instantaneous",
+              "ritual": false,
+              "concentration": false,
+              "materialCost": "",
+              "description": "A creature of your choice that you can see regains **`1d4 + 5`** HP."
+            },
+            {
+              "name": "Bless",
+              "prepared": true,
+              "school": "Enchantment",
+              "castingTime": "1 action",
+              "range": "30 feet",
+              "components": "V, S, M (holy water)",
+              "duration": "Concentration, up to 1 minute",
+              "ritual": false,
+              "concentration": true,
+              "materialCost": "",
+              "description": "Up to 3 creatures add `1d4` to attack rolls and saving throws."
+            },
+            {
+              "name": "Detect Magic",
+              "prepared": true,
+              "school": "Divination",
+              "castingTime": "1 action",
+              "range": "Self",
+              "components": "V, S",
+              "duration": "Concentration, up to 10 minutes",
+              "ritual": true,
+              "concentration": true,
+              "materialCost": "",
+              "description": "Sense magic within 30 feet."
+            }
+          ]
+        },
+        "2": {
+          "slotsTotal": 3,
+          "slotsExpended": 1,
+          "spells": [
+            {
+              "name": "Spiritual Weapon",
+              "prepared": true,
+              "school": "Evocation",
+              "castingTime": "1 bonus action",
+              "range": "60 feet",
+              "components": "V, S",
+              "duration": "1 minute",
+              "ritual": false,
+              "concentration": false,
+              "materialCost": "",
+              "description": "Create a floating spectral weapon. Make a melee spell attack (`+9`) for **`1d8 + 5` force** damage."
+            },
+            {
+              "name": "Lesser Restoration",
+              "prepared": true,
+              "school": "Abjuration",
+              "castingTime": "1 action",
+              "range": "Touch",
+              "components": "V, S",
+              "duration": "Instantaneous",
+              "ritual": false,
+              "concentration": false,
+              "materialCost": "",
+              "description": "End one disease or blinded, deafened, paralyzed, or poisoned condition."
+            }
+          ]
+        },
+        "3": {
+          "slotsTotal": 3,
+          "slotsExpended": 2,
+          "spells": [
+            {
+              "name": "Spirit Guardians",
+              "prepared": true,
+              "school": "Conjuration",
+              "castingTime": "1 action",
+              "range": "Self (15-foot radius)",
+              "components": "V, S, M (holy symbol)",
+              "duration": "Concentration, up to 10 minutes",
+              "ritual": false,
+              "concentration": true,
+              "materialCost": "",
+              "description": "Hostile creatures have speed halved and take **`3d8` radiant** damage (WIS save for half)."
+            },
+            {
+              "name": "Revivify",
+              "prepared": true,
+              "school": "Necromancy",
+              "castingTime": "1 action",
+              "range": "Touch",
+              "components": "V, S, M (diamonds worth 300 gp, consumed)",
+              "duration": "Instantaneous",
+              "ritual": false,
+              "concentration": false,
+              "materialCost": "300 gp diamond",
+              "description": "Return a creature that died within the last minute to life with 1 HP."
+            }
+          ]
+        },
+        "4": {
+          "slotsTotal": 3,
+          "slotsExpended": 1,
+          "spells": [
+            {
+              "name": "Banishment",
+              "prepared": true,
+              "school": "Abjuration",
+              "castingTime": "1 action",
+              "range": "60 feet",
+              "components": "V, S, M (distasteful item)",
+              "duration": "Concentration, up to 1 minute",
+              "ritual": false,
+              "concentration": true,
+              "materialCost": "",
+              "description": "CHA save or banish target to a harmless demiplane (or home plane)."
+            },
+            {
+              "name": "Death Ward",
+              "prepared": true,
+              "school": "Abjuration",
+              "castingTime": "1 action",
+              "range": "Touch",
+              "components": "V, S",
+              "duration": "8 hours",
+              "ritual": false,
+              "concentration": false,
+              "materialCost": "",
+              "description": "The first time the target drops to 0 HP, it drops to 1 HP instead."
+            }
+          ]
+        },
+        "5": {
+          "slotsTotal": 1,
+          "slotsExpended": 0,
+          "spells": [
+            {
+              "name": "Mass Cure Wounds",
+              "prepared": true,
+              "school": "Evocation",
+              "castingTime": "1 action",
+              "range": "60 feet",
+              "components": "V, S",
+              "duration": "Instantaneous",
+              "ritual": false,
+              "concentration": false,
+              "materialCost": "",
+              "description": "Up to 6 creatures in a 30-foot-radius sphere regain **`3d8 + 5`** HP."
+            },
+            {
+              "name": "Greater Restoration",
+              "prepared": true,
+              "school": "Abjuration",
+              "castingTime": "1 action",
+              "range": "Touch",
+              "components": "V, S, M (diamond dust worth 100 gp, consumed)",
+              "duration": "Instantaneous",
+              "ritual": false,
+              "concentration": false,
+              "materialCost": "100 gp diamond dust",
+              "description": "Reduce exhaustion by 1, or end charm/petrify/curse/ability or HP max reduction."
+            }
+          ]
+        },
+        "6": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "7": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "8": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "9": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] }
+      }
+    },
+    "status": {
+      "exhaustion": 2,
+      "conditions": [
+        "unconscious"
+      ],
+      "concentration": ""
+    },
+    "resources": [
+      {
+        "id": "res_1",
+        "name": "Channel Divinity",
+        "current": 0,
+        "max": 2,
+        "resetOn": "short",
+        "display": "pips"
+      }
+    ],
+    "companions": [
+      {
+        "id": "cmp_1",
+        "name": "Ash",
+        "kind": "Pet",
+        "creatureType": "Medium beast (mastiff, CR 1/8)",
+        "ac": 12,
+        "hpCurrent": 5,
+        "hpMax": 5,
+        "speed": "40 ft",
+        "abilities": {
+          "str": 13,
+          "dex": 14,
+          "con": 12,
+          "int": 3,
+          "wis": 12,
+          "cha": 7
+        },
+        "senses": "Passive Perception 13",
+        "skills": "Perception +3",
+        "traits": "- **Keen Hearing and Smell:** Advantage on Perception checks relying on hearing or smell.\n- **Bite:** Melee +3 to hit, reach 5 ft, **1d6+1 piercing** damage."
+      }
+    ],
+    "notes": [
+      {
+        "id": "note_1",
+        "title": "Shrine Herbs",
+        "tag": "Supplies",
+        "date": "2026-12-20",
+        "body": "- [x] Gather dried sage near the ridge stream\n- [ ] Brew extra tea for exhaustion recovery after camp"
+      }
+    ],
+    "modifiers": [],
+    "inventory": {
+      "trackEncumbrance": false,
+      "variantEncumbrance": false,
+      "countCoinWeight": false,
+      "items": [
+        {
+          "id": "item_1",
+          "name": "Scale Mail",
+          "quantity": 1,
+          "weight": 45,
+          "category": "Armor",
+          "equipped": true,
+          "attuned": false,
+          "value": "50 gp",
+          "notes": "AC 14 + DEX (max +2)."
+        },
+        {
+          "id": "item_2",
+          "name": "Shield",
+          "quantity": 1,
+          "weight": 6,
+          "category": "Armor",
+          "equipped": true,
+          "attuned": false,
+          "value": "10 gp",
+          "notes": "+2 AC."
+        },
+        {
+          "id": "item_3",
+          "name": "Diamond Dust",
+          "quantity": 1,
+          "weight": null,
+          "category": "Gear",
+          "equipped": false,
+          "attuned": false,
+          "value": "100 gp",
+          "notes": "Consumed by *Greater Restoration*."
+        }
+      ]
+    }
+  },
+  "extensions": {}
+}

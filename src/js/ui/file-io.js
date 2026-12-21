@@ -21,7 +21,7 @@ import { resetInventoryUiState } from './inventory-ui.js';
 import { saveCurrentCharacterToDropbox, saveCurrentCharacterToGDrive } from './cloud.js';
 import {
   saveCurrentCharacterToCampaign, notifyLocalBinderCharacterUpdated,
-  renderPartySwitcherBar, renderReadOnlyBanner
+  renderPartySwitcherBar, renderReadOnlyBanner, restoreCampaignContextAfterSession
 } from './campaign.js';
 
 async function checkHandleForUpdates(handle, savedLastMod, wasDirty, allowPrompt = false) {
@@ -92,7 +92,11 @@ async function maybeRestoreSession() {
     applyLoadedJson(saved.rawEnvelope, null, saved.fileName, saved.fileLastModified, {
       preserveStoredHandle: true,
       dropboxPath: saved.dropboxPath || '',
-      gdriveFileId: saved.gdriveFileId || ''
+      gdriveFileId: saved.gdriveFileId || '',
+      campaignCharId: saved.campaignCharId || '',
+      campaignId: saved.campaignId || '',
+      campaignVersion: saved.campaignVersion || 0,
+      readOnly: Boolean(saved.readOnly)
     });
     if (!state.character) return false;
 
@@ -105,6 +109,10 @@ async function maybeRestoreSession() {
       setDirty(false, '✓ Restored');
     }
     persistSessionNow();
+
+    if (saved.campaignCharId) {
+      void restoreCampaignContextAfterSession(saved.campaignId);
+    }
 
     if (saved.hasHandle) {
       const handle = await idbGetHandle(state.sessionTabId);

@@ -1,0 +1,228 @@
+{
+  "format": "dnd5e-character-sheet",
+  "schemaVersion": 12,
+  "appVersion": "1.12.0",
+  "savedAt": "2026-12-20T20:25:00.000Z",
+  "character": {
+    "name": "Vex Kestrel",
+    "playerName": "Jamie",
+    "classes": [
+      {
+        "name": "Rogue",
+        "level": 9
+      }
+    ],
+    "background": "Urchin",
+    "race": "Lightfoot Halfling",
+    "alignment": "CG",
+    "xp": 48000,
+    "inspiration": true,
+    "proficiencyBonusOverride": null,
+    "abilities": {
+      "str": 8,
+      "dex": 20,
+      "con": 14,
+      "int": 12,
+      "wis": 14,
+      "cha": 14
+    },
+    "savingThrows": {
+      "str": false,
+      "dex": true,
+      "con": false,
+      "int": true,
+      "wis": false,
+      "cha": false
+    },
+    "savingThrowOverrides": {},
+    "skills": {
+      "acrobatics": 1,
+      "animal_handling": 0,
+      "arcana": 0,
+      "athletics": 0,
+      "deception": 1,
+      "history": 0,
+      "insight": 0,
+      "intimidation": 0,
+      "investigation": 1,
+      "medicine": 0,
+      "nature": 0,
+      "perception": 2,
+      "performance": 0,
+      "persuasion": 0,
+      "religion": 0,
+      "sleight_of_hand": 2,
+      "stealth": 2,
+      "survival": 0
+    },
+    "skillOverrides": {},
+    "otherProficiencies": "**Armor:** Light\n**Weapons:** Simple, hand crossbows, longswords, rapiers, shortswords\n**Tools:** Thieves' tools, disguise kit\n**Languages:** Common, Halfling, Thieves' Cant",
+    "combat": {
+      "ac": 17,
+      "initiativeOverride": null,
+      "speed": "25 ft",
+      "hpMax": 57,
+      "hpCurrent": 14,
+      "hpTemp": 0,
+      "hitDiceTotal": "9d8",
+      "hitDiceCurrent": "4d8",
+      "deathSaves": {
+        "successes": 0,
+        "failures": 0
+      }
+    },
+    "attacks": [
+      {
+        "name": "Shortsword +1",
+        "atkBonus": "+10",
+        "damageType": "1d6+6 piercing"
+      },
+      {
+        "name": "Shortbow",
+        "atkBonus": "+9",
+        "damageType": "1d6+5 piercing"
+      },
+      {
+        "name": "Dagger",
+        "atkBonus": "+9",
+        "damageType": "1d4+5 piercing"
+      }
+    ],
+    "attacksNotes": "**Sneak Attack:** `+5d6` once per turn with advantage or an adjacent ally.\n**Uncanny Dodge:** Reaction to halve damage from one attack you can see.",
+    "currency": {
+      "cp": 40,
+      "sp": 115,
+      "ep": 0,
+      "gp": 340,
+      "pp": 0
+    },
+    "equipment": "- **Studded Leather** (AC 12 + DEX)\n- **Shortsword +1**\n- **Shortbow** + 20 arrows\n- 2× Dagger\n- Thieves' Tools\n- Healer's Kit (`7/10` uses)",
+    "personality": {
+      "traits": "I check every latch, hinge, and loose cobblestone before stepping into a room.",
+      "ideals": "People deserve a fair shot regardless of who wrote the tax roll.",
+      "bonds": "I owe my freedom to the cellar crew who hid me during the guild crackdown.",
+      "flaws": "If a locked box has no label, I assume it belongs in my pack."
+    },
+    "featuresAndTraits": "### Lightfoot Halfling\n- **Lucky** (reroll 1s on d20) · **Brave** · **Nimble**\n- **Naturally Stealthy** (hide behind Medium or larger creatures)\n\n### Rogue 9\n- **Expertise:** Perception, Sleight of Hand, Stealth (plus Thieves' Tools)\n- **Cunning Action** · **Uncanny Dodge** · **Evasion**\n- **Sneak Attack:** `5d6`",
+    "details": {
+      "age": "29",
+      "height": "3'1\"",
+      "weight": "38 lb",
+      "eyes": "Hazel",
+      "skin": "Warm brown",
+      "hair": "Short dark curls",
+      "appearance": "Wears scuffed dark leather boots, fingerless climbing gloves, and a hooded gray travel scarf tucked under a belt full of small pouches.",
+      "portrait": "",
+      "backstory": "Grew up running messages across city rooftops before hiring on as a scout for frontier caravans. Prefers quiet exits over heroics.",
+      "allies": "- **Thorin Stonehelm** — reliable distraction\n- **Old Kip** — lockpick fence in town",
+      "organizationName": "",
+      "organizationSymbol": "",
+      "additionalFeatures": "### Field Notes\nAlways keep one dagger hidden in the left boot.",
+      "treasure": "Unmarked brass signet ring recovered from the eastern treeline camp."
+    },
+    "spellcasting": {
+      "className": "",
+      "ability": "int",
+      "saveDcOverride": null,
+      "attackBonusOverride": null,
+      "preparedMaxOverride": null,
+      "pactMagic": {
+        "slotLevel": 1,
+        "slotsTotal": 0,
+        "slotsExpended": 0
+      },
+      "cantrips": [],
+      "levels": {
+        "1": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "2": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "3": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "4": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "5": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "6": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "7": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "8": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] },
+        "9": { "slotsTotal": 0, "slotsExpended": 0, "spells": [] }
+      }
+    },
+    "status": {
+      "exhaustion": 0,
+      "conditions": [
+        "prone"
+      ],
+      "concentration": ""
+    },
+    "resources": [
+      {
+        "id": "res_1",
+        "name": "Healer's Kit",
+        "current": 7,
+        "max": 10,
+        "resetOn": "manual",
+        "display": "counter"
+      }
+    ],
+    "companions": [],
+    "notes": [
+      {
+        "id": "note_1",
+        "title": "Ridge Recon",
+        "tag": "Scout",
+        "date": "2026-12-20",
+        "body": "- Two sentries patrol the south side of the old quarry wall every 15 minutes.\n- [x] Mark blind spots near the pine gully\n- [ ] Check cellar grate behind the wagon shed"
+      }
+    ],
+    "modifiers": [],
+    "inventory": {
+      "trackEncumbrance": false,
+      "variantEncumbrance": false,
+      "countCoinWeight": false,
+      "items": [
+        {
+          "id": "item_1",
+          "name": "Studded Leather",
+          "quantity": 1,
+          "weight": null,
+          "category": "Armor",
+          "equipped": true,
+          "attuned": false,
+          "value": "45 gp",
+          "notes": "AC 12 + DEX."
+        },
+        {
+          "id": "item_2",
+          "name": "Shortsword +1",
+          "quantity": 1,
+          "weight": null,
+          "category": "Weapon",
+          "equipped": true,
+          "attuned": false,
+          "value": "Uncommon",
+          "notes": "Finesse, light."
+        },
+        {
+          "id": "item_3",
+          "name": "Shortbow",
+          "quantity": 1,
+          "weight": null,
+          "category": "Weapon",
+          "equipped": true,
+          "attuned": false,
+          "value": "25 gp",
+          "notes": "Range 80/320 ft."
+        },
+        {
+          "id": "item_4",
+          "name": "Thieves' Tools",
+          "quantity": 1,
+          "weight": null,
+          "category": "Gear",
+          "equipped": false,
+          "attuned": false,
+          "value": "25 gp",
+          "notes": "Includes mirrored probe and tension wrenches."
+        }
+      ]
+    }
+  },
+  "extensions": {}
+}
