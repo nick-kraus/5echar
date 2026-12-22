@@ -22,7 +22,7 @@ npm run deploy
 ### Option 2: One-click button
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar)
 
-Cloudflare clones the full `5echar` repository into your own GitHub or GitLab account, reads the root `wrangler.jsonc` to provision a D1 database bound to `DB`, and runs `npm run deploy` (which applies remote D1 migrations and deploys the Worker). If migrations weren't run separately, `src/worker.js` also creates any missing tables automatically on first request. If Cloudflare's deployer fails to clone this SHA-256 GitHub repository, use Option 1 above.
+Cloudflare clones the full `5echar` repository into your own GitHub or GitLab account, reads the root `wrangler.jsonc` to provision a D1 database bound to `DB`, and runs `npm run deploy` (which applies remote D1 migrations and deploys the Worker). If migrations weren't run separately, `src/worker.js` also creates any missing tables automatically on first request.
 
 ## Local development
 

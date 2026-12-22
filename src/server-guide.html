@@ -65,7 +65,7 @@ npm run deploy</code></pre>
         <p>You can also add <code>id: "&lt;DATABASE_ID&gt;"</code> inside <code>bindings.d1({ name: "5echar-sync-db", id: "&lt;DATABASE_ID&gt;" })</code> in <code>sync-server/cloudflare.config.ts</code> to pin that exact database. <code>cf deploy</code> prints your live URL like <code>https://5echar-sync.your-subdomain.workers.dev</code>. Save that URL.</p>
 
         <h3>Option 2: One-click Cloudflare button</h3>
-        <p>You can try <a class="guide-demo-link" href="https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar" target="_blank" rel="noopener">Deploy to Cloudflare</a> directly from your browser. Cloudflare clones the full <code>5echar</code> repository into your own GitHub or GitLab account, reads <code>wrangler.jsonc</code> at the repo root to provision the D1 database, and runs <code>npm run deploy</code> to apply migrations and publish the Worker. If migrations weren't run separately, the Worker also creates any missing tables on first request. If Cloudflare's deployer fails to clone this SHA-256 GitHub repository, fall back to Option 1 above.</p>
+        <p>You can deploy directly from your browser using <a class="guide-demo-link" href="https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar" target="_blank" rel="noopener">Deploy to Cloudflare</a>. Cloudflare clones the full <code>5echar</code> repository into your own GitHub or GitLab account, reads <code>wrangler.jsonc</code> at the repo root to provision the D1 database, and runs <code>npm run deploy</code> to apply migrations and publish the Worker. If migrations weren't run separately, the Worker also creates any missing tables on first request.</p>
 
         <h3>Allowed origins</h3>
         <p><code>ALLOWED_ORIGINS</code> in <code>cloudflare.config.ts</code> lists which browser origins can call your Worker. It defaults to:</p>
@@ -256,7 +256,6 @@ npm run db:migrate:local</code></pre>
           <li><strong>Blocked by CORS in local dev:</strong> Open <code>http://localhost:8000/</code> instead of <code>http://127.0.0.1:8000/</code>, or add your exact origin to <code>ALLOWED_ORIGINS</code> in <code>cloudflare.config.ts</code>.</li>
           <li><strong>HTTP 401 when refreshing Party View:</strong> Your 30-day session expired, an admin revoked your link, or the account was disabled. Sign in again or ask for a fresh link.</li>
           <li><strong>HTTP 429 on sign-in or signup:</strong> Too many failed tries triggered the 15-minute lockout. Wait for the timer shown in the error message.</li>
-          <li><strong>One-click deploy fails to clone:</strong> Cloudflare's button sometimes rejects SHA-256 GitHub repositories. Deploy with the Wrangler CLI steps in <a class="guide-demo-link" href="#secDeploy">Deploy Your Own Server</a>.</li>
           <li><strong>Signup link opens an old account:</strong> Opening a <code>#signup=</code> or <code>#reset=</code> link clears the saved browser session first, so make sure you open the full URL including the <code>#</code> part.</li>
         </ul>
       </section>
