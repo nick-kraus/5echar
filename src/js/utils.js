@@ -58,10 +58,22 @@ const sanitizeImageDataUrl = raw => {
   return SAFE_IMAGE_DATA_URL_RE.test(s) ? s : '';
 };
 
+function isSafeAppOrigin(locOrUrl) {
+  if (!locOrUrl) return false;
+  let parsed = locOrUrl;
+  if (typeof locOrUrl === 'string') {
+    try { parsed = new URL(locOrUrl); } catch { return false; }
+  }
+  if (typeof parsed.protocol !== 'string') return false;
+  if (parsed.protocol === 'https:') return true;
+  return parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+}
+
 const $ = id => document.getElementById(id);
 
 export {
   fmtMod, escHtml, deepClone,
   isPlainObject, toNum, toNullableNum, clampInt, makeUniqueId,
-  triggerBlobDownload, slugify, isTextEditingElement, sanitizeImageDataUrl, $
+  triggerBlobDownload, slugify, isTextEditingElement, sanitizeImageDataUrl,
+  isSafeAppOrigin, $
 };

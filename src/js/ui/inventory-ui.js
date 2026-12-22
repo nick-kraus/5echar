@@ -10,7 +10,7 @@ import {
   state, inventoryFilterState, expandedInventoryIds, editingInventoryNotes
 } from '../state.js';
 import { setDirty, showUndoableNotice } from './core.js';
-import { createClickToEditMarkdown } from './sheet.js';
+import { createClickToEditMarkdown } from './markdown-editor.js';
 
 function ensureInventoryState() {
   if (!state.character) return null;

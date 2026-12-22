@@ -2,11 +2,13 @@ import {
   ABILITIES, HISTORY_DEBOUNCE_MS, SESSION_KEY, LAYOUT_MAP
 } from '../constants.js';
 import { $, toNum, sanitizeImageDataUrl } from '../utils.js';
-import { buildSessionSnapshot, idbDeleteHandle } from '../storage.js';
+import { buildSessionSnapshot, idbPutHandle, idbDeleteHandle } from '../storage.js';
 import {
   state, history, closeLiveEditors, expandedSpells, editingCompanionTraits
 } from '../state.js';
-import { populateSheetInputs, closeAllInlineOverrides, resetSpellUiState } from './sheet.js';
+import { populateSheetInputs, closeAllInlineOverrides } from './sheet.js';
+import { resetSpellUiState } from './spellbook.js';
+import { resetNotesUiState } from './notes-ui.js';
 import { resetInventoryUiState } from './inventory-ui.js';
 
 function syncDocumentTitle(name) {
@@ -61,6 +63,7 @@ async function copyToClipboard(text) {
 function resetTransientUiState() {
   cancelHistoryTimer();
   resetSpellUiState();
+  resetNotesUiState();
   resetInventoryUiState();
   editingCompanionTraits.clear();
 }
@@ -207,11 +210,9 @@ function scheduleSessionPersist() {
   }, 250);
 }
 
-function clearSessionState() {
-  cancelSessionPersistTimer();
-  state.sessionQuotaWarned = false;
-  const prevTabId = state.sessionTabId;
-  state.sessionTabId = '';
+function clearLinkedSource({ preserveStoredHandle = false } = {}) {
+  state.currentFileHandle = null;
+  state.currentFileName = '';
   state.currentFileLastModified = 0;
   state.currentDropboxPath = '';
   state.currentGDriveFileId = '';
@@ -219,6 +220,36 @@ function clearSessionState() {
   state.currentCampaignId = '';
   state.currentCampaignVersion = 0;
   state.currentSheetReadOnly = false;
+  if (state.sessionTabId && !preserveStoredHandle) {
+    idbDeleteHandle(state.sessionTabId);
+  }
+}
+
+function setLinkedSource(link = {}) {
+  clearLinkedSource({ preserveStoredHandle: Boolean(link.preserveStoredHandle) });
+  state.currentFileName = link.fileName ? String(link.fileName) : '';
+  state.currentFileLastModified = Number(link.lastModified) || 0;
+  if (link.campaign && link.campaign.charId) {
+    state.currentCampaignCharId = String(link.campaign.charId);
+    state.currentCampaignId = link.campaign.campaignId ? String(link.campaign.campaignId) : '';
+    state.currentCampaignVersion = Number(link.campaign.version) || 0;
+    state.currentSheetReadOnly = Boolean(link.campaign.readOnly);
+  } else if (link.dropboxPath) {
+    state.currentDropboxPath = String(link.dropboxPath);
+  } else if (link.gdriveFileId) {
+    state.currentGDriveFileId = String(link.gdriveFileId);
+  } else if (link.handle) {
+    state.currentFileHandle = link.handle;
+    idbPutHandle(ensureSessionTabId(), link.handle);
+  }
+}
+
+function clearSessionState() {
+  cancelSessionPersistTimer();
+  state.sessionQuotaWarned = false;
+  const prevTabId = state.sessionTabId;
+  state.sessionTabId = '';
+  clearLinkedSource({ preserveStoredHandle: true });
   try {
     if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(SESSION_KEY);
   } catch { /* ignore */ }
@@ -532,6 +563,7 @@ export {
   updateUndoRedoButtons, cancelHistoryTimer, flushHistoryCommit,
   performUndo, performRedo,
   ensureSessionTabId, persistSessionNow, scheduleSessionPersist, clearSessionState,
+  clearLinkedSource, setLinkedSource,
   openGuideView, closeGuideView, setActivePage, renderDetailImages, compressImageFile,
   updateFileBadge, setDirty, showNotice, showUndoableNotice, hideNotice, showStartError,
   LAYOUT_MEDIA_QUERIES, applyLayoutMode, buildCreateAbilitiesGrid,

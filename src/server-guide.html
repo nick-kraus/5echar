@@ -68,7 +68,7 @@ npm run deploy</code></pre>
         <p>You can deploy directly from your browser using <a class="guide-demo-link" href="https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar" target="_blank" rel="noopener">Deploy to Cloudflare</a>. Cloudflare clones the full <code>5echar</code> repository into your own GitHub or GitLab account, reads <code>wrangler.jsonc</code> at the repo root to provision the D1 database, and runs <code>npm run deploy</code> to apply migrations and publish the Worker. If migrations weren't run separately, the Worker also creates any missing tables on first request.</p>
 
         <h3>Allowed origins</h3>
-        <p><code>ALLOWED_ORIGINS</code> in <code>cloudflare.config.ts</code> lists which browser origins can call your Worker. It defaults to:</p>
+        <p><code>ALLOWED_ORIGINS</code> in <code>sync-server/cloudflare.config.ts</code> (for <code>cf</code> CLI deploys) and root <code>wrangler.jsonc</code> (for one-click Deploy to Cloudflare deploys) lists which browser origins can call your Worker. It defaults to:</p>
         <pre class="guide-pre"><code>https://nick-kraus.github.io,http://localhost:8000</code></pre>
         <p>If you fork and host 5echar on your own domain, add that origin (comma-separated, no trailing slash) and redeploy.</p>
 

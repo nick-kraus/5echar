@@ -57,8 +57,17 @@ function sendText(res, status, message, extraHeaders = {}) {
   res.end(message);
 }
 
+function parseHost(argv) {
+  const idx = argv.indexOf('--host');
+  if (idx >= 0 && argv[idx + 1]) return argv[idx + 1];
+  const flag = argv.find(a => a.startsWith('--host='));
+  if (flag) return flag.slice(7);
+  if (process.env.HOST) return process.env.HOST;
+  return '127.0.0.1';
+}
+
 const port = parsePort(process.argv.slice(2));
-const host = '127.0.0.1';
+const host = parseHost(process.argv.slice(2));
 
 const server = http.createServer((req, res) => {
   const method = String(req.method || 'GET').toUpperCase();
@@ -146,5 +155,6 @@ const server = http.createServer((req, res) => {
 server.listen(port, host, () => {
   const addr = server.address();
   const actualPort = typeof addr === 'object' && addr ? addr.port : port;
-  console.log(`5echar dev server running at http://localhost:${actualPort}/`);
+  const displayHost = host === '0.0.0.0' ? 'localhost' : host;
+  console.log(`5echar dev server running at http://${displayHost}:${actualPort}/`);
 });

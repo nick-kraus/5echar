@@ -1,7 +1,7 @@
 import { PUBLIC_SHARE_URL } from './constants.js';
-import { isPlainObject, toNum, sanitizeImageDataUrl } from './utils.js';
+import { isPlainObject, toNum, sanitizeImageDataUrl, isSafeAppOrigin } from './utils.js';
 import { bytesToBase64Url, base64UrlToBytes } from './share.js';
-import { buildZipBytes, makeSafeArchiveSlug } from './notes.js';
+import { buildZipBytes, makeSafeArchiveSlug, allocateUniqueName } from './zip.js';
 
 const CAMPAIGN_AUTH_DB_NAME = '5echar-campaign-v1';
 const CAMPAIGN_AUTH_STORE = 'auth';
@@ -25,8 +25,7 @@ function normalizeServerUrl(raw) {
   } catch {
     return '';
   }
-  const isLocal = parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
-  if (parsed.protocol !== 'https:' && !isLocal) return '';
+  if (!isSafeAppOrigin(parsed)) return '';
   const cleanPath = parsed.pathname.replace(/\/+$/, '');
   return `${parsed.origin}${cleanPath}`;
 }
@@ -78,7 +77,7 @@ function resolveAppPageUrl(baseHref = '', pageFile = '') {
   if (baseHref) {
     try {
       const u = new URL(String(baseHref));
-      if (u.protocol === 'https:' || (u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1'))) {
+      if (isSafeAppOrigin(u)) {
         base = `${u.origin}${u.pathname}`;
       }
     } catch {
@@ -306,15 +305,23 @@ function formatRelativeTime(isoStr) {
   return `${diffDay}d ago`;
 }
 
-function allocateUniqueName(used, base, ext = '') {
-  let name = `${base}${ext}`;
-  let idx = 2;
-  while (used.has(name)) {
-    name = `${base}-${idx}${ext}`;
-    idx++;
-  }
-  used.add(name);
-  return name;
+function buildPartyDashboardUrl(campaignId = '') {
+  return campaignId
+    ? `./party.html?mode=server&c=${encodeURIComponent(campaignId)}`
+    : './party.html?mode=server';
+}
+
+function pickDefaultCampaignId(campaigns, currentId = '', authCampaignId = '') {
+  const list = Array.isArray(campaigns) ? campaigns : [];
+  if (currentId && list.some(c => c.id === currentId)) return currentId;
+  if (authCampaignId && list.some(c => c.id === authCampaignId)) return authCampaignId;
+  return list[0]?.id || '';
+}
+
+function formatCampaignAccountLabel(auth) {
+  if (!auth) return '';
+  const roleLabel = auth.username ? `${auth.username} (${auth.role.toUpperCase()})` : auth.role.toUpperCase();
+  return `${roleLabel} · ${auth.serverUrl}`;
 }
 
 function formatBackupDateStamp(now = new Date()) {
@@ -374,5 +381,6 @@ export {
   encodePartyTabFragment, decodePartyTabFragment, buildSameOriginPartyTabUrl,
   isCampaignManagerRole, parseCampaignAuthStorage, buildCharacterPartySummary,
   sortPartySummaries, formatRelativeTime,
+  buildPartyDashboardUrl, pickDefaultCampaignId, formatCampaignAccountLabel,
   makeSafeArchiveSlug, formatBackupDateStamp, buildCampaignSheetsZip
 };

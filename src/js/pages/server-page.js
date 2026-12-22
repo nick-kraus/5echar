@@ -4,7 +4,8 @@ import {
   normalizeServerUrl, decodeServerInviteFragment, buildServerInviteUrl,
   decodeServerSignupFragment, buildServerSignupUrl,
   decodePasswordResetFragment, buildPasswordResetUrl,
-  isCampaignManagerRole, formatRelativeTime
+  isCampaignManagerRole, formatRelativeTime,
+  buildPartyDashboardUrl, pickDefaultCampaignId, formatCampaignAccountLabel
 } from '../campaign-helpers.js';
 import {
   getStoredCampaignAuth, clearStoredCampaignAuth,
@@ -32,7 +33,6 @@ let pendingRecoveryCode = '';
 let showRevokedTokens = false;
 let showRevokedCodes = false;
 let showRevokedInvites = false;
-let exportInFlight = false;
 let initialized = false;
 let checkedServerUrl = '';
 let lastServerUrl = '';
@@ -160,9 +160,9 @@ function updateTabHash(tab, { push = true } = {}) {
   } catch { /* ignore */ }
 }
 
-async function copyLink(url, msg) {
-  const copied = await copyTextToClipboard(url);
-  setStatus(copied ? msg : 'Copy the link from the prompt.', 'info');
+async function copyLink(url, msg, promptLabel = 'Copy this link:') {
+  const copied = await copyTextToClipboard(url, promptLabel);
+  setStatus(copied ? msg : 'Copy the value from the prompt.', 'info');
 }
 
 async function connectWithToken(serverUrl, token, { preferredCampaignId = '', openCharId = '', knownMe = null } = {}) {
@@ -178,8 +178,7 @@ async function connectWithToken(serverUrl, token, { preferredCampaignId = '', op
       return true;
     }
     if (auth.role === 'join' || auth.role === 'viewer') {
-      const cParam = selectedCampaignId ? `&c=${encodeURIComponent(selectedCampaignId)}` : '';
-      window.location.assign(`./party.html?mode=server${cParam}`);
+      window.location.assign(buildPartyDashboardUrl(selectedCampaignId));
       return true;
     }
     activeTab = auth.role === 'admin'
@@ -230,11 +229,7 @@ async function refreshAll({ quiet = false } = {}) {
     } else {
       const cmpRes = await campaignFetch(auth.serverUrl, '/api/campaigns', { token: auth.token });
       campaigns = Array.isArray(cmpRes?.campaigns) ? cmpRes.campaigns : [];
-      if (!selectedCampaignId || !campaigns.some(c => c.id === selectedCampaignId)) {
-        selectedCampaignId = auth.campaignId && campaigns.some(c => c.id === auth.campaignId)
-          ? auth.campaignId
-          : (campaigns[0]?.id || '');
-      }
+      selectedCampaignId = pickDefaultCampaignId(campaigns, selectedCampaignId, auth.campaignId);
       if (isCampaignManagerRole(auth.role)) await refreshInvites();
     }
     render();
@@ -359,7 +354,7 @@ async function patchSelectedCampaign(body, successMsg = '') {
   }
 }
 
-async function revokeByPath(path, confirmMsg, successMsg, refreshAfter) {
+async function revokeByPath(path, successMsg, refreshAfter) {
   try {
     await campaignFetch(auth.serverUrl, path, { method: 'DELETE', token: auth.token });
     await refreshAfter();
@@ -459,7 +454,7 @@ function renderOverview() {
           danger: true,
           busyText: 'Revoking…',
           confirmMsg: `Revoke ${tok.role} link/session${target ? ` for "${target}"` : ''}?`,
-          onClick: () => revokeByPath(`/api/invites/${encodeURIComponent(tok.id)}`, '', 'Revoked link or session.', async () => {
+          onClick: () => revokeByPath(`/api/invites/${encodeURIComponent(tok.id)}`, 'Revoked link or session.', async () => {
             await refreshOverview({ quiet: true });
             await refreshInvites();
           })
@@ -499,7 +494,7 @@ function renderUsers() {
           danger: true,
           busyText: 'Revoking…',
           confirmMsg: `Revoke signup code "${sc.label || sc.codeHint || 'code'}"?`,
-          onClick: () => revokeByPath(`/api/admin/signup-codes/${encodeURIComponent(sc.id)}`, '', 'Revoked signup code.', () => refreshOverview({ quiet: true }))
+          onClick: () => revokeByPath(`/api/admin/signup-codes/${encodeURIComponent(sc.id)}`, 'Revoked signup code.', () => refreshOverview({ quiet: true }))
         }));
       }
       return row;
@@ -612,7 +607,7 @@ function renderInvites() {
           danger: true,
           busyText: 'Revoking…',
           confirmMsg: `Revoke ${inv.role} invite${inv.label ? ` "${inv.label}"` : ''}?`,
-          onClick: () => revokeByPath(`/api/invites/${encodeURIComponent(inv.id)}`, '', 'Revoked invite link.', async () => {
+          onClick: () => revokeByPath(`/api/invites/${encodeURIComponent(inv.id)}`, 'Revoked invite link.', async () => {
             await refreshInvites();
             if (auth.role === 'admin') await refreshOverview({ quiet: true });
           })
@@ -644,7 +639,7 @@ function renderCampaignControls() {
     $('campaignVisibilitySelect').value = activeCmp.partyVisibility || 'full';
     $('campaignAllowJoinToggle').checked = Boolean(activeCmp.allowPlayerCreate);
     $('btnCopyJoinInvite').classList.toggle('btn-primary', Boolean(activeCmp.allowPlayerCreate));
-    $('btnOpenActiveCampaignParty').href = `./party.html?mode=server&c=${encodeURIComponent(activeCmp.id)}`;
+    $('btnOpenActiveCampaignParty').href = buildPartyDashboardUrl(activeCmp.id);
   }
 }
 
@@ -680,12 +675,8 @@ function render() {
     return;
   }
 
-  $('campaignConnectedMeta').textContent = auth.username
-    ? `${auth.username} (${auth.role.toUpperCase()}) · ${auth.serverUrl}`
-    : `${auth.serverUrl} · ${auth.role.toUpperCase()}`;
-  $('btnOpenPartyLink').href = selectedCampaignId
-    ? `./party.html?mode=server&c=${encodeURIComponent(selectedCampaignId)}`
-    : './party.html?mode=server';
+  $('campaignConnectedMeta').textContent = formatCampaignAccountLabel(auth);
+  $('btnOpenPartyLink').href = buildPartyDashboardUrl(selectedCampaignId);
   const hasAccount = Boolean(auth.userId);
   $('btnToggleRecoveryManage').classList.toggle('hidden', !hasAccount);
   $('campaignRecoveryManageBox').classList.toggle('hidden', !hasAccount || !recoveryManageExpanded);
@@ -695,9 +686,7 @@ function render() {
   $('campaignNonManagerPane').classList.toggle('hidden', isMgr);
   if (!isMgr) {
     $('campaignNonManagerText').textContent = `Connected as ${auth.role.toUpperCase()}. Use the Party Dashboard or Character Sheet to play.`;
-    const partyHref = selectedCampaignId
-      ? `./party.html?mode=server&c=${encodeURIComponent(selectedCampaignId)}`
-      : './party.html?mode=server';
+    const partyHref = buildPartyDashboardUrl(selectedCampaignId);
     $('btnNonManagerParty').href = partyHref;
     $('btnNonManagerSheet').href = resolveCampaignCharRedirect(auth, '', window.location.href) || './';
   }
@@ -807,7 +796,7 @@ function bindEvents() {
   $('btnToggleInvitePaste').addEventListener('click', () => { inviteExpanded = !inviteExpanded; render(); });
   $('btnToggleRecoveryManage').addEventListener('click', () => { recoveryManageExpanded = !recoveryManageExpanded; render(); });
   $('btnCopyRecoveryCode').addEventListener('click', async () => {
-    if (pendingRecoveryCode) await copyLink(pendingRecoveryCode, 'Copied recovery code. Save it somewhere safe.');
+    if (pendingRecoveryCode) await copyLink(pendingRecoveryCode, 'Copied recovery code. Save it somewhere safe.', 'Copy this recovery code:');
   });
   $('btnDismissRecoveryCode').addEventListener('click', () => {
     pendingRecoveryCode = '';
@@ -1097,20 +1086,12 @@ function bindEvents() {
     if (cmp) deleteCampaign(cmp, $('btnDeleteCampaign'));
   });
 
-  const exportZip = async opts => {
-    if (exportInFlight) return;
-    exportInFlight = true;
-    try {
-      await runZipExportFlow({
-        auth,
-        ...opts,
-        buttons: [$('btnDownloadAllSheetsZip'), $('btnDownloadCampaignZip')],
-        setStatus
-      });
-    } finally {
-      exportInFlight = false;
-    }
-  };
+  const exportZip = opts => runZipExportFlow({
+    auth,
+    ...opts,
+    buttons: [$('btnDownloadAllSheetsZip'), $('btnDownloadCampaignZip')],
+    setStatus
+  });
   $('btnDownloadAllSheetsZip').addEventListener('click', () => {
     if (auth?.role === 'admin') exportZip({ scope: 'server' });
   });

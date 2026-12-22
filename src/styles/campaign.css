@@ -114,24 +114,6 @@
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
-.party-status-msg {
-  font-size: 12px;
-  border-radius: var(--radius-sm);
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-panel);
-  color: var(--text-main);
-}
-.party-status-msg.warning {
-  background: var(--warning-bg);
-  border-color: var(--warning-border);
-  color: var(--warning);
-}
-.party-status-msg.error {
-  background: var(--error-bg);
-  border-color: var(--error-border);
-  color: var(--error);
-}
 
 /* Local Binder dropzone */
 .party-dropzone {
@@ -342,9 +324,9 @@
   color: var(--warning);
 }
 .pc-tag.is-conc {
-  border-color: #2563eb;
-  background: #dbeafe;
-  color: #1e40af;
+  border-color: var(--info);
+  background: var(--info-bg);
+  color: var(--info-dark);
 }
 .pc-tag.is-exh {
   border-color: var(--error-border);
@@ -464,7 +446,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #2563eb;
+  background: var(--info);
 }
 .party-pill-dot.is-down {
   background: var(--error-border);
@@ -656,9 +638,9 @@ a.menu-item { text-decoration: none; }
   color: var(--gold);
 }
 .admin-role-badge.role-player {
-  background: #dbeafe;
-  border-color: #2563eb;
-  color: #1e40af;
+  background: var(--info-bg);
+  border-color: var(--info-border);
+  color: var(--info-dark);
 }
 .admin-role-badge.role-join {
   background: #dcfce7;

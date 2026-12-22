@@ -2194,9 +2194,9 @@ await test('Batch 1 QA regressions: PB cap, Death Save exhaustion hint, Undo not
   assert.ok(script.includes("if (!state.character || state.guideOpen || isTextEditingElement(document.activeElement)) return;"));
   assert.ok(script.includes('CSS.escape(String(note.id))'));
   assert.ok(script.includes("state.currentDropboxPath = '';") && script.includes("state.currentGDriveFileId = '';"));
-  // Create form specifically resets cloud links
+  // Create form resets cloud/local/campaign links via clearLinkedSource()
   const createBlock = script.match(/\$\('createCharacterForm'\)\.addEventListener\('submit'[\s\S]{0,1600}/);
-  assert.ok(createBlock && createBlock[0].includes("state.currentDropboxPath = '';") && createBlock[0].includes("state.currentGDriveFileId = '';"));
+  assert.ok(createBlock && createBlock[0].includes('clearLinkedSource()'), 'createCharacterForm must call clearLinkedSource()');
 });
 
 await test('Batch 3 QA regressions: booleans, notes zip, prototype safety, share decode, cloud hardening, session exclusivity', async () => {
@@ -2563,9 +2563,9 @@ await test('Phase 0 bug regressions: omitted spellcasting, Dropbox state shadowi
   const startDbx = cloudSrc.slice(cloudSrc.indexOf('async function startDropboxOAuth()'), cloudSrc.indexOf('async function disconnectDropbox()'));
   assert.ok(!startDbx.includes('const state ='), 'startDropboxOAuth must not shadow imported state');
   const invSrc = fs.readFileSync(path.join(rootDir, 'src', 'js', 'ui', 'inventory-ui.js'), 'utf8');
-  const sheetSrc = fs.readFileSync(path.join(rootDir, 'src', 'js', 'ui', 'sheet.js'), 'utf8');
+  const mdEditorSrc = fs.readFileSync(path.join(rootDir, 'src', 'js', 'ui', 'markdown-editor.js'), 'utf8');
   assert.ok(invSrc.includes('createClickToEditMarkdown(') && !invSrc.includes('cb.dataset.taskIndex'));
-  assert.ok(sheetSrc.includes('cb.dataset.taskLine') && !sheetSrc.includes('cb.dataset.taskIndex'));
+  assert.ok(mdEditorSrc.includes('cb.dataset.taskLine') && !mdEditorSrc.includes('cb.dataset.taskIndex'));
 });
 
 await test('Wave 1 security and bug regressions: image sanitization, Party View escaping, and syncPrintMirrors import', () => {
@@ -2594,8 +2594,8 @@ await test('Wave 1 security and bug regressions: image sanitization, Party View 
   assert.equal(api.buildCharacterPartySummary(char, api.computeDerived(char)).portrait, validPng);
 
   const mainSrc = fs.readFileSync(path.join(rootDir, 'src', 'js', 'main.js'), 'utf8');
-  const sheetImport = mainSrc.match(/import\s+\{[^}]*\bsyncPrintMirrors\b[^}]*\}\s+from\s+'\.\/ui\/sheet\.js';/);
-  assert.ok(sheetImport, 'main.js must import syncPrintMirrors from ./ui/sheet.js');
+  const mdImport = mainSrc.match(/import\s+\{[^}]*\bsyncPrintMirrors\b[^}]*\}\s+from\s+'\.\/ui\/markdown-editor\.js';/);
+  assert.ok(mdImport, 'main.js must import syncPrintMirrors from ./ui/markdown-editor.js');
 
   const partySrc = fs.readFileSync(path.join(rootDir, 'src', 'js', 'pages', 'party-page.js'), 'utf8');
   assert.ok(!partySrc.includes('${s.hpCurrent'), 'party-page.js must not interpolate raw s.hpCurrent into innerHTML');
@@ -2623,6 +2623,45 @@ await test('Wave 2 polish: multi-type damage parsing, wasAtZero, print cascade, 
   const compCss = fs.readFileSync(path.join(rootDir, 'src', 'styles', 'companions-notes.css'), 'utf8');
   assert.ok(compCss.includes('.guide-screen p code'), 'companions-notes.css must hold offline guide code wrapping rule');
   assert.ok(!script.includes('(Undo available)'), 'All undoable notices should use clickable Undo buttons via showUndoableNotice');
+});
+
+await test('Wave 3 structure: config consistency, shared helpers, cycle breaks, and Docker settings', () => {
+  const wranglerRaw = fs.readFileSync(path.join(rootDir, 'wrangler.jsonc'), 'utf8')
+    .replace(/^\s*\/\/.*$/gm, '');
+  const wranglerCfg = JSON.parse(wranglerRaw);
+  const cfCfg = fs.readFileSync(path.join(rootDir, 'sync-server', 'cloudflare.config.ts'), 'utf8');
+  const httpSrc = fs.readFileSync(path.join(rootDir, 'sync-server', 'src', 'http.js'), 'utf8');
+
+  assert.ok(cfCfg.includes(`name: "${wranglerCfg.name}"`), 'cloudflare.config.ts name must match wrangler.jsonc');
+  assert.ok(cfCfg.includes(`compatibilityDate: "${wranglerCfg.compatibility_date}"`), 'cloudflare.config.ts compatibilityDate must match wrangler.jsonc');
+  assert.ok(cfCfg.includes(`name: "${wranglerCfg.d1_databases[0].database_name}"`), 'cloudflare.config.ts D1 database_name must match wrangler.jsonc');
+  assert.ok(cfCfg.includes(`"${wranglerCfg.vars.ALLOWED_ORIGINS}"`), 'cloudflare.config.ts ALLOWED_ORIGINS must match wrangler.jsonc');
+  assert.ok(httpSrc.includes(`'${wranglerCfg.vars.ALLOWED_ORIGINS}'`), 'sync-server/src/http.js DEFAULT_ALLOWED_ORIGINS must match wrangler.jsonc');
+
+  assert.equal(api.isSafeAppOrigin('https://example.com'), true);
+  assert.equal(api.isSafeAppOrigin('http://localhost:8000'), true);
+  assert.equal(api.isSafeAppOrigin('http://127.0.0.1:8000'), true);
+  assert.equal(api.isSafeAppOrigin('http://evil.example'), false);
+  assert.equal(api.isSafeAppOrigin('file:///tmp/5echar.html'), false);
+  assert.equal(api.buildPartyDashboardUrl(''), './party.html?mode=server');
+  assert.equal(api.buildPartyDashboardUrl('cmp 1'), './party.html?mode=server&c=cmp%201');
+  const cmps = [{ id: 'a' }, { id: 'b' }];
+  assert.equal(api.pickDefaultCampaignId(cmps, 'b', 'a'), 'b');
+  assert.equal(api.pickDefaultCampaignId(cmps, 'missing', 'b'), 'b');
+  assert.equal(api.pickDefaultCampaignId(cmps, 'missing', 'gone'), 'a');
+  assert.equal(api.formatCampaignAccountLabel({ username: 'dm', role: 'dm', serverUrl: 'https://s.example' }), 'dm (DM) · https://s.example');
+  assert.equal(api.formatCampaignAccountLabel({ username: '', role: 'player', serverUrl: 'https://s.example' }), 'PLAYER · https://s.example');
+
+  for (const rel of ['companions.js', 'inventory-ui.js', 'notes-ui.js']) {
+    const src = fs.readFileSync(path.join(rootDir, 'src', 'js', 'ui', rel), 'utf8');
+    assert.ok(src.includes('./markdown-editor.js'), `${rel} should import ./markdown-editor.js`);
+    assert.ok(!src.includes('./sheet.js'), `${rel} must not import ./sheet.js`);
+  }
+
+  const dockerignore = fs.readFileSync(path.join(rootDir, '.dockerignore'), 'utf8');
+  const dockerfile = fs.readFileSync(path.join(rootDir, 'Dockerfile'), 'utf8');
+  assert.ok(dockerignore.includes('**/node_modules'), '.dockerignore must exclude **/node_modules');
+  assert.ok(dockerfile.includes('HOST=0.0.0.0'), 'Dockerfile must set HOST=0.0.0.0');
 });
 
 console.log(`\nAll ${passed} tests passed.`);

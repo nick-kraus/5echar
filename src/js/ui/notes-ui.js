@@ -3,7 +3,7 @@ import { renderMarkdown, getNoteExcerpt } from '../markdown.js';
 import { scoreNoteMatch, findNoteByWikilink } from '../notes.js';
 import { state, noteFilterState, closeLiveEditors } from '../state.js';
 import { setActivePage, showNotice } from './core.js';
-import { renderMirrorDiv } from './sheet.js';
+import { renderMirrorDiv } from './markdown-editor.js';
 
 function resetNotesUiState() {
   noteFilterState.query = '';

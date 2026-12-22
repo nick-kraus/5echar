@@ -11,11 +11,11 @@ import {
   generatePkceVerifier, computePkceChallenge,
   normalizeGDriveFileName, buildGDriveMultipartBody, parseGDriveAuthStorage, isGDriveTokenValid
 } from '../cloud-helpers.js';
-import { createIdbKvStore, idbDeleteHandle } from '../storage.js';
+import { createIdbKvStore } from '../storage.js';
 import { state } from '../state.js';
 import {
   showNotice, updateFileBadge, persistSessionNow, completeSaveRevision,
-  rememberAndFocusModal, restoreModalFocus
+  rememberAndFocusModal, restoreModalFocus, setLinkedSource
 } from './core.js';
 import { buildSerializedJson, applyLoadedJson, maybeRestoreSession } from './file-io.js';
 import { renderPartySwitcherBar, renderReadOnlyBanner } from './campaign.js';
@@ -246,17 +246,14 @@ function createCloudProvider(cfg) {
     try {
       if (fromModal) setStatus(`Saving "${ctx.displayName}" to ${cfg.label}…`, 'info');
       const saved = await cfg.upload(ctx, jsonText);
-      state.currentFileHandle = null;
-      if (state.sessionTabId) idbDeleteHandle(state.sessionTabId);
-      cfg.applySavedLink(saved);
-      state.currentCampaignCharId = '';
-      state.currentCampaignId = '';
-      state.currentCampaignVersion = 0;
-      state.currentSheetReadOnly = false;
+      setLinkedSource({
+        dropboxPath: saved.dropboxPath || '',
+        gdriveFileId: saved.gdriveFileId || '',
+        fileName: saved.fileName,
+        lastModified: saved.modMs
+      });
       renderPartySwitcherBar();
       renderReadOnlyBanner();
-      state.currentFileName = saved.fileName;
-      state.currentFileLastModified = saved.modMs;
       state.preservedEnvelope = envelope;
       updateFileBadge();
       completeSaveRevision(

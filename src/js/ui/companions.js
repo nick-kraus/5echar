@@ -3,7 +3,7 @@ import { $, fmtMod, toNum } from '../utils.js';
 import { state, editingCompanionTraits } from '../state.js';
 import { setDirty, showUndoableNotice } from './core.js';
 import { modeOverrideFromEvent, rollD20Check } from './modals.js';
-import { createClickToEditMarkdown } from './sheet.js';
+import { createClickToEditMarkdown } from './markdown-editor.js';
 
 function makeCompanionInput(type, value, ariaLabel, { className = '', placeholder = '', min = null, max = null, onInput } = {}) {
   const inp = document.createElement('input');

@@ -211,12 +211,14 @@ function formatBytes(bytes) {
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-async function copyTextToClipboard(text) {
+let zipExportInFlight = false;
+
+async function copyTextToClipboard(text, promptLabel = 'Copy this link:') {
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    if (typeof prompt === 'function') prompt('Copy this link:', text);
+    if (typeof prompt === 'function') prompt(promptLabel, text);
     return false;
   }
 }
@@ -389,7 +391,8 @@ async function signOutCampaignSession(auth) {
 }
 
 async function runZipExportFlow({ auth, scope, campaignId = '', campaignName = '', buttons = [], setStatus }) {
-  if (!auth) return;
+  if (!auth || zipExportInFlight) return;
+  zipExportInFlight = true;
   const activeBtns = buttons.filter(Boolean);
   activeBtns.forEach(b => { b.disabled = true; });
   try {
@@ -416,6 +419,7 @@ async function runZipExportFlow({ auth, scope, campaignId = '', campaignName = '
     setStatus(`Export failed: ${err.message}`, 'error');
   } finally {
     activeBtns.forEach(b => { b.disabled = false; });
+    zipExportInFlight = false;
   }
 }
 

@@ -51,19 +51,6 @@ function reportFile(label, buf) {
 
 const ESBUILD_OPTS = { bundle: true, minify: true, write: false, logLevel: 'silent' };
 
-async function bundleEsm(entryRelPath, outPrefix) {
-  const res = await esbuild.build({
-    entryPoints: [path.join(srcDir, entryRelPath)],
-    ...ESBUILD_OPTS,
-    format: 'esm',
-    target: ['es2020']
-  });
-  const bytes = Buffer.from(res.outputFiles[0].contents);
-  const fileName = `${outPrefix}.${shortHash(bytes)}.js`;
-  fs.writeFileSync(path.join(assetsDir, fileName), bytes);
-  return { fileName, bytes };
-}
-
 async function build() {
   fs.rmSync(distDir, { recursive: true, force: true });
   fs.mkdirSync(assetsDir, { recursive: true });
@@ -89,33 +76,58 @@ async function build() {
     }
   };
 
-  // Target 1 CSS: Full stylesheet for hosted pages
-  const cssRes = await esbuild.build({
-    entryPoints: [path.join(srcDir, 'styles', 'main.css')],
-    ...ESBUILD_OPTS
+  const replaceRequired = (html, target, replacement, label) => {
+    const next = html.replace(target, replacement);
+    if (next === html) throw new Error(`Expected ${label} not found while building HTML`);
+    return next;
+  };
+
+  const mainCssRaw = fs.readFileSync(path.join(srcDir, 'styles', 'main.css'), 'utf8');
+  const offlineMainCss = mainCssRaw.replace(/@import\s+['"]\.\/campaign\.css['"];?\s*/g, '');
+
+  const buildEsm = (entryRelPath, outPrefix) => esbuild.build({
+    entryPoints: [path.join(srcDir, entryRelPath)],
+    ...ESBUILD_OPTS,
+    format: 'esm',
+    target: ['es2020']
+  }).then(res => {
+    const bytes = Buffer.from(res.outputFiles[0].contents);
+    const fileName = `${outPrefix}.${shortHash(bytes)}.js`;
+    return { fileName, bytes };
   });
+
+  // Run all 6 independent esbuild targets concurrently
+  const [cssRes, offlineCssRes, appBundle, partyBundle, serverBundle, jsIifeRes] = await Promise.all([
+    esbuild.build({ entryPoints: [path.join(srcDir, 'styles', 'main.css')], ...ESBUILD_OPTS }),
+    esbuild.build({
+      stdin: {
+        contents: offlineMainCss,
+        resolveDir: path.join(srcDir, 'styles'),
+        sourcefile: 'main-offline.css',
+        loader: 'css'
+      },
+      ...ESBUILD_OPTS
+    }),
+    buildEsm('js/main.js', 'app'),
+    buildEsm('js/pages/party-page.js', 'party'),
+    buildEsm('js/pages/server-page.js', 'server'),
+    esbuild.build({
+      entryPoints: [path.join(srcDir, 'js', 'main.js')],
+      ...ESBUILD_OPTS,
+      format: 'iife',
+      target: ['es2020'],
+      plugins: [offlineCampaignPlugin]
+    })
+  ]);
+
   const cssBytes = Buffer.from(cssRes.outputFiles[0].contents);
   const cssFileName = `styles.${shortHash(cssBytes)}.css`;
   fs.writeFileSync(path.join(assetsDir, cssFileName), cssBytes);
+  fs.writeFileSync(path.join(assetsDir, appBundle.fileName), appBundle.bytes);
+  fs.writeFileSync(path.join(assetsDir, partyBundle.fileName), partyBundle.bytes);
+  fs.writeFileSync(path.join(assetsDir, serverBundle.fileName), serverBundle.bytes);
 
-  // Target 2 CSS: Offline stylesheet without campaign.css
-  const mainCssRaw = fs.readFileSync(path.join(srcDir, 'styles', 'main.css'), 'utf8');
-  const offlineMainCss = mainCssRaw.replace(/@import\s+['"]\.\/campaign\.css['"];?\s*/g, '');
-  const offlineCssRes = await esbuild.build({
-    stdin: {
-      contents: offlineMainCss,
-      resolveDir: path.join(srcDir, 'styles'),
-      sourcefile: 'main-offline.css',
-      loader: 'css'
-    },
-    ...ESBUILD_OPTS
-  });
   const offlineCssBytes = Buffer.from(offlineCssRes.outputFiles[0].contents);
-
-  // Hosted JS bundles
-  const appBundle = await bundleEsm('js/main.js', 'app');
-  const partyBundle = await bundleEsm('js/pages/party-page.js', 'party');
-  const serverBundle = await bundleEsm('js/pages/server-page.js', 'server');
 
   const sampleBytes = Buffer.from(sampleMin, 'utf8');
   fs.writeFileSync(path.join(distSamplesDir, 'lyra-vance.5echar'), sampleBytes);
@@ -129,8 +141,10 @@ async function build() {
   const buildHostedHtml = (srcName, replacements = []) => {
     let html = srcName === 'index.html' ? srcHtml : fs.readFileSync(path.join(srcDir, srcName), 'utf8');
     if (!cssLinkRe.test(html)) throw new Error(`src/${srcName} is missing expected stylesheet link`);
-    html = html.replace('./styles/main.css', `./assets/${cssFileName}`);
-    for (const [from, to] of replacements) html = html.replace(from, to);
+    html = replaceRequired(html, './styles/main.css', `./assets/${cssFileName}`, `${srcName} stylesheet link`);
+    for (const [from, to] of replacements) {
+      html = replaceRequired(html, from, to, `${srcName} asset "${from}"`);
+    }
     const bytes = Buffer.from(minifyHtml(html), 'utf8');
     fs.writeFileSync(path.join(distDir, srcName), bytes);
     return bytes;
@@ -142,23 +156,18 @@ async function build() {
   const distServerGuideBytes = buildHostedHtml('server-guide.html');
 
   // Target 2: Standalone single-file offline HTML (strips all hosted pages/campaign code)
-  const jsIifeRes = await esbuild.build({
-    entryPoints: [path.join(srcDir, 'js', 'main.js')],
-    ...ESBUILD_OPTS,
-    format: 'iife',
-    target: ['es2020'],
-    plugins: [offlineCampaignPlugin]
-  });
   const safeCss = offlineCssBytes.toString('utf8').replace(/<\/style/gi, '<\\/style');
   const safeSample = escapeInlineScript(sampleMin);
   const safeJsIife = escapeInlineScript(Buffer.from(jsIifeRes.outputFiles[0].contents).toString('utf8'));
 
   let offlineHtml = minifyHtml(stripOnlineOnlyHtml(srcHtml));
-  offlineHtml = offlineHtml.replace('<html lang="en">', '<html lang="en" data-offline-bundle="1">');
-  offlineHtml = offlineHtml.replace(cssLinkRe, () => `<style>${safeCss}</style>`);
-  offlineHtml = offlineHtml.replace(
+  offlineHtml = replaceRequired(offlineHtml, '<html lang="en">', '<html lang="en" data-offline-bundle="1">', 'offline <html> tag');
+  offlineHtml = replaceRequired(offlineHtml, cssLinkRe, () => `<style>${safeCss}</style>`, 'offline stylesheet link');
+  offlineHtml = replaceRequired(
+    offlineHtml,
     jsTagRe,
-    () => `<script type="application/json" id="embeddedSampleData">${safeSample}</script><script>${safeJsIife}</script>`
+    () => `<script type="application/json" id="embeddedSampleData">${safeSample}</script><script>${safeJsIife}</script>`,
+    'offline module script tag'
   );
   const offlineInnerBytes = Buffer.from(offlineHtml, 'utf8');
   const offlineGzipB64 = zlib.gzipSync(offlineInnerBytes, { level: 9 }).toString('base64');

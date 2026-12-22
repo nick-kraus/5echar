@@ -1,5 +1,5 @@
 import { DROPBOX_APP_KEY } from './constants.js';
-import { isPlainObject, slugify } from './utils.js';
+import { isPlainObject, slugify, isSafeAppOrigin } from './utils.js';
 import { bytesToBase64Url } from './share.js';
 
 function encodeDropboxApiArg(argObj) {
@@ -24,10 +24,7 @@ function normalizeDropboxPath(rawName, fallbackBase = 'character') {
 }
 
 function isDropboxSupportedOrigin(loc = typeof window !== 'undefined' ? window.location : null) {
-  if (!loc || typeof loc.protocol !== 'string') return false;
-  if (loc.protocol === 'https:') return true;
-  if (loc.protocol === 'http:' && (loc.hostname === 'localhost' || loc.hostname === '127.0.0.1')) return true;
-  return false;
+  return isSafeAppOrigin(loc);
 }
 
 function getDropboxRedirectUri(loc = typeof window !== 'undefined' ? window.location : null) {

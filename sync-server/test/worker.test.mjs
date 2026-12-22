@@ -616,4 +616,15 @@ test('Wave 1 security: d1_migrations seeding, atomic setup/reset races, rate-lim
     body: { payload: withBadPortrait(validPng) }
   });
   assert.equal(cPng.json.character.summary.portrait, validPng);
+
+  // 6. Malformed percent-encoded route params return 400 instead of 500
+  const badCmp = await req(emptyEnv, 'PATCH', '/api/campaigns/%E0%A4%A', {
+    token: adminToken,
+    body: { name: 'Bad' }
+  });
+  assert.equal(badCmp.status, 400);
+  const badInv = await req(emptyEnv, 'DELETE', '/api/invites/%E0%A4%A', {
+    token: adminToken
+  });
+  assert.equal(badInv.status, 400);
 });

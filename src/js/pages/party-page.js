@@ -5,7 +5,8 @@ import { parseAndLoadJsonText, serializeEnvelope } from '../model.js';
 import {
   decodeServerInviteFragment, buildServerInviteUrl,
   buildSameOriginPartyTabUrl, isCampaignManagerRole,
-  buildCharacterPartySummary, sortPartySummaries, formatRelativeTime
+  buildCharacterPartySummary, sortPartySummaries, formatRelativeTime,
+  pickDefaultCampaignId, formatCampaignAccountLabel
 } from '../campaign-helpers.js';
 import {
   getStoredCampaignAuth, saveStoredCampaignAuth, clearStoredCampaignAuth,
@@ -32,7 +33,6 @@ let campaignsFetchSeq = 0;
 let partyFetchSeq = 0;
 let lastSyncedAt = 0;
 let lastSyncError = '';
-let exportInFlight = false;
 let isLoading = true;
 
 const setPartyStatus = (msg, type = 'info') => setStatusMessage($('partyStatusMsg'), msg, type);
@@ -247,11 +247,7 @@ async function refreshCampaignsAndParty({ quiet = false } = {}) {
     const cmpRes = await campaignFetch(auth.serverUrl, '/api/campaigns', { token: tokenUsed });
     if (seq !== campaignsFetchSeq || !auth || auth.token !== tokenUsed) return;
     campaigns = Array.isArray(cmpRes?.campaigns) ? cmpRes.campaigns : [];
-    if (!selectedCampaignId || !campaigns.some(c => c.id === selectedCampaignId)) {
-      selectedCampaignId = auth.campaignId && campaigns.some(c => c.id === auth.campaignId)
-        ? auth.campaignId
-        : (campaigns[0]?.id || '');
-    }
+    selectedCampaignId = pickDefaultCampaignId(campaigns, selectedCampaignId, auth.campaignId);
     await refreshServerParty({ quiet });
   } catch (err) {
     if (seq !== campaignsFetchSeq || !auth || auth.token !== tokenUsed) return;
@@ -559,7 +555,7 @@ function render() {
   const showAccount = isServer && Boolean(auth);
   $('partyAccountBar').classList.toggle('hidden', !showAccount);
   if (showAccount) {
-    $('partyAccountMeta').textContent = `${auth.username ? `${auth.username} (${auth.role.toUpperCase()})` : auth.role.toUpperCase()} · ${auth.serverUrl}`;
+    $('partyAccountMeta').textContent = formatCampaignAccountLabel(auth);
   }
 
   $('btnRefreshLocalBinder').classList.toggle('hidden', !localEntries.some(e => Boolean(e.handle)));
@@ -775,22 +771,17 @@ function bindEvents() {
     if (e.dataTransfer?.files?.length > 0) addLocalFiles(e.dataTransfer.files);
   });
 
-  $('btnDownloadCampaignZip').addEventListener('click', async () => {
-    if (!auth || !isCampaignManagerRole(auth.role) || !selectedCampaignId || exportInFlight) return;
-    exportInFlight = true;
+  $('btnDownloadCampaignZip').addEventListener('click', () => {
+    if (!auth || !isCampaignManagerRole(auth.role) || !selectedCampaignId) return;
     const activeCmp = campaigns.find(c => c.id === selectedCampaignId);
-    try {
-      await runZipExportFlow({
-        auth,
-        scope: 'campaign',
-        campaignId: selectedCampaignId,
-        campaignName: activeCmp?.name || '',
-        buttons: [$('btnDownloadCampaignZip')],
-        setStatus: setPartyStatus
-      });
-    } finally {
-      exportInFlight = false;
-    }
+    runZipExportFlow({
+      auth,
+      scope: 'campaign',
+      campaignId: selectedCampaignId,
+      campaignName: activeCmp?.name || '',
+      buttons: [$('btnDownloadCampaignZip')],
+      setStatus: setPartyStatus
+    });
   });
 
   const wireUploadBtn = (btnEl, inpEl, openAfter) => {

@@ -87,7 +87,7 @@ Other limits: `1 MB` max upload per sheet, `45 KB` max portrait inside Party car
 - **Trust boundary:** DMs and players are isolated from each other, not from the server admin. Sheets aren't end-to-end encrypted inside D1. Only share a server with people who trust the host, or let others deploy their own copy.
 
 ## Configuration
-- `ALLOWED_ORIGINS` in `cloudflare.config.ts`: comma-separated origins allowed to call your Worker (defaults to `https://nick-kraus.github.io,http://localhost:8000`). Add your own fork URL if you self-host the frontend.
+- `ALLOWED_ORIGINS` in `sync-server/cloudflare.config.ts` (for `cf` CLI deploys) and root `wrangler.jsonc` (for one-click Deploy to Cloudflare deploys): comma-separated origins allowed to call your Worker (defaults to `https://nick-kraus.github.io,http://localhost:8000`). Add your own fork URL if you self-host the frontend.
 - Don't bind Cloudflare R2 unless you want to add a payment method. Workers + D1 alone run free.
 
 ## Backups & updates

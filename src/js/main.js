@@ -15,7 +15,7 @@ import {
 } from './rules.js';
 import { makeUniqueNoteId, normalizeNoteEntry, serializeNoteToMarkdown, buildNotesZip } from './notes.js';
 import { makeUniqueItemId, formatInventorySummaryLines, hasPrintableInventory } from './inventory.js';
-import { idbDeleteHandle, fetchTextWithRetry } from './storage.js';
+import { fetchTextWithRetry } from './storage.js';
 import { normalizeGDriveFileName } from './cloud-helpers.js';
 import {
   state, history, closeLiveEditors, expandedSpells, spellFilterState,
@@ -25,18 +25,23 @@ import {
   performUndo, performRedo, setDirty, showNotice, showUndoableNotice, hideNotice, showStartError,
   openGuideView, closeGuideView, setActivePage, renderDetailImages, compressImageFile,
   LAYOUT_MEDIA_QUERIES, applyLayoutMode, buildCreateAbilitiesGrid, persistSessionNow, flushHistoryCommit,
-  ensureSessionTabId, clearSessionState, copyToClipboard, resetTransientUiState
+  ensureSessionTabId, clearSessionState, clearLinkedSource, copyToClipboard, resetTransientUiState
 } from './ui/core.js';
 import {
-  buildStaticSheetLists, buildSpellbookShell, initMarkdownFields,
-  getSheetFieldBindings, renderAttacks, renderClassRows, renderSpellLevel,
-  renderSpellSlotPips, refreshOpenSpellCastBars, updatePreparedSummaryUI,
-  updateSpellFilterUI, renderPactMagicBar, updateDerivedDOM, renderAllSpellLevels,
-  closeAllProfOverrides, closeHpHelper, closeAllInlineOverrides,
-  showSheetView, showStartScreen, renderMirrorDiv, syncPrintMirrors
+  buildStaticSheetLists, getSheetFieldBindings, renderAttacks, renderClassRows,
+  updateDerivedDOM, closeAllProfOverrides, closeHpHelper, closeAllInlineOverrides,
+  showSheetView, showStartScreen
 } from './ui/sheet.js';
+import {
+  setMarkdownWikilinkHandler, renderMirrorDiv, syncPrintMirrors, initMarkdownFields
+} from './ui/markdown-editor.js';
+import {
+  buildSpellbookShell, renderSpellLevel, renderSpellSlotPips,
+  refreshOpenSpellCastBars, updatePreparedSummaryUI, updateSpellFilterUI,
+  renderPactMagicBar, renderAllSpellLevels
+} from './ui/spellbook.js';
 import { renderCompanions } from './ui/companions.js';
-import { renderNotes, renderNotesPrintList } from './ui/notes-ui.js';
+import { renderNotes, renderNotesPrintList, openNoteByWikilink } from './ui/notes-ui.js';
 import {
   ensureInventoryState, renderInventory, renderInventorySummary, renderInventoryPrintView
 } from './ui/inventory-ui.js';
@@ -579,10 +584,7 @@ function bindStartAndCreateEvents(setFileMenuOpen) {
     if (state.isDirty && !confirm('You have unsaved changes. Start a new character anyway?')) return;
     state.character = null;
     state.preservedEnvelope = null;
-    state.currentFileHandle = null;
-    state.currentFileName = '';
-    state.currentDropboxPath = '';
-    state.currentGDriveFileId = '';
+    clearLinkedSource();
     state.isDirty = false;
     clearSessionState();
     resetTransientUiState();
@@ -686,18 +688,9 @@ function bindStartAndCreateEvents(setFileMenuOpen) {
 
     state.character = c;
     state.preservedEnvelope = null;
-    state.currentFileHandle = null;
-    state.currentFileName = '';
-    state.currentFileLastModified = 0;
-    state.currentDropboxPath = '';
-    state.currentGDriveFileId = '';
-    state.currentCampaignCharId = '';
-    state.currentCampaignId = '';
-    state.currentCampaignVersion = 0;
-    state.currentSheetReadOnly = false;
+    clearLinkedSource();
     state.diceLog = [];
     renderDiceLog();
-    if (state.sessionTabId) idbDeleteHandle(state.sessionTabId);
     ensureSessionTabId();
     resetTransientUiState();
     history.reset(state.character, false);
@@ -1519,7 +1512,12 @@ function bindImagesNavigationAndGlobalEvents(setFileMenuOpen) {
       }
     });
   }
-  window.addEventListener('beforeprint', () => { syncPrintMirrors(); applyLayoutMode('classic'); });
+  window.addEventListener('beforeprint', () => {
+    syncPrintMirrors();
+    renderNotesPrintList();
+    renderInventoryPrintView();
+    applyLayoutMode('classic');
+  });
   window.addEventListener('afterprint', () => { applyLayoutMode(); });
 }
 
@@ -1564,6 +1562,7 @@ function bindEvents() {
   bindImagesNavigationAndGlobalEvents(setFileMenuOpen);
 }
 
+setMarkdownWikilinkHandler(openNoteByWikilink);
 buildCreateAbilitiesGrid();
 buildStaticSheetLists();
 buildStatusModal();

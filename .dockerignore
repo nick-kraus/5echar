@@ -1,4 +1,7 @@
-node_modules
+**/node_modules
+**/.wrangler
+**/.cloudflare
+**/backup.sql
 dist
 .git
 *.pdf

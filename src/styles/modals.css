@@ -322,7 +322,7 @@
   color: var(--text-main);
   margin: 2px 0;
 }
-.dice-latest-total.nat20 { color: #1b6b3a; }
+.dice-latest-total.nat20 { color: var(--success); }
 .dice-latest-total.nat1 { color: var(--accent); }
 .dice-latest-detail {
   font-size: 11px;
@@ -339,7 +339,7 @@
   margin-left: 5px;
   vertical-align: middle;
 }
-.dice-badge.nat20 { background: #1b6b3a; color: #fff; }
+.dice-badge.nat20 { background: var(--success); color: #fff; }
 .dice-badge.nat1 { background: var(--accent); color: #fff; }
 .dice-dropped { text-decoration: line-through; opacity: 0.52; }
 .dice-log-head {
@@ -401,7 +401,7 @@
   color: var(--text-main);
   flex-shrink: 0;
 }
-.dice-log-total.nat20 { color: #1b6b3a; }
+.dice-log-total.nat20 { color: var(--success); }
 .dice-log-total.nat1 { color: var(--accent); }
 
 /* Semi-transparent floating roll popup (sheet click-to-roll triggers) */
@@ -475,7 +475,7 @@
   color: rgba(251, 246, 236, 0.48);
   text-align: right;
 }
-.roll-toast .dice-badge.nat20 { background: #227a46; color: #fff; }
+.roll-toast .dice-badge.nat20 { background: var(--success); color: #fff; }
 .roll-toast .dice-badge.nat1 { background: #a83226; color: #fff; }
 
 /* Topbar Gear / File Dropdown Menu */
@@ -656,13 +656,13 @@
   color: var(--text-main);
 }
 .status-pill.exhaustion {
-  background: #8b261d;
-  border-color: #6e1c15;
+  background: var(--accent);
+  border-color: var(--accent-dark);
   color: #fff;
 }
 .status-pill.concentration {
-  background: #3a5c80;
-  border-color: #2b4560;
+  background: var(--info);
+  border-color: var(--info-dark);
   color: #fff;
 }
 .status-pill.condition {
@@ -1044,8 +1044,8 @@ button.passive-circle:focus-visible {
 }
 .cond-chip:hover { border-color: var(--accent); background: var(--bg-input); }
 .cond-chip.active {
-  background: #8b261d;
-  border-color: #6e1c15;
+  background: var(--accent);
+  border-color: var(--accent-dark);
   color: #fff;
   font-weight: 700;
 }
@@ -1433,8 +1433,8 @@ button.passive-circle:focus-visible {
   font-size: 10.5px;
   font-weight: 700;
 }
-.hp-helper-btn-act.dmg { background: #8b261d; border-color: #6e1c15; color: #fff; }
-.hp-helper-btn-act.heal { background: #2c6e49; border-color: #215437; color: #fff; }
+.hp-helper-btn-act.dmg { background: var(--accent); border-color: var(--accent-dark); color: #fff; }
+.hp-helper-btn-act.heal { background: var(--success); border-color: var(--success); color: #fff; }
 .hp-helper-feedback {
   font-size: 11px;
   line-height: 1.35;
@@ -1473,7 +1473,7 @@ button.passive-circle:focus-visible {
 }
 .dice-latest .roll-hint-note,
 .dice-log-item .roll-hint-note {
-  color: #8a5a10;
+  color: var(--gold);
 }
 .roll-crit-btn {
   margin-top: 5px;
@@ -1487,7 +1487,7 @@ button.passive-circle:focus-visible {
   border-radius: 4px;
   cursor: pointer;
 }
-.roll-crit-btn:hover { background: #1d6b3c; }
+.roll-crit-btn:hover { background: var(--success); }
 
 /* =========================================================================
    SHARE MODAL (COMPRESSED #hash LINK & MOBILE NATIVE FILE SHARE)
@@ -1573,25 +1573,6 @@ button.passive-circle:focus-visible {
   font-size: 11px;
   color: var(--text-muted);
 }
-.dropbox-status-msg {
-  font-size: 12px;
-  line-height: 1.4;
-  border-radius: var(--radius-sm);
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-panel);
-  color: var(--text-main);
-}
-.dropbox-status-msg.error {
-  background: var(--error-bg);
-  border-color: var(--error-border);
-  color: var(--error);
-}
-.dropbox-status-msg.warning {
-  background: var(--warning-bg);
-  border-color: var(--warning-border);
-  color: var(--warning);
-}
 .dropbox-section-view {
   display: flex;
   flex-direction: column;
@@ -1624,7 +1605,7 @@ button.passive-circle:focus-visible {
   margin-top: 5px;
 }
 .share-meta.warn {
-  color: #8a5a10;
+  color: var(--gold);
   font-weight: 600;
 }
 .share-actions-row {

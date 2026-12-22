@@ -14,7 +14,7 @@ import {
 import {
   setDirty, showNotice, hideNotice, showStartError, updateFileBadge, setActivePage,
   persistSessionNow, flushHistoryCommit, completeSaveRevision, resetTransientUiState,
-  ensureSessionTabId
+  ensureSessionTabId, setLinkedSource
 } from './core.js';
 import { showSheetView } from './sheet.js';
 import { saveCurrentCharacterToDropbox, saveCurrentCharacterToGDrive } from './cloud.js';
@@ -166,15 +166,12 @@ async function downloadOfflineAppHtml() {
 }
 
 async function commitSavedHandle(handle, fileName, envelope, saveRev) {
-  state.currentFileHandle = handle;
-  state.currentFileName = fileName;
+  let modMs = Date.now();
   try {
     const updatedFile = await handle.getFile();
-    state.currentFileLastModified = Number(updatedFile.lastModified) || Date.now();
-  } catch {
-    state.currentFileLastModified = Date.now();
-  }
-  idbPutHandle(ensureSessionTabId(), handle);
+    modMs = Number(updatedFile.lastModified) || modMs;
+  } catch { /* use Date.now() */ }
+  setLinkedSource({ handle, fileName, lastModified: modMs });
   state.preservedEnvelope = envelope;
   updateFileBadge();
   completeSaveRevision(
@@ -261,20 +258,20 @@ function applyLoadedJson(rawText, handle, fileName, lastModified = 0, opts = {})
     const result = parseAndLoadJsonText(rawText);
     state.character = result.character;
     state.preservedEnvelope = result.preservedEnvelope;
-    state.currentFileHandle = handle || null;
-    state.currentFileName = fileName || '';
-    state.currentDropboxPath = opts.dropboxPath ? String(opts.dropboxPath) : '';
-    state.currentGDriveFileId = opts.gdriveFileId ? String(opts.gdriveFileId) : '';
-    state.currentCampaignCharId = opts.campaignCharId ? String(opts.campaignCharId) : '';
-    state.currentCampaignId = opts.campaignId ? String(opts.campaignId) : '';
-    state.currentCampaignVersion = Number(opts.campaignVersion) || 0;
-    state.currentSheetReadOnly = Boolean(opts.readOnly);
-    state.currentFileLastModified = Number(lastModified) || 0;
-    if (state.currentFileHandle) {
-      idbPutHandle(ensureSessionTabId(), state.currentFileHandle);
-    } else if (state.sessionTabId && !opts.preserveStoredHandle) {
-      idbDeleteHandle(state.sessionTabId);
-    }
+    setLinkedSource({
+      handle: handle || null,
+      fileName: fileName || '',
+      lastModified: Number(lastModified) || 0,
+      preserveStoredHandle: Boolean(opts.preserveStoredHandle),
+      dropboxPath: opts.dropboxPath || '',
+      gdriveFileId: opts.gdriveFileId || '',
+      campaign: opts.campaignCharId ? {
+        charId: opts.campaignCharId,
+        campaignId: opts.campaignId || '',
+        version: opts.campaignVersion || 0,
+        readOnly: Boolean(opts.readOnly)
+      } : null
+    });
     resetTransientUiState();
     history.reset(state.character, result.migratedFrom === null);
     setDirty(false, '✓ Saved', { skipSession: true });

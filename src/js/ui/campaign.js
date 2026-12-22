@@ -1,6 +1,6 @@
 import {
   decodeServerInviteFragment, decodePartyTabFragment, buildSameOriginPartyTabUrl,
-  buildCharacterPartySummary, formatRelativeTime
+  buildPartyDashboardUrl, buildCharacterPartySummary, formatRelativeTime
 } from '../campaign-helpers.js';
 import {
   getStoredCampaignAuth, saveStoredCampaignAuth, clearStoredCampaignAuth,
@@ -54,7 +54,7 @@ function updateCampaignHeaderUI() {
   const auth = getCampaignAuth();
   const cid = state.currentCampaignId || auth?.campaignId || '';
   link.href = auth
-    ? `./party.html?mode=server${cid ? `&c=${encodeURIComponent(cid)}` : ''}`
+    ? buildPartyDashboardUrl(cid)
     : './party.html';
   link.textContent = auth ? 'Party ●' : 'Party';
   link.title = auth
@@ -86,9 +86,7 @@ function renderPartySwitcherBar() {
   const backLink = document.createElement('a');
   backLink.className = 'party-pill';
   backLink.style.textDecoration = 'none';
-  backLink.href = state.currentCampaignId
-    ? `./party.html?mode=server&c=${encodeURIComponent(state.currentCampaignId)}`
-    : './party.html?mode=server';
+  backLink.href = buildPartyDashboardUrl(state.currentCampaignId);
   backLink.textContent = '← Party';
   bar.appendChild(backLink);
 
