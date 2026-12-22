@@ -15,10 +15,10 @@ const migrationSqls = fs.readdirSync(migrationsDir)
   .sort()
   .map(f => fs.readFileSync(path.join(migrationsDir, f), 'utf8'));
 
-function createMockD1() {
+function createMockD1({ migrations = migrationSqls } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON;');
-  for (const sql of migrationSqls) db.exec(sql);
+  for (const sql of migrations) db.exec(sql);
 
   return {
     prepare(sql) {
@@ -456,4 +456,43 @@ test('one-time 8-word recovery codes: issue, redeem with rotation, revoke old se
   assert.equal((await req(env, 'POST', '/api/auth/reset', {
     body: { username: 'dm_rec', recoveryCode: thirdRecovery, passphrase: 'third-password-123' }
   })).status, 200);
+});
+
+test('auto-initializes schema on empty D1 and upgrades 0001-only DB without manual migrations', async () => {
+  // 1. Brand-new empty database
+  const emptyEnv = {
+    DB: createMockD1({ migrations: [] }),
+    ALLOWED_ORIGINS: 'https://nick-kraus.github.io,http://localhost:8000'
+  };
+  const h = await req(emptyEnv, 'GET', '/api/health');
+  assert.equal(h.status, 200);
+  assert.deepEqual(h.json, { ok: true, initialized: false, signupsEnabled: false, apiVersion: 2 });
+
+  const setup = await req(emptyEnv, 'POST', '/api/setup', {
+    body: { username: 'admin', displayName: 'Fresh Boss', passphrase: 'fresh-password-123' }
+  });
+  assert.equal(setup.status, 201);
+  assert.ok(setup.json.token);
+  assert.equal(setup.json.recoveryCode.split('-').length, 8);
+
+  // 2. Database with only 0001_init.sql (missing users.recovery_code_hash)
+  const legacyEnv = {
+    DB: createMockD1({ migrations: [migrationSqls[0]] }),
+    ALLOWED_ORIGINS: 'https://nick-kraus.github.io,http://localhost:8000'
+  };
+  const legacySetup = await req(legacyEnv, 'POST', '/api/setup', {
+    body: { username: 'admin', displayName: 'Legacy Boss', passphrase: 'legacy-password-123' }
+  });
+  assert.equal(legacySetup.status, 201);
+  assert.equal(legacySetup.json.recoveryCode.split('-').length, 8);
+
+  const reset = await req(legacyEnv, 'POST', '/api/auth/reset', {
+    body: {
+      username: 'admin',
+      recoveryCode: legacySetup.json.recoveryCode,
+      passphrase: 'legacy-password-456'
+    }
+  });
+  assert.equal(reset.status, 200);
+  assert.equal(reset.json.recoveryCode.split('-').length, 8);
 });

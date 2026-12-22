@@ -1,0 +1,18 @@
+{
+  // Used by the one-click "Deploy to Cloudflare" button (which clones this repo root)
+  // and by `npm run deploy` at the repo root. Local/CLI development inside `sync-server/`
+  // uses `sync-server/cloudflare.config.ts`.
+  "name": "5echar-sync",
+  "main": "sync-server/src/worker.js",
+  "compatibility_date": "2026-12-19",
+  "vars": {
+    "ALLOWED_ORIGINS": "https://nick-kraus.github.io,http://localhost:8000"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "5echar-sync-db",
+      "migrations_dir": "sync-server/migrations"
+    }
+  ]
+}

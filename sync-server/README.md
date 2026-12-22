@@ -20,9 +20,9 @@ npm run deploy
 `cf deploy` prints your live URL (`https://5echar-sync.<subdomain>.workers.dev`). Optionally add `id: "<DATABASE_ID>"` inside `bindings.d1(...)` in `cloudflare.config.ts`.
 
 ### Option 2: One-click button
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar/tree/main/sync-server)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar)
 
-Cloudflare clones this folder, creates a D1 database bound to `DB`, and runs `npm run deploy`. If Cloudflare's deployer fails to clone this SHA-256 GitHub repository, use Option 1 above.
+Cloudflare clones the full `5echar` repository into your own GitHub or GitLab account, reads the root `wrangler.jsonc` to provision a D1 database bound to `DB`, and runs `npm run deploy` (which applies remote D1 migrations and deploys the Worker). If migrations weren't run separately, `src/worker.js` also creates any missing tables automatically on first request. If Cloudflare's deployer fails to clone this SHA-256 GitHub repository, use Option 1 above.
 
 ## Local development
 

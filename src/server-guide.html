@@ -65,7 +65,7 @@ npm run deploy</code></pre>
         <p>You can also add <code>id: "&lt;DATABASE_ID&gt;"</code> inside <code>bindings.d1({ name: "5echar-sync-db", id: "&lt;DATABASE_ID&gt;" })</code> in <code>sync-server/cloudflare.config.ts</code> to pin that exact database. <code>cf deploy</code> prints your live URL like <code>https://5echar-sync.your-subdomain.workers.dev</code>. Save that URL.</p>
 
         <h3>Option 2: One-click Cloudflare button</h3>
-        <p>You can try <a class="guide-demo-link" href="https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar/tree/main/sync-server" target="_blank" rel="noopener">Deploy to Cloudflare</a> directly from your browser. Cloudflare clones <code>sync-server/</code>, sets up D1, and runs <code>npm run deploy</code>. If Cloudflare's deployer fails to clone this SHA-256 GitHub repository, fall back to Option 1 above.</p>
+        <p>You can try <a class="guide-demo-link" href="https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar" target="_blank" rel="noopener">Deploy to Cloudflare</a> directly from your browser. Cloudflare clones the full <code>5echar</code> repository into your own GitHub or GitLab account, reads <code>wrangler.jsonc</code> at the repo root to provision the D1 database, and runs <code>npm run deploy</code> to apply migrations and publish the Worker. If migrations weren't run separately, the Worker also creates any missing tables on first request. If Cloudflare's deployer fails to clone this SHA-256 GitHub repository, fall back to Option 1 above.</p>
 
         <h3>Allowed origins</h3>
         <p><code>ALLOWED_ORIGINS</code> in <code>cloudflare.config.ts</code> lists which browser origins can call your Worker. It defaults to:</p>
