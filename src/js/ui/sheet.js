@@ -8,12 +8,12 @@ import {
   state, closeLiveEditors, expandedSpells, openSpellCastUpdaters, spellFilterState
 } from '../state.js';
 import {
-  setDirty, showNotice, showStartError, setActivePage,
+  setDirty, showNotice, showUndoableNotice, showStartError, setActivePage,
   applyLayoutMode, updateFileBadge, updateUndoRedoButtons, renderDetailImages,
   syncDocumentTitle
 } from './core.js';
 import {
-  rollAttackRow, renderStatusUI, renderResources, renderResourcesEditor,
+  modeOverrideFromEvent, rollAttackRow, renderStatusUI, renderResources, renderResourcesEditor,
   renderModifiersStrip, renderModifiersEditor, renderStatBreakdown, closeStatBreakdown,
   setDiceDrawerOpen, setStatusModalOpen, setResourcesModalOpen, setModifiersModalOpen,
   closeRestModal, closeShareModal
@@ -222,9 +222,14 @@ function initMarkdownFields() {
 
     const isCompact = ['fieldTraits', 'fieldIdeals', 'fieldBonds', 'fieldFlaws'].includes(id);
     if (isCompact) div.classList.add('md-compact');
+    const explicitLabel = ta.getAttribute('aria-label')
+      || document.querySelector(`label[for="${CSS.escape(id)}"]`)?.textContent?.trim()
+      || div.closest('.box, .field-group')?.querySelector('.micro-label')?.textContent?.trim()
+      || id.replace(/^field/, '').replace(/([A-Z])/g, ' $1').trim();
     div.setAttribute('tabindex', '0');
     div.setAttribute('role', 'textbox');
     div.setAttribute('aria-multiline', 'true');
+    div.setAttribute('aria-label', explicitLabel);
     div.title = 'Click any line to edit (Live Preview: only the active line shows raw Markdown)';
     ta.classList.add('md-source-hidden');
 
@@ -267,7 +272,7 @@ function initMarkdownFields() {
           inp.className = 'md-live-input';
           inp.rows = 1;
           inp.value = lineText;
-          inp.setAttribute('aria-label', `${id} line ${idx + 1}`);
+          inp.setAttribute('aria-label', `${explicitLabel}, line ${idx + 1}`);
           inp.spellcheck = true;
 
           inp.addEventListener('input', () => {
@@ -525,10 +530,10 @@ function renderAttacks() {
     rollBtn.type = 'button';
     rollBtn.className = 'attack-roll-btn';
     rollBtn.innerHTML = '<svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg>';
-    rollBtn.title = 'Roll attack and damage';
+    rollBtn.title = 'Roll attack and damage (Shift+Click: Adv, Alt+Click: Disadv)';
     rollBtn.setAttribute('aria-label', `Roll ${atk.name || `attack ${idx + 1}`}`);
-    rollBtn.addEventListener('click', () => {
-      rollAttackRow(state.character.attacks[idx]);
+    rollBtn.addEventListener('click', e => {
+      rollAttackRow(state.character.attacks[idx], { modeOverride: modeOverrideFromEvent(e) });
     });
 
     const delBtn = document.createElement('button');
@@ -541,7 +546,7 @@ function renderAttacks() {
       state.character.attacks.splice(idx, 1);
       renderAttacks();
       setDirty(true, undefined, { immediate: true });
-      showNotice(`Deleted "${removed}". (Undo available)`, 'info');
+      showUndoableNotice(`Deleted "${removed}".`);
     });
 
     actions.append(rollBtn, delBtn);
@@ -700,7 +705,9 @@ function updateSpellFilterUI() {
   const clearBtn = $('btnClearSpellSearch');
   if (clearBtn) clearBtn.classList.toggle('hidden', q.length === 0);
   document.querySelectorAll('[data-spell-filter]').forEach(chip => {
-    chip.classList.toggle('active', chip.dataset.spellFilter === spellFilterState.mode);
+    const active = chip.dataset.spellFilter === spellFilterState.mode;
+    chip.classList.toggle('active', active);
+    chip.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
   const countEl = $('spellFilterCount');
   if (!countEl) return;
@@ -804,11 +811,9 @@ function castSpellAction(sp, lvl, choice) {
   }
   renderStatusUI();
   setDirty(true, undefined, { immediate: true });
-  showNotice(
+  showUndoableNotice(
     `Cast ${spellName}${spentLabel ? ` ${spentLabel}` : ''}.` +
-    (notes.length ? ` ${notes.join('. ')}.` : '') +
-    ' (Undo available)',
-    'info'
+    (notes.length ? ` ${notes.join('. ')}.` : '')
   );
 }
 
@@ -928,7 +933,7 @@ function renderSpellLevel(lvl, focusNewIdx = null) {
       updatePreparedSummaryUI();
       updateSpellFilterUI();
       setDirty(true, undefined, { immediate: true });
-      showNotice(`Deleted "${removed}". (Undo available)`, 'info');
+      showUndoableNotice(`Deleted "${removed}".`);
     });
     row.appendChild(del);
 
@@ -1014,9 +1019,12 @@ function buildSpellDetailDrawer({ lvl, idx, rowKey, sp, nameBtn, syncBadges, tog
   const makeField = (labelText, key, placeholder, span2 = false) => {
     const wrap = document.createElement('div');
     wrap.className = `spell-detail-field${span2 ? ' span-2' : ''}`;
+    const fieldId = `spell_${lvl}_${idx}_${key}`;
     const lbl = document.createElement('label');
     lbl.textContent = labelText;
+    lbl.htmlFor = fieldId;
     const inp = document.createElement('input');
+    inp.id = fieldId;
     inp.type = 'text';
     inp.value = sp[key] || '';
     inp.placeholder = placeholder;
@@ -1357,6 +1365,7 @@ function setSheetChromeVisible(isSheet) {
 }
 
 function showSheetView(preservePage = false) {
+  document.body.classList.add('is-sheet-view');
   applyLayoutMode();
   setSheetChromeVisible(true);
   $('fileMenuWrap').classList.remove('hidden');
@@ -1370,6 +1379,7 @@ function showSheetView(preservePage = false) {
 }
 
 function showStartScreen(openCreateForm = false) {
+  document.body.classList.remove('is-sheet-view');
   setSheetChromeVisible(false);
   setDiceDrawerOpen(false);
   $('saveStatus').classList.add('hidden');

@@ -52,6 +52,10 @@ function updateCampaignHeaderUI() {
   const link = $('btnPartyView');
   if (!link) return;
   const auth = getCampaignAuth();
+  const cid = state.currentCampaignId || auth?.campaignId || '';
+  link.href = auth
+    ? `./party.html?mode=server${cid ? `&c=${encodeURIComponent(cid)}` : ''}`
+    : './party.html';
   link.textContent = auth ? 'Party ●' : 'Party';
   link.title = auth
     ? `Open Party Dashboard (${auth.role.toUpperCase()} on ${auth.serverUrl})`
@@ -66,6 +70,7 @@ function renderReadOnlyBanner() {
 }
 
 function renderPartySwitcherBar() {
+  updateCampaignHeaderUI();
   const bar = $('partySwitcherBar');
   if (!bar) return;
   const auth = getCampaignAuth();

@@ -158,6 +158,7 @@ function renderNotes({ forceCloseLive = false } = {}) {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = `spell-chip${active ? ' active' : ''}`;
+      chip.setAttribute('aria-pressed', active ? 'true' : 'false');
       chip.textContent = label;
       chip.addEventListener('click', () => {
         noteFilterState.tag = value;

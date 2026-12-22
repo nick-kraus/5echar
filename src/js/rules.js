@@ -251,6 +251,7 @@ function applyDamageToHp(hpCurrent, hpTemp, amount) {
     nextTemp,
     nextCurrent,
     droppedToZero: curStart > 0 && nextCurrent === 0,
+    wasAtZero: curStart === 0 && dmg > 0,
     concDc
   };
 }
@@ -438,10 +439,20 @@ function extractDamageFormula(raw) {
       return parts.join('+');
     }
   }
+  // Drop parenthesized notes/versatile alternatives and anything after "/"
+  const primary = s.split('/')[0].replace(/\([^)]*\)/g, ' ');
   // Extract leading dice expression (e.g. "1d8+4 piercing", "2d10 fire", "1d6 + 2 + 1d4")
-  const lead = s.match(/^([+-]?\d*d\d+(?:k[hl]?\d+)?(?:\s*[+-]\s*(?:\d*d\d+(?:k[hl]?\d+)?|\d+))*)/i);
-  if (lead) return lead[1].replace(/\s+/g, '');
-  return null;
+  const lead = primary.match(/^([+-]?\d*d\d+(?:k[hl]?\d+)?(?:\s*[+-]\s*(?:\d*d\d+(?:k[hl]?\d+)?|\d+))*)/i);
+  if (!lead) return null;
+  const terms = [lead[1].replace(/\s+/g, '')];
+  const rest = primary.slice(lead[0].length);
+  // Capture additional explicit "+/-" dice or flat damage segments after damage-type words (e.g. "1d8+4 slashing + 2d6 fire")
+  const extraRe = /(?:^|[\s,a-zA-Z]+)([+-])\s*(\d*d\d+(?:k[hl]?\d+)?|\d+)(?=\s*(?:$|[+,a-zA-Z-]))/gi;
+  let m;
+  while ((m = extraRe.exec(rest)) !== null) {
+    terms.push(`${m[1]}${m[2]}`);
+  }
+  return terms.join('');
 }
 
 function rollDiceFormula(rawFormula, opts = {}) {

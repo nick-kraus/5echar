@@ -1,8 +1,8 @@
 import { ABILITIES, COMPANION_KINDS } from '../constants.js';
 import { $, fmtMod, toNum } from '../utils.js';
 import { state, editingCompanionTraits } from '../state.js';
-import { setDirty, showNotice } from './core.js';
-import { rollD20Check } from './modals.js';
+import { setDirty, showUndoableNotice } from './core.js';
+import { modeOverrideFromEvent, rollD20Check } from './modals.js';
 import { createClickToEditMarkdown } from './sheet.js';
 
 function makeCompanionInput(type, value, ariaLabel, { className = '', placeholder = '', min = null, max = null, onInput } = {}) {
@@ -76,7 +76,7 @@ function renderCompanions() {
       items.splice(idx, 1);
       renderCompanions();
       setDirty(true, undefined, { immediate: true });
-      showNotice(`Deleted "${removed}". (Undo available)`, 'info');
+      showUndoableNotice(`Deleted "${removed}".`);
     });
     head.append(nameInp, kindSel, delBtn);
 
@@ -158,9 +158,9 @@ function renderCompanions() {
         modBtn.title = `Roll ${comp.name || 'Companion'} ${a.name} check (${fmtMod(mod)})`;
       };
       updateModLabel();
-      modBtn.addEventListener('click', () => {
+      modBtn.addEventListener('click', e => {
         const mod = Math.floor((comp.abilities[a.key] - 10) / 2);
-        rollD20Check(`${comp.name || 'Companion'} — ${a.name}`, mod);
+        rollD20Check(`${comp.name || 'Companion'} — ${a.name}`, mod, { modeOverride: modeOverrideFromEvent(e) });
       });
       const scoreInp = document.createElement('input');
       scoreInp.type = 'number';
@@ -183,9 +183,12 @@ function renderCompanions() {
     [['Senses', 'senses', 'Darkvision 60 ft, Passive Perception 10'], ['Skills', 'skills', 'Perception +3, Stealth +4']].forEach(([label, key, ph]) => {
       const mrow = document.createElement('div');
       mrow.className = 'comp-meta-row';
+      const metaId = `comp_${comp.id}_${key}`;
       const ml = document.createElement('label');
       ml.textContent = label;
+      ml.htmlFor = metaId;
       const mi = document.createElement('input');
+      mi.id = metaId;
       mi.type = 'text';
       mi.value = comp[key] || '';
       mi.placeholder = ph;

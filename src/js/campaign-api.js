@@ -8,6 +8,7 @@ import { createIdbKvStore } from './storage.js';
 
 const LOCAL_HANDOFF_TTL_MS = 5 * 60 * 1000;
 const TRUSTED_SERVERS_KEY = 'trustedServers';
+const LAST_SERVER_URL_KEY = 'lastServerUrl';
 const MAX_TRUSTED_SERVERS = 50;
 const campaignStore = createIdbKvStore(CAMPAIGN_AUTH_DB_NAME, CAMPAIGN_AUTH_STORE, {
   version: CAMPAIGN_DB_VERSION,
@@ -40,6 +41,16 @@ async function rememberTrustedCampaignServer(serverUrl) {
   const existing = await getTrustedCampaignServers();
   const next = [normUrl, ...existing.filter(u => u !== normUrl)].slice(0, MAX_TRUSTED_SERVERS);
   await campaignStore.put(TRUSTED_SERVERS_KEY, next);
+}
+
+async function getLastCampaignServerUrl() {
+  return normalizeServerUrl(await campaignStore.get(LAST_SERVER_URL_KEY));
+}
+
+async function rememberLastCampaignServerUrl(serverUrl) {
+  const normUrl = normalizeServerUrl(serverUrl);
+  if (!normUrl) return;
+  await campaignStore.put(LAST_SERVER_URL_KEY, normUrl);
 }
 
 function describeActiveSession(auth) {
@@ -358,6 +369,7 @@ async function authenticateCampaignToken(serverUrl, token, { preferredCampaignId
     label: me.label || ''
   });
   await rememberTrustedCampaignServer(normUrl);
+  await rememberLastCampaignServerUrl(normUrl);
   return { auth, me };
 }
 
@@ -413,6 +425,8 @@ export {
   clearStoredCampaignAuth,
   getTrustedCampaignServers,
   rememberTrustedCampaignServer,
+  getLastCampaignServerUrl,
+  rememberLastCampaignServerUrl,
   confirmServerInviteConnect,
   confirmReplaceActiveSession,
   idbPutLocalTabHandoff,

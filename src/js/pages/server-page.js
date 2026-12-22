@@ -8,6 +8,7 @@ import {
 } from '../campaign-helpers.js';
 import {
   getStoredCampaignAuth, clearStoredCampaignAuth,
+  getLastCampaignServerUrl, rememberLastCampaignServerUrl,
   campaignFetch, formatBytes, copyTextToClipboard,
   bindTablistKeys, withBusy, setStatusMessage, setTabActive,
   authenticateCampaignToken, resolveCampaignCharRedirect,
@@ -170,7 +171,7 @@ async function connectWithToken(serverUrl, token, { preferredCampaignId = '', op
     lastServerUrl = nextAuth.serverUrl;
     checkedServerUrl = nextAuth.serverUrl;
     auth = nextAuth;
-    selectedCampaignId = auth.campaignId || '';
+    if (!selectedCampaignId) selectedCampaignId = auth.campaignId || '';
     const charRedirect = resolveCampaignCharRedirect(auth, openCharId, window.location.href);
     if (charRedirect) {
       window.location.assign(charRedirect);
@@ -206,7 +207,9 @@ async function finishAccountAuth(url, res, { fallbackUsername = '', fallbackDisp
     render();
     return;
   }
-  activeTab = res.role === 'admin' ? 'overview' : 'campaigns';
+  if (activeTab !== 'campaigns' && activeTab !== 'users') {
+    activeTab = res.role === 'admin' ? 'overview' : 'campaigns';
+  }
   const username = res.user?.username || fallbackUsername;
   await connectWithToken(url, res.token, {
     knownMe: {
@@ -640,6 +643,7 @@ function renderCampaignControls() {
   if (activeCmp) {
     $('campaignVisibilitySelect').value = activeCmp.partyVisibility || 'full';
     $('campaignAllowJoinToggle').checked = Boolean(activeCmp.allowPlayerCreate);
+    $('btnCopyJoinInvite').classList.toggle('btn-primary', Boolean(activeCmp.allowPlayerCreate));
     $('btnOpenActiveCampaignParty').href = `./party.html?mode=server&c=${encodeURIComponent(activeCmp.id)}`;
   }
 }
@@ -691,6 +695,11 @@ function render() {
   $('campaignNonManagerPane').classList.toggle('hidden', isMgr);
   if (!isMgr) {
     $('campaignNonManagerText').textContent = `Connected as ${auth.role.toUpperCase()}. Use the Party Dashboard or Character Sheet to play.`;
+    const partyHref = selectedCampaignId
+      ? `./party.html?mode=server&c=${encodeURIComponent(selectedCampaignId)}`
+      : './party.html?mode=server';
+    $('btnNonManagerParty').href = partyHref;
+    $('btnNonManagerSheet').href = resolveCampaignCharRedirect(auth, '', window.location.href) || './';
   }
   $('campaignAdminTabs').classList.toggle('hidden', !isAdmin);
   if (!isAdmin) activeTab = 'campaigns';
@@ -770,6 +779,7 @@ function bindEvents() {
       lastHealth = health;
       checkedServerUrl = url;
       lastServerUrl = url;
+      void rememberLastCampaignServerUrl(url);
       $('campaignServerUrlInput').value = url;
       setStatus(
         lastHealth.initialized
@@ -829,11 +839,44 @@ function bindEvents() {
     }
   });
 
-  bindBusyForm($('campaignInvitePasteBox'), $('btnConnectInviteLink'), 'Joining…', async () => {
+  bindBusyForm($('campaignInvitePasteBox'), $('btnConnectInviteLink'), 'Opening…', async () => {
     const raw = $('campaignInviteLinkInput').value.trim();
+    const signup = raw.includes('#signup=') ? decodeServerSignupFragment(raw.slice(raw.indexOf('#signup='))) : null;
+    if (signup) {
+      $('campaignInviteLinkInput').value = '';
+      inviteExpanded = false;
+      lastHealth = { ok: true, initialized: true, signupsEnabled: true };
+      checkedServerUrl = signup.url;
+      lastServerUrl = signup.url;
+      authTab = 'register';
+      resetExpanded = false;
+      $('campaignServerUrlInput').value = signup.url;
+      $('campaignRegCodeInput').value = signup.code;
+      setStatus('Signup code loaded. Choose a username and passphrase to create your DM account.', 'info');
+      render();
+      $('campaignRegUserInput').focus();
+      return;
+    }
+    const reset = raw.includes('#reset=') ? decodePasswordResetFragment(raw.slice(raw.indexOf('#reset='))) : null;
+    if (reset) {
+      $('campaignInviteLinkInput').value = '';
+      inviteExpanded = false;
+      lastHealth = { ok: true, initialized: true };
+      checkedServerUrl = reset.url;
+      lastServerUrl = reset.url;
+      authTab = 'login';
+      resetExpanded = true;
+      resetMethod = 'link';
+      $('campaignServerUrlInput').value = reset.url;
+      $('campaignResetTokenInput').value = reset.token;
+      setStatus(`Enter a new passphrase (8+ characters)${reset.username ? ` for ${reset.username}` : ''}.`, 'info');
+      render();
+      $('campaignResetPassInput').focus();
+      return;
+    }
     const inv = decodeServerInviteFragment(raw.includes('#server=') ? raw.slice(raw.indexOf('#server=')) : raw);
     if (!inv) {
-      setStatus('That does not look like a valid invite link.', 'error');
+      setStatus('That does not look like a valid invite, signup, or reset link.', 'error');
       return;
     }
     await connectWithToken(inv.url, inv.token, { preferredCampaignId: inv.campaignId, openCharId: inv.charId });
@@ -1038,7 +1081,10 @@ function bindEvents() {
     render();
   });
   $('campaignVisibilitySelect').addEventListener('change', e => patchSelectedCampaign({ partyVisibility: e.target.value }, 'Updated teammate visibility.'));
-  $('campaignAllowJoinToggle').addEventListener('change', e => patchSelectedCampaign({ allowPlayerCreate: Boolean(e.target.checked) }));
+  $('campaignAllowJoinToggle').addEventListener('change', e => patchSelectedCampaign(
+    { allowPlayerCreate: Boolean(e.target.checked) },
+    e.target.checked ? 'Player self-join enabled.' : 'Player self-join disabled.'
+  ));
 
   $('btnCopyDmInvite').addEventListener('click', () => {
     const cmp = campaigns.find(c => c.id === selectedCampaignId);
@@ -1149,6 +1195,13 @@ async function init() {
   activeTab = hash === '#users' ? 'users' : hash === '#campaigns' ? 'campaigns' : 'overview';
   auth = await getStoredCampaignAuth();
   if (auth?.serverUrl) lastServerUrl = auth.serverUrl;
+  else if (!$('campaignServerUrlInput').value.trim()) {
+    const remembered = await getLastCampaignServerUrl();
+    if (remembered) {
+      lastServerUrl = remembered;
+      $('campaignServerUrlInput').value = remembered;
+    }
+  }
   const queryCmp = params.get('c') || '';
   if (queryCmp) selectedCampaignId = queryCmp;
   initialized = true;

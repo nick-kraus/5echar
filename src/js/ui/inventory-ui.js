@@ -9,7 +9,7 @@ import { renderMarkdown } from '../markdown.js';
 import {
   state, inventoryFilterState, expandedInventoryIds, editingInventoryNotes
 } from '../state.js';
-import { setDirty, showNotice } from './core.js';
+import { setDirty, showUndoableNotice } from './core.js';
 import { createClickToEditMarkdown } from './sheet.js';
 
 function ensureInventoryState() {
@@ -443,7 +443,7 @@ function renderInventory({ focusItemId = null } = {}) {
             items.splice(idx, 1);
             renderInventory();
             setDirty(true, undefined, { immediate: true });
-            showNotice(`Deleted "${removed}". (Undo available)`, 'info');
+            showUndoableNotice(`Deleted "${removed}".`);
           }
         }
       );

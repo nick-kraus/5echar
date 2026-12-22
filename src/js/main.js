@@ -22,7 +22,7 @@ import {
   noteFilterState, inventoryFilterState
 } from './state.js';
 import {
-  performUndo, performRedo, setDirty, showNotice, hideNotice, showStartError,
+  performUndo, performRedo, setDirty, showNotice, showUndoableNotice, hideNotice, showStartError,
   openGuideView, closeGuideView, setActivePage, renderDetailImages, compressImageFile,
   LAYOUT_MEDIA_QUERIES, applyLayoutMode, buildCreateAbilitiesGrid, persistSessionNow, flushHistoryCommit,
   ensureSessionTabId, clearSessionState, copyToClipboard, resetTransientUiState
@@ -42,7 +42,7 @@ import {
 } from './ui/inventory-ui.js';
 import {
   setDiceDrawerOpen, setDiceMode, renderDiceLog, showDiceError,
-  recordRollEntry, executeRoll, rollD20Check, showRollToast, clearRollToast,
+  recordRollEntry, executeRoll, modeOverrideFromEvent, rollD20Check, showRollToast, clearRollToast,
   buildStatusModal, renderStatusUI, setStatusModalOpen,
   buildResourcePresets, renderResources, renderResourcesEditor, setResourcesModalOpen,
   openStatBreakdown, closeStatBreakdown, renderModifiersEditor, setModifiersModalOpen,
@@ -104,11 +104,11 @@ function bindDiceAndCombatEvents() {
     const val = $('diceFormulaInput').value.trim();
     executeRoll(val, val);
   });
-  $('btnRollInit').addEventListener('click', () => {
-    if (state.character) rollD20Check('Initiative', computeDerived(state.character).initiative, { rollKind: 'init' });
+  $('btnRollInit').addEventListener('click', e => {
+    if (state.character) rollD20Check('Initiative', computeDerived(state.character).initiative, { rollKind: 'init', modeOverride: modeOverrideFromEvent(e) });
   });
-  $('btnRollSpellAtk').addEventListener('click', () => {
-    if (state.character) rollD20Check('Spell Attack', computeDerived(state.character).spellAttackBonus, { rollKind: 'attack' });
+  $('btnRollSpellAtk').addEventListener('click', e => {
+    if (state.character) rollD20Check('Spell Attack', computeDerived(state.character).spellAttackBonus, { rollKind: 'attack', modeOverride: modeOverrideFromEvent(e) });
   });
   $('btnRollDeathSave').addEventListener('click', () => {
     if (!state.character) return;
@@ -186,6 +186,13 @@ function bindHpHelperEvents() {
       $('hpHelperAmount').focus();
     }
   });
+  $('hpHelperAmount').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const raw = $('hpHelperAmount').value.trim();
+    if (e.shiftKey || raw.startsWith('+')) $('btnHpHeal').click();
+    else $('btnHpDamage').click();
+  });
   $('btnHpDamage').addEventListener('click', () => {
     if (!state.character) return;
     const amt = Math.round(toNum($('hpHelperAmount').value, 0));
@@ -207,9 +214,9 @@ function bindHpHelperEvents() {
       btns.push({
         label: `Roll CON Save (DC ${res.concDc})`,
         primary: true,
-        onClick: () => {
+        onClick: e => {
           const conSave = computeDerived(state.character).savingThrows.con;
-          const roll = rollD20Check(`Concentration (${concName})`, conSave, { rollKind: 'save', abilityKey: 'con' });
+          const roll = rollD20Check(`Concentration (${concName})`, conSave, { rollKind: 'save', abilityKey: 'con', modeOverride: modeOverrideFromEvent(e) });
           if (!roll) return;
           if (roll.total >= res.concDc) {
             showHpFeedback(`Concentration save <strong>${roll.total}</strong> vs DC ${res.concDc}: <strong>Success!</strong> Kept <em>${escHtml(concName)}</em>.`);
@@ -227,6 +234,19 @@ function bindHpHelperEvents() {
               }
             ]);
           }
+        }
+      });
+    }
+    if (res.wasAtZero) {
+      btns.push({
+        label: '+1 Death Save Failure',
+        primary: true,
+        onClick: () => {
+          const ds = state.character.combat.deathSaves;
+          ds.failures = Math.min(3, (Number(ds.failures) || 0) + 1);
+          updateDerivedDOM();
+          setDirty(true, undefined, { immediate: true });
+          showHpFeedback(`Added 1 Death Save failure (now <strong>${ds.failures}/3</strong>).`);
         }
       });
     }
@@ -321,7 +341,36 @@ function bindCloudModal({
 function bindFileMenuAndCloudEvents(setFileMenuOpen) {
   $('btnFileMenu').addEventListener('click', e => {
     e.stopPropagation();
-    setFileMenuOpen($('fileMenu').classList.contains('hidden'));
+    const willOpen = $('fileMenu').classList.contains('hidden');
+    setFileMenuOpen(willOpen);
+    if (willOpen && e.detail === 0) {
+      requestAnimationFrame(() => {
+        const items = Array.from($('fileMenu').querySelectorAll('[role="menuitem"]')).filter(el => !el.disabled);
+        items[0]?.focus();
+      });
+    }
+  });
+  $('btnFileMenu').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setFileMenuOpen(true);
+      requestAnimationFrame(() => {
+        const items = Array.from($('fileMenu').querySelectorAll('[role="menuitem"]')).filter(el => !el.disabled);
+        items[0]?.focus();
+      });
+    }
+  });
+  $('fileMenu').addEventListener('keydown', e => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const items = Array.from($('fileMenu').querySelectorAll('[role="menuitem"]')).filter(el => !el.disabled && el.offsetParent !== null);
+    if (!items.length) return;
+    e.preventDefault();
+    const cur = items.indexOf(document.activeElement);
+    let next = 0;
+    if (e.key === 'ArrowDown') next = cur < 0 ? 0 : (cur + 1) % items.length;
+    else if (e.key === 'ArrowUp') next = cur <= 0 ? items.length - 1 : cur - 1;
+    else if (e.key === 'End') next = items.length - 1;
+    items[next].focus();
   });
   $('btnStartTopLoad').addEventListener('click', openJsonFile);
   $('btnLoadJson').addEventListener('click', () => { setFileMenuOpen(false); openJsonFile(); });
@@ -442,10 +491,23 @@ function bindShareAndRestEvents() {
   $('btnOpenRest').addEventListener('click', () => openRestModal('short'));
   bindModalClose('restModalBackdrop', 'btnCloseRestModal', closeRestModal);
   $('btnCancelRest').addEventListener('click', closeRestModal);
-  document.querySelectorAll('[data-rest-tab]').forEach(btn => {
+  const restTabs = Array.from(document.querySelectorAll('[data-rest-tab]'));
+  restTabs.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
       state.restModalTab = btn.dataset.restTab;
+      $('restModalBody')?.setAttribute('aria-labelledby', btn.id || 'tabRestShort');
       renderRestModal();
+    });
+    btn.addEventListener('keydown', e => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      let next = idx;
+      if (e.key === 'ArrowRight') next = (idx + 1) % restTabs.length;
+      else if (e.key === 'ArrowLeft') next = (idx - 1 + restTabs.length) % restTabs.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = restTabs.length - 1;
+      restTabs[next].focus();
+      restTabs[next].click();
     });
   });
 
@@ -684,6 +746,14 @@ function bindInlineOverride({ displayId, wrapId, inputId, resetBtnId, breakdownK
     else updateDerivedDOM();
     setDirty(true);
   });
+  $(inputId).addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      $(wrapId).classList.add('hidden');
+      if (breakdownKey && state.activeBreakdownKey === breakdownKey) closeStatBreakdown();
+      $(displayId).focus();
+    }
+  });
   $(resetBtnId).addEventListener('click', () => {
     if (!state.character) return;
     setVal(state.character, null);
@@ -737,7 +807,7 @@ function bindProficiencyList({
     const rk = rollBtn.dataset[rollKey];
     const item = items.find(x => x.key === rk);
     if (!item) return;
-    rollD20Check(getLabel(item), getVal(computeDerived(state.character), rk), { rollKind, abilityKey: getAbility(item) });
+    rollD20Check(getLabel(item), getVal(computeDerived(state.character), rk), { rollKind, abilityKey: getAbility(item), modeOverride: modeOverrideFromEvent(e) });
   });
   listEl.addEventListener('input', e => {
     const key = e.target.dataset[ovInputKey];
@@ -797,7 +867,7 @@ function bindStatAndProficiencyEvents() {
     if (!btn || !state.character) return;
     const key = btn.dataset.rollAbility;
     const ab = ABILITIES.find(a => a.key === key);
-    if (ab) rollD20Check(`${ab.name} Check`, computeDerived(state.character).abilityMods[key], { rollKind: 'ability', abilityKey: key });
+    if (ab) rollD20Check(`${ab.name} Check`, computeDerived(state.character).abilityMods[key], { rollKind: 'ability', abilityKey: key, modeOverride: modeOverrideFromEvent(e) });
   });
 
   bindProficiencyList({
@@ -835,7 +905,12 @@ function bindStatAndProficiencyEvents() {
     const inputs = $('classRows').querySelectorAll('input[type="text"]');
     if (inputs.length) inputs[inputs.length - 1].focus();
   });
-  $('btnCloseClassPopover').addEventListener('click', () => $('classPopover').classList.add('hidden'));
+  $('btnCloseClassPopover').addEventListener('click', () => {
+    const pop = $('classPopover');
+    const hadFocus = pop.contains(document.activeElement);
+    pop.classList.add('hidden');
+    if (hadFocus) $('classDisplay').focus();
+  });
 }
 
 function bindSpellbookEvents() {
@@ -932,9 +1007,6 @@ function bindSpellbookEvents() {
 function bindStatusResourcesAndModifiersEvents() {
   const openStatus = () => { if (state.character) setStatusModalOpen(true); };
   $('statusStrip').addEventListener('click', openStatus);
-  $('statusStrip').addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStatus(); }
-  });
   $('concHeaderBadge').addEventListener('click', openStatus);
   bindModalClose('statusModalBackdrop', 'btnCloseStatusModal', () => setStatusModalOpen(false));
   $('fieldConcentration').addEventListener('input', e => {
@@ -1004,9 +1076,6 @@ function bindStatusResourcesAndModifiersEvents() {
   });
 
   $('modifiersStrip').addEventListener('click', () => { if (state.character) setModifiersModalOpen(true); });
-  $('modifiersStrip').addEventListener('keydown', e => {
-    if ((e.key === 'Enter' || e.key === ' ') && state.character) { e.preventDefault(); setModifiersModalOpen(true); }
-  });
   bindModalClose('modifiersModalBackdrop', 'btnCloseModifiersModal', () => setModifiersModalOpen(false));
   $('btnAddModifier').addEventListener('click', () => {
     if (!state.character) return;
@@ -1222,7 +1291,7 @@ function bindNotesCompanionsAndInventoryEvents() {
     state.selectedNoteId = notes[Math.min(idx, notes.length - 1)]?.id || null;
     renderNotes({ forceCloseLive: true });
     setDirty(true, undefined, { immediate: true });
-    showNotice(`Deleted "${deletedTitle}". (Undo available)`, 'info');
+    showUndoableNotice(`Deleted "${deletedTitle}".`);
   });
 
   $('btnAddInventoryItem').addEventListener('click', () => {
@@ -1266,12 +1335,16 @@ function bindNotesCompanionsAndInventoryEvents() {
       showNotice('Add a named item before copying to Page 1.', 'warning');
       return;
     }
+    const existingEq = (state.character.equipment || '').trim();
+    if (existingEq && existingEq !== summary && !confirm('Replace the existing Page 1 Equipment text with a summary of your structured inventory? (You can still Undo afterward.)')) {
+      return;
+    }
     state.character.equipment = summary;
     $('fieldEquipment').value = summary;
     const mirror = document.querySelector('.print-mirror[data-mirror-for="fieldEquipment"]');
     if (mirror) renderMirrorDiv(mirror);
     setDirty(true, undefined, { immediate: true });
-    showNotice('Copied item summary to Page 1 Equipment box. (Undo available)', 'info');
+    showUndoableNotice('Copied item summary to Page 1 Equipment box.');
   });
   $('inventorySearchInput').addEventListener('input', e => { inventoryFilterState.query = e.target.value; renderInventory(); });
   $('btnClearInventorySearch').addEventListener('click', () => {
@@ -1471,7 +1544,9 @@ function bindEvents() {
       menu.style.left = `${left}px`;
       menu.style.maxHeight = `${Math.max(140, window.innerHeight - Math.max(margin, top) - margin)}px`;
     } else {
+      const hadFocus = menu.contains(document.activeElement);
       menu.classList.add('hidden');
+      if (hadFocus) $('btnFileMenu').focus();
     }
     $('btnFileMenu').setAttribute('aria-expanded', open ? 'true' : 'false');
   };

@@ -16,7 +16,7 @@ import {
 } from '../share.js';
 import { state } from '../state.js';
 import {
-  setDirty, showNotice, toggleModal, rememberAndFocusModal, restoreModalFocus
+  setDirty, showNotice, showUndoableNotice, toggleModal, rememberAndFocusModal, restoreModalFocus
 } from './core.js';
 import { populateSheetInputs } from './sheet.js';
 import { buildSerializedJson } from './file-io.js';
@@ -145,13 +145,26 @@ function formatRollDetailHtml(entry) {
   return `${escHtml(entry.formula)}${modeTag}: ${parts.join('')}`;
 }
 
+function modeOverrideFromEvent(e) {
+  if (e?.shiftKey) return 'adv';
+  if (e?.altKey) return 'dis';
+  return null;
+}
+
 function setDiceDrawerOpen(open) {
   const drawer = $('diceDrawer');
   const btn = $('btnDiceDrawer');
   if (!drawer || !btn) return;
   drawer.classList.toggle('hidden', !open);
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-  if (open) clearRollToast();
+  if (open) {
+    clearRollToast();
+    requestAnimationFrame(() => {
+      if (!drawer.classList.contains('hidden')) $('diceFormulaInput')?.focus();
+    });
+  } else if (drawer.contains(document.activeElement)) {
+    btn.focus();
+  }
 }
 
 function setDiceMode(mode) {
@@ -161,6 +174,19 @@ function setDiceMode(mode) {
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
+  const badge = $('diceModeBadge');
+  if (badge) {
+    const isAdv = state.diceMode === 'adv';
+    const isDis = state.diceMode === 'dis';
+    badge.classList.toggle('hidden', !isAdv && !isDis);
+    badge.classList.toggle('is-dis', isDis);
+    badge.textContent = isAdv ? 'ADV' : isDis ? 'DIS' : '';
+  }
+  const btn = $('btnDiceDrawer');
+  if (btn) {
+    const modeLabel = state.diceMode === 'adv' ? ' (Advantage active)' : state.diceMode === 'dis' ? ' (Disadvantage active)' : '';
+    btn.title = `Toggle Dice Roller (D)${modeLabel} — Shift+Click rolls for Adv, Alt+Click for Disadv`;
+  }
 }
 
 function renderDiceLog() {
@@ -218,7 +244,7 @@ function executeRoll(formula, label = '', opts = {}) {
   try {
     showDiceError('');
     const entry = rollDiceFormula(formula, {
-      mode: opts.ignoreMode ? 'normal' : state.diceMode,
+      mode: opts.ignoreMode ? 'normal' : (opts.modeOverride || state.diceMode),
       label
     });
     if (Array.isArray(opts.hints) && opts.hints.length) entry.hints = opts.hints;
@@ -250,10 +276,10 @@ function rollD20Check(label, bonus, opts = {}) {
   const hints = opts.rollKind && state.character
     ? getRollStatusHints(state.character.status, opts.rollKind, opts.abilityKey || null)
     : [];
-  return executeRoll(formula, label, { openDrawer: false, hints });
+  return executeRoll(formula, label, { openDrawer: false, hints, modeOverride: opts.modeOverride });
 }
 
-function rollAttackRow(atk) {
+function rollAttackRow(atk, opts = {}) {
   if (!atk) return;
   const name = (atk.name || 'Attack').trim();
   const atkBonus = parseBonusString(atk.atkBonus);
@@ -279,7 +305,7 @@ function rollAttackRow(atk) {
     const mod = Math.round(toNum(atkBonus, 0));
     const formula = mod === 0 ? '1d20' : `1d20${mod > 0 ? '+' : ''}${mod}`;
     const hints = state.character ? getRollStatusHints(state.character.status, 'attack') : [];
-    const atkEntry = executeRoll(formula, `${name} — Attack`, { openDrawer: false, notify: false, hints });
+    const atkEntry = executeRoll(formula, `${name} — Attack`, { openDrawer: false, notify: false, hints, modeOverride: opts.modeOverride });
     if (atkEntry) {
       if (atkEntry.crit === 'nat20' && dmgFormula) {
         const doubled = doubleDamageDice(dmgFormula);
@@ -612,7 +638,7 @@ function renderResourcesEditor() {
       renderResources();
       renderResourcesEditor();
       setDirty(true, undefined, { immediate: true });
-      showNotice(`Deleted "${removed}". (Undo available)`, 'info');
+      showUndoableNotice(`Deleted "${removed}".`);
     });
 
     const makeCell = (labelText, child, extraCls = '') => {
@@ -1059,13 +1085,12 @@ function applyShortRest() {
   closeRestModal();
   populateSheetInputs();
   setDirty(true, undefined, { immediate: true });
-  showNotice(
+  showUndoableNotice(
     `Short Rest applied: HP ${beforeHp} → ${state.character.combat.hpCurrent}` +
     (totalSpent ? `, spent ${totalSpent} Hit Die/Dice` : '') +
     (pactRestored ? `, restored ${pactRestored} Pact slot${pactRestored === 1 ? '' : 's'}` : '') +
     (resCount ? `, restored ${resCount} resource${resCount === 1 ? '' : 's'}` : '') +
-    '. (Undo available)',
-    'info'
+    '.'
   );
 }
 
@@ -1104,13 +1129,12 @@ function applyLongRest() {
   closeRestModal();
   populateSheetInputs();
   setDirty(true, undefined, { immediate: true });
-  showNotice(
+  showUndoableNotice(
     `Long Rest applied: HP ${beforeHp} → ${state.character.combat.hpCurrent}` +
     (hdRec.regainedCount ? `, +${hdRec.regainedCount} Hit Die/Dice` : '') +
     (slotsRestored ? `, restored ${slotsRestored} spell slot${slotsRestored === 1 ? '' : 's'}` : '') +
     (resCount ? `, restored ${resCount} resource${resCount === 1 ? '' : 's'}` : '') +
-    '. (Undo available)',
-    'info'
+    '.'
   );
 }
 
@@ -1184,7 +1208,7 @@ function closeShareModal() {
 export {
   clearRollToast, showRollToast,
   setDiceDrawerOpen, setDiceMode, renderDiceLog, showDiceError,
-  recordRollEntry, executeRoll, rollD20Check, rollAttackRow,
+  recordRollEntry, executeRoll, modeOverrideFromEvent, rollD20Check, rollAttackRow,
   buildStatusModal, renderStatusUI, setStatusModalOpen,
   buildResourcePresets, renderResources, renderResourcesEditor, setResourcesModalOpen,
   renderStatBreakdown,

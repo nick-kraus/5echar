@@ -31,6 +31,7 @@ let autoRefreshTimer = null;
 let campaignsFetchSeq = 0;
 let partyFetchSeq = 0;
 let lastSyncedAt = 0;
+let lastSyncError = '';
 let exportInFlight = false;
 let isLoading = true;
 
@@ -143,9 +144,20 @@ async function addLocalFiles(fileList, handles = []) {
     const handle = handles[i] || null;
     try {
       const parsed = await parseLocalCharacterFile(file);
-      const existingIdx = localEntries.findIndex(e =>
-        (handle && e.handle && e.fileName === file.name) || (!handle && e.fileName === file.name && e.name === parsed.summary.name)
-      );
+      let existingIdx = -1;
+      for (let j = 0; j < localEntries.length; j++) {
+        const e = localEntries[j];
+        if (handle && e.handle && typeof handle.isSameEntry === 'function') {
+          try {
+            if (await handle.isSameEntry(e.handle)) { existingIdx = j; break; }
+          } catch {
+            if (e.fileName === file.name) { existingIdx = j; break; }
+          }
+        } else if (!handle && e.fileName === file.name && e.name === parsed.summary.name) {
+          existingIdx = j;
+          break;
+        }
+      }
       const entry = {
         id: existingIdx >= 0 ? localEntries[existingIdx].id : `local_${Date.now().toString(36)}_${i}`,
         fileName: file.name || `${parsed.summary.name}.5echar`,
@@ -265,6 +277,7 @@ async function refreshServerParty({ quiet = false } = {}) {
     if (seq !== partyFetchSeq || !auth || auth.token !== tokenUsed || selectedCampaignId !== targetCmp) return;
     serverParty = Array.isArray(res?.characters) ? res.characters : [];
     lastSyncedAt = Date.now();
+    lastSyncError = '';
     if (res?.campaign) {
       const idx = campaigns.findIndex(c => c.id === res.campaign.id);
       if (idx >= 0) campaigns[idx] = { ...campaigns[idx], ...res.campaign };
@@ -278,6 +291,8 @@ async function refreshServerParty({ quiet = false } = {}) {
       await clearSession('Campaign token expired or was revoked.');
       return;
     }
+    lastSyncError = err.message || 'Sync failed';
+    render();
     if (!quiet) setPartyStatus(`Could not refresh party: ${err.message}`, 'error');
   }
 }
@@ -357,8 +372,9 @@ function appendEntryActions(container, entry, { isMgr, compact = false }) {
     openBtn.type = 'button';
     openBtn.className = 'btn btn-xs btn-primary';
     openBtn.textContent = compact ? 'Open' : 'Open Sheet';
-    if (!compact) openBtn.title = 'Open sheet (Ctrl+click or middle-click for a new tab)';
-    openBtn.addEventListener('click', e => openPartyEntry(entry, { newTab: Boolean(e.ctrlKey || e.metaKey || e.shiftKey) }));
+    const defaultNewTab = partyMode === 'local';
+    if (!compact) openBtn.title = defaultNewTab ? 'Open sheet in a new tab (keeps Local Party Binder loaded)' : 'Open sheet (Ctrl+click or middle-click for a new tab)';
+    openBtn.addEventListener('click', e => openPartyEntry(entry, { newTab: defaultNewTab || Boolean(e.ctrlKey || e.metaKey || e.shiftKey) }));
     openBtn.addEventListener('auxclick', e => {
       if (e.button !== 1) return;
       e.preventDefault();
@@ -445,13 +461,13 @@ function renderCards(items) {
     }
     const idDiv = document.createElement('div');
     idDiv.className = 'pc-id';
-    const h3 = document.createElement('h3');
-    h3.className = 'pc-name';
-    h3.textContent = s.name || entry.name || 'Unnamed';
+    const heading = document.createElement('h2');
+    heading.className = 'pc-name';
+    heading.textContent = s.name || entry.name || 'Unnamed';
     const sub = document.createElement('div');
     sub.className = 'pc-sub';
     sub.textContent = [s.classSummary, s.playerName ? `Player: ${s.playerName}` : ''].filter(Boolean).join(' · ') || 'Level 1';
-    idDiv.append(h3, sub);
+    idDiv.append(heading, sub);
     head.appendChild(idDiv);
     card.appendChild(head);
 
@@ -576,12 +592,25 @@ function render() {
   $('btnUploadFileToServer').classList.toggle('hidden', !isServer || !isMgr || !selectedCampaignId);
   $('btnDownloadCampaignZip').classList.toggle('hidden', !isServer || !isMgr || !selectedCampaignId);
 
-  const showJoin = Boolean(isServer && auth && auth.role === 'join' && selectedCampaignId);
+  const activeCmp = campaigns.find(c => c.id === selectedCampaignId);
+  const showJoin = Boolean(isServer && auth && auth.role === 'join' && selectedCampaignId && (!activeCmp || activeCmp.allowPlayerCreate !== false));
   $('campaignJoinBanner').classList.toggle('hidden', !showJoin);
   if (showJoin) {
-    const cmp = campaigns.find(c => c.id === selectedCampaignId);
-    $('campaignJoinInfo').textContent = `Invited to join "${cmp?.name || 'campaign'}". Upload your existing .5echar file to join.`;
+    $('campaignJoinInfo').textContent = `Invited to join "${activeCmp?.name || 'campaign'}". Upload your existing .5echar file to join.`;
   }
+
+  const syncMeta = $('partySyncMeta');
+  if (syncMeta) {
+    const showSync = isServer && Boolean(auth) && (lastSyncError || lastSyncedAt > 0);
+    syncMeta.classList.toggle('hidden', !showSync);
+    syncMeta.classList.toggle('is-error', Boolean(lastSyncError));
+    syncMeta.textContent = lastSyncError ? 'Sync failed' : (lastSyncedAt > 0 ? `Synced ${formatRelativeTime(lastSyncedAt)}` : '');
+    syncMeta.title = lastSyncError ? lastSyncError : '';
+  }
+
+  $('partySortSelect').value = partySortKey;
+  $('btnPartySortDir').textContent = partySortDir === 'asc' ? '▲' : '▼';
+  $('btnPartySortDir').setAttribute('aria-label', partySortDir === 'asc' ? 'Ascending (click to reverse)' : 'Descending (click to reverse)');
 
   setTabActive($('btnPartyViewCards'), partyDisplay === 'cards', 'aria-pressed');
   setTabActive($('btnPartyViewTable'), partyDisplay === 'table', 'aria-pressed');
@@ -604,11 +633,23 @@ function render() {
     emptyEl.classList.remove('hidden');
     grid.classList.add('hidden');
     tbl.classList.add('hidden');
-    if (isLoading) emptyEl.textContent = 'Loading party…';
-    else if (isServer && !auth) emptyEl.innerHTML = 'Not connected to a Campaign Server yet. Go to <a href="./server.html" style="color:var(--accent);font-weight:600;">Campaign Server</a> to sign in, or <a href="./server-guide.html" style="color:var(--accent);font-weight:600;">read the setup guide</a>.';
-    else emptyEl.innerHTML = isServer
-      ? 'No characters in this campaign yet. Upload a <code>.5echar</code> file above or share a <strong>Join Campaign Link</strong> from <a href="./server.html#campaigns" style="color:var(--accent);font-weight:600;">Campaign &amp; Invites</a>.'
-      : 'No local characters loaded yet. Drop one or more <code>.5echar</code> files above or click <strong>+ Add Character Files…</strong>.';
+    if (isLoading) {
+      emptyEl.textContent = 'Loading party…';
+    } else if (isServer && !auth) {
+      emptyEl.innerHTML = 'Not connected to a Campaign Server yet. Go to <a href="./server.html" style="color:var(--accent);font-weight:600;">Campaign Server</a> to sign in, or <a href="./server-guide.html" style="color:var(--accent);font-weight:600;">read the setup guide</a>.';
+    } else if (!isServer) {
+      emptyEl.innerHTML = 'No local characters loaded yet. Drop one or more <code>.5echar</code> files above or click <strong>+ Add Character Files…</strong>.';
+    } else if (isMgr && campaigns.length === 0) {
+      emptyEl.innerHTML = 'No campaigns yet. <a href="./server.html#campaigns" style="color:var(--accent);font-weight:600;">Create your first campaign</a> on the Campaign Server page.';
+    } else if (isMgr) {
+      emptyEl.innerHTML = 'No characters in this campaign yet. Upload <code>.5echar</code> files above or share a <strong>Join Campaign Link</strong> from <a href="./server.html#campaigns" style="color:var(--accent);font-weight:600;">Campaign &amp; Invites</a>.';
+    } else if (auth.role === 'join') {
+      emptyEl.innerHTML = activeCmp && activeCmp.allowPlayerCreate === false
+        ? 'Player self-joining is currently disabled for this campaign. Ask your DM to re-enable it or upload your sheet.'
+        : 'Upload your <code>.5echar</code> file above to join this campaign.';
+    } else {
+      emptyEl.textContent = 'No party characters visible yet.';
+    }
     return;
   }
 
@@ -681,6 +722,14 @@ function bindEvents() {
     refreshServerParty({ quiet: true });
   });
 
+  $('partySortSelect').addEventListener('change', e => {
+    partySortKey = e.target.value || 'name';
+    render();
+  });
+  $('btnPartySortDir').addEventListener('click', () => {
+    partySortDir = partySortDir === 'asc' ? 'desc' : 'asc';
+    render();
+  });
   document.querySelectorAll('.party-sort-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const key = btn.dataset.sortKey || 'name';
@@ -702,7 +751,27 @@ function bindEvents() {
   const dropzone = $('localBinderDropzone');
   ['dragenter', 'dragover'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('is-dragover'); }));
   ['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('is-dragover'); }));
-  dropzone.addEventListener('drop', e => {
+  dropzone.addEventListener('drop', async e => {
+    const items = Array.from(e.dataTransfer?.items || []);
+    if (items.length > 0 && items.some(it => typeof it.getAsFileSystemHandle === 'function')) {
+      const files = [];
+      const handles = [];
+      for (const item of items) {
+        if (item.kind !== 'file') continue;
+        let handle = null;
+        try {
+          const h = await item.getAsFileSystemHandle();
+          if (h && h.kind === 'file') handle = h;
+        } catch { /* ignore */ }
+        const file = handle ? await handle.getFile().catch(() => null) : item.getAsFile();
+        if (file) {
+          files.push(file);
+          handles.push(handle);
+        }
+      }
+      if (files.length > 0) await addLocalFiles(files, handles);
+      return;
+    }
     if (e.dataTransfer?.files?.length > 0) addLocalFiles(e.dataTransfer.files);
   });
 
@@ -726,9 +795,16 @@ function bindEvents() {
 
   const wireUploadBtn = (btnEl, inpEl, openAfter) => {
     btnEl.addEventListener('click', () => { inpEl.value = ''; inpEl.click(); });
-    inpEl.addEventListener('change', e => {
-      const file = e.target.files?.[0];
-      if (file) uploadFileToCampaign(file, { openAfter, triggerBtn: btnEl });
+    inpEl.addEventListener('change', async e => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      if (openAfter || files.length === 1) {
+        await uploadFileToCampaign(files[0], { openAfter, triggerBtn: btnEl });
+        return;
+      }
+      for (const f of files) {
+        await uploadFileToCampaign(f, { openAfter: false, triggerBtn: btnEl });
+      }
     });
   };
   wireUploadBtn($('btnUploadFileToServer'), $('serverUploadFileInput'), false);

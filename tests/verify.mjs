@@ -1863,7 +1863,7 @@ await test('Feature H: Global Modifiers normalize, apply speed math, cascade abi
   assert.ok(api.MODIFIER_TARGETS.length >= 30);
 
   // Keyboard shortcut 'M' wired, documented, and hinted
-  assert.ok(htmlWithoutScript.includes('id="modifiersStrip" role="button" tabindex="0" title="Manage global modifiers (M)"'));
+  assert.ok(htmlWithoutScript.includes('id="modifiersStrip"') && htmlWithoutScript.includes('title="Manage global modifiers (M)"'));
   assert.ok(htmlWithoutScript.includes('<kbd>M</kbd>'));
   assert.ok(script.includes("key === 'm'") && script.includes('setModifiersModalOpen(!isOpen)'));
 });
@@ -2603,6 +2603,26 @@ await test('Wave 1 security and bug regressions: image sanitization, Party View 
   assert.ok(!partySrc.includes('${s.ac'), 'party-page.js must not interpolate raw s.ac into innerHTML');
   assert.ok(!partySrc.includes('${fmtMod('), 'party-page.js must not interpolate raw fmtMod() into innerHTML');
   assert.ok(partySrc.includes('sanitizeImageDataUrl(s.portrait)'), 'party-page.js must sanitize portrait data URLs');
+});
+
+await test('Wave 2 polish: multi-type damage parsing, wasAtZero, print cascade, reduced-motion, and undoable notices', () => {
+  assert.equal(api.extractDamageFormula('1d8+4 slashing + 2d6 fire'), '1d8+4+2d6');
+  assert.equal(api.extractDamageFormula('1d4+1 bludgeoning, +1d6 thunder'), '1d4+1+1d6');
+  assert.equal(api.extractDamageFormula('1d8+4 slashing (1d10+4 versatile)'), '1d8+4');
+  assert.equal(api.extractDamageFormula('1d6+3 piercing / 1d8+3 versatile'), '1d6+3');
+  assert.equal(api.extractDamageFormula('1d8+4 slashing, 5 ft reach'), '1d8+4');
+  assert.equal(api.doubleDamageDice(api.extractDamageFormula('1d8+4 slashing + 2d6 fire')), '2d8+4+4d6');
+
+  assert.equal(api.applyDamageToHp(0, 0, 5).wasAtZero, true);
+  assert.equal(api.applyDamageToHp(5, 0, 5).wasAtZero, false);
+
+  assert.ok(cssImports[cssImports.length - 1].endsWith('print.css'), 'main.css must import print.css last');
+  const tokensCss = fs.readFileSync(path.join(rootDir, 'src', 'styles', 'tokens.css'), 'utf8');
+  assert.ok(tokensCss.includes('prefers-reduced-motion'), 'tokens.css must include prefers-reduced-motion');
+  assert.ok(tokensCss.includes('input[type="password"]') && tokensCss.includes('select'), 'tokens.css must style password inputs and selects');
+  const compCss = fs.readFileSync(path.join(rootDir, 'src', 'styles', 'companions-notes.css'), 'utf8');
+  assert.ok(compCss.includes('.guide-screen p code'), 'companions-notes.css must hold offline guide code wrapping rule');
+  assert.ok(!script.includes('(Undo available)'), 'All undoable notices should use clickable Undo buttons via showUndoableNotice');
 });
 
 console.log(`\nAll ${passed} tests passed.`);

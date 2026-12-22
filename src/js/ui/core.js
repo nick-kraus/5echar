@@ -11,6 +11,12 @@ import { resetInventoryUiState } from './inventory-ui.js';
 
 function syncDocumentTitle(name) {
   document.title = name ? `${name} — D&D 5e Character Sheet` : 'D&D 5e Character Sheet';
+  const h = $('sheetMainHeading');
+  if (h) h.textContent = name ? `${name} — Character Sheet` : 'Character Sheet';
+}
+
+function showUndoableNotice(msg) {
+  showNotice(msg, 'info', { label: 'Undo', onClick: performUndo });
 }
 
 function completeSaveRevision(saveRev, makeSavedLabel, staleWarning) {
@@ -222,13 +228,15 @@ function clearSessionState() {
 
 function openGuideView() {
   if (state.guideOpen) {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
     return;
   }
   closeLiveEditors.forEach(fn => fn());
   closeAllInlineOverrides();
   state.guideOpen = true;
   state.guidePrevTitle = document.title;
+  document.body.classList.remove('is-sheet-view');
   $('startScreen').classList.add('hidden');
   $('sheetContainer').classList.add('hidden');
   $('guideView').classList.remove('hidden');
@@ -246,8 +254,10 @@ function closeGuideView({ restoreFocus = true } = {}) {
   $('guideView').classList.add('hidden');
   if (state.character) {
     $('sheetContainer').classList.remove('hidden');
+    document.body.classList.add('is-sheet-view');
   } else {
     $('startScreen').classList.remove('hidden');
+    document.body.classList.remove('is-sheet-view');
   }
   document.title = state.guidePrevTitle || 'D&D 5e Character Sheet';
   if (restoreFocus) $('btnFileMenu').focus();
@@ -467,7 +477,37 @@ function buildCreateAbilitiesGrid() {
 }
 
 
+let activeModalBackdrop = null;
+let modalTrapBound = false;
+const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function handleModalFocusTrap(e) {
+  if (e.key !== 'Tab' || !activeModalBackdrop || activeModalBackdrop.classList.contains('hidden')) return;
+  const focusable = Array.from(activeModalBackdrop.querySelectorAll(FOCUSABLE_SELECTOR))
+    .filter(el => el.offsetParent !== null);
+  if (focusable.length === 0) {
+    e.preventDefault();
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (e.shiftKey) {
+    if (document.activeElement === first || !activeModalBackdrop.contains(document.activeElement)) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else if (document.activeElement === last || !activeModalBackdrop.contains(document.activeElement)) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
 function rememberAndFocusModal(backdrop, focusEl) {
+  if (!modalTrapBound && typeof document !== 'undefined') {
+    document.addEventListener('keydown', handleModalFocusTrap);
+    modalTrapBound = true;
+  }
+  activeModalBackdrop = backdrop;
   if (document.activeElement && document.activeElement !== document.body && !backdrop.contains(document.activeElement)) {
     state.lastModalTrigger = document.activeElement;
   }
@@ -479,6 +519,7 @@ function rememberAndFocusModal(backdrop, focusEl) {
 function restoreModalFocus(backdrop) {
   if (!backdrop || backdrop.classList.contains('hidden')) return;
   backdrop.classList.add('hidden');
+  if (activeModalBackdrop === backdrop) activeModalBackdrop = null;
   const target = state.lastModalTrigger;
   state.lastModalTrigger = null;
   if (target && target.isConnected && typeof target.focus === 'function') {
@@ -492,7 +533,7 @@ export {
   performUndo, performRedo,
   ensureSessionTabId, persistSessionNow, scheduleSessionPersist, clearSessionState,
   openGuideView, closeGuideView, setActivePage, renderDetailImages, compressImageFile,
-  updateFileBadge, setDirty, showNotice, hideNotice, showStartError,
+  updateFileBadge, setDirty, showNotice, showUndoableNotice, hideNotice, showStartError,
   LAYOUT_MEDIA_QUERIES, applyLayoutMode, buildCreateAbilitiesGrid,
   rememberAndFocusModal, restoreModalFocus,
   syncDocumentTitle, completeSaveRevision, toggleModal, copyToClipboard,

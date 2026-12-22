@@ -62,12 +62,12 @@
         <span>D&amp;D 5e Character Sheet</span>
       </div>
       <div class="page-tabs hidden" id="pageTabs" role="tablist" aria-label="Sheet Sections">
-        <button type="button" class="page-tab-btn active" role="tab" data-page="1" aria-selected="true">Stats &amp; Combat</button>
-        <button type="button" class="page-tab-btn" role="tab" data-page="2" aria-selected="false">Bio &amp; Details</button>
-        <button type="button" class="page-tab-btn" role="tab" data-page="3" aria-selected="false">Spellcasting</button>
-        <button type="button" class="page-tab-btn" role="tab" data-page="6" aria-selected="false">Equipment</button>
-        <button type="button" class="page-tab-btn" role="tab" data-page="4" aria-selected="false">Companions</button>
-        <button type="button" class="page-tab-btn" role="tab" data-page="5" aria-selected="false">Notes</button>
+        <button type="button" class="page-tab-btn active" id="tabPage1" role="tab" data-page="1" aria-selected="true" aria-controls="page1View">Stats &amp; Combat</button>
+        <button type="button" class="page-tab-btn" id="tabPage2" role="tab" data-page="2" aria-selected="false" aria-controls="page2View">Bio &amp; Details</button>
+        <button type="button" class="page-tab-btn" id="tabPage3" role="tab" data-page="3" aria-selected="false" aria-controls="page3View">Spellcasting</button>
+        <button type="button" class="page-tab-btn" id="tabPage6" role="tab" data-page="6" aria-selected="false" aria-controls="page6View">Equipment</button>
+        <button type="button" class="page-tab-btn" id="tabPage4" role="tab" data-page="4" aria-selected="false" aria-controls="page4View">Companions</button>
+        <button type="button" class="page-tab-btn" id="tabPage5" role="tab" data-page="5" aria-selected="false" aria-controls="page5View">Notes</button>
       </div>
       <span class="file-badge hidden" id="fileBadge" title="Active file linked for in-place Save">Not linked</span>
       <span class="save-status hidden" id="saveStatus">Saved</span>
@@ -76,7 +76,7 @@
     <div class="topbar-right">
       <button type="button" class="btn btn-sm btn-icon hidden" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
       <button type="button" class="btn btn-sm btn-icon hidden" id="btnRedo" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
-      <button type="button" class="btn btn-sm hidden" id="btnDiceDrawer" title="Toggle Dice Roller (D)" aria-expanded="false"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg><span>Dice</span></button>
+      <button type="button" class="btn btn-sm hidden" id="btnDiceDrawer" title="Toggle Dice Roller (D) — Shift+Click rolls for Adv, Alt+Click for Disadv" aria-expanded="false"><svg class="ico-d20" aria-hidden="true"><use href="#ico-d20"/></svg><span>Dice</span><span class="dice-mode-pill hidden" id="diceModeBadge" aria-hidden="true"></span></button>
       <button type="button" class="btn btn-sm hidden" id="btnRestModal" title="Take a Short or Long Rest" aria-label="Take a Rest"><svg class="ico-bed" aria-hidden="true"><use href="#ico-bed"/></svg></button>
       <!-- online-only:campaign:start -->
       <a class="btn btn-sm" id="btnPartyView" href="./party.html" title="Open DM Party View (drop local .5echar files or connect a Campaign Server)">Party</a>
@@ -87,7 +87,7 @@
           <svg class="ico-gear" aria-hidden="true"><use href="#ico-gear"/></svg>
         </button>
         <div class="topbar-menu hidden" id="fileMenu" role="menu" aria-label="Sheet Menu">
-          <div class="menu-section-label">File</div>
+          <div class="menu-section-label" role="presentation">File</div>
           <button type="button" class="menu-item" id="btnNewCharacter" role="menuitem"><span>New Character</span></button>
           <button type="button" class="menu-item" id="btnLoadJson" role="menuitem"><span>Open Character…</span></button>
           <button type="button" class="menu-item primary" id="btnSaveJson" role="menuitem" title="Overwrite opened file in place (Ctrl+S)"><span>Save</span><span class="menu-item-hint">Ctrl+S</span></button>
@@ -202,10 +202,10 @@
           </div>
         </div>
 
-        <div class="field-group">
-          <label>Starting Ability Scores</label>
+        <fieldset class="field-group" style="border:none;padding:0;margin:0;">
+          <legend style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:4px;">Starting Ability Scores</legend>
           <div class="create-abilities" id="createAbilitiesGrid"></div>
-        </div>
+        </fieldset>
 
         <div class="create-actions">
           <button type="button" class="btn" id="btnCancelCreate">Back</button>
@@ -228,6 +228,7 @@
        PAGE 1 CHARACTER SHEET
        ========================================================================= -->
   <main class="sheet-container hidden" id="sheetContainer">
+    <h1 class="sr-only" id="sheetMainHeading">Character Sheet</h1>
     <!-- online-only:campaign:start -->
     <div class="party-switcher hidden no-print" id="partySwitcherBar" role="navigation" aria-label="Party character switcher"></div>
     <div class="readonly-banner hidden no-print" id="readOnlySheetBanner" role="status">
@@ -237,7 +238,7 @@
     <!-- online-only:campaign:end -->
     <div class="sheet-frame">
       <!-- ==================== PAGE 1 ==================== -->
-      <div class="sheet-page" id="page1View">
+      <div class="sheet-page" id="page1View" role="tabpanel" aria-labelledby="tabPage1">
       <!-- Header Banner -->
       <section class="sheet-header">
         <div class="name-plate">
@@ -421,24 +422,24 @@
             </div>
 
             <!-- Compact Status Strip (Conditions / Exhaustion / Concentration; hidden in print when empty) -->
-            <div class="status-strip is-empty" id="statusStrip" role="button" tabindex="0" aria-label="Manage conditions, exhaustion, and concentration">
+            <button type="button" class="status-strip is-empty" id="statusStrip" aria-label="Manage conditions, exhaustion, and concentration">
               <span class="status-strip-label">Status</span>
-              <div class="status-pills" id="statusPills">
+              <span class="status-pills" id="statusPills">
                 <span class="status-clear-text">Clear</span>
-              </div>
+              </span>
               <span class="status-strip-btn no-print">Edit</span>
-            </div>
+            </button>
 
             <!-- Compact Global Modifiers Strip (screen only) -->
-            <div class="modifiers-strip no-print" id="modifiersStrip" role="button" tabindex="0" title="Manage global modifiers (M)" aria-label="Manage global modifiers">
-              <div class="modifiers-strip-head">
+            <button type="button" class="modifiers-strip no-print" id="modifiersStrip" title="Manage global modifiers (M)" aria-label="Manage global modifiers">
+              <span class="modifiers-strip-head">
                 <span class="modifiers-strip-label">Modifiers</span>
                 <span class="status-strip-btn">Manage</span>
-              </div>
-              <div class="status-pills" id="modifiersPills">
+              </span>
+              <span class="status-pills" id="modifiersPills">
                 <span class="status-clear-text">None</span>
-              </div>
-            </div>
+              </span>
+            </button>
 
             <!-- Compact Class Resources & Counters (hidden in print when empty) -->
             <div class="resources-box is-empty" id="resourcesBox">
@@ -466,7 +467,7 @@
             <div style="text-align:right;margin-bottom:4px;" class="no-print">
               <button type="button" class="btn btn-xs" id="btnAddAttack">+ Add Row</button>
             </div>
-            <textarea id="fieldAttacksNotes" rows="4" placeholder="Attack properties, spellcasting summary, cantrips..."></textarea>
+            <textarea id="fieldAttacksNotes" rows="4" aria-label="Attacks and spellcasting notes" placeholder="Attack properties, spellcasting summary, cantrips..."></textarea>
             <div class="print-mirror" data-mirror-for="fieldAttacksNotes"></div>
             <span class="micro-label center">Attacks &amp; Spellcasting</span>
           </div>
@@ -485,7 +486,7 @@
                 <div class="coin-total-label no-print" id="coinTotalGp" title="Total wealth converted to GP (5e 2014 PHB)">0 gp</div>
               </div>
               <div style="display:flex;flex-direction:column;min-width:0;">
-                <textarea id="fieldEquipment" rows="7" placeholder="Weapons, armor, gear, packs..."></textarea>
+                <textarea id="fieldEquipment" rows="7" aria-label="Equipment" placeholder="Weapons, armor, gear, packs..."></textarea>
                 <div class="print-mirror" data-mirror-for="fieldEquipment"></div>
               </div>
             </div>
@@ -531,7 +532,7 @@
       </div><!-- /#page1View -->
 
       <!-- ==================== PAGE 2 ==================== -->
-      <div class="sheet-page hidden" id="page2View">
+      <div class="sheet-page hidden" id="page2View" role="tabpanel" aria-labelledby="tabPage2">
         <!-- Hidden Image Upload Inputs -->
         <input type="file" id="portraitFileInput" accept="image/*" class="hidden" />
         <input type="file" id="symbolFileInput" accept="image/*" class="hidden" />
@@ -597,7 +598,7 @@
             <div class="box page2-allies-box" style="flex:0 0 auto;">
               <div class="allies-layout">
                 <div style="display:flex;flex-direction:column;min-width:0;">
-                  <textarea id="fieldAllies" rows="8" placeholder="Allies, factions, contacts, mentors..."></textarea>
+                  <textarea id="fieldAllies" rows="8" aria-label="Allies and organizations" placeholder="Allies, factions, contacts, mentors..."></textarea>
                   <div class="print-mirror" data-mirror-for="fieldAllies"></div>
                 </div>
                 <div class="org-box">
@@ -635,7 +636,7 @@
       </div><!-- /#page2View -->
 
       <!-- ==================== PAGE 3: SPELLCASTING ==================== -->
-      <div class="sheet-page hidden" id="page3View">
+      <div class="sheet-page hidden" id="page3View" role="tabpanel" aria-labelledby="tabPage3">
         <!-- Page 3 Header Banner -->
         <section class="sheet-header">
           <div class="name-plate">
@@ -678,10 +679,10 @@
               <button type="button" class="spell-search-clear hidden" id="btnClearSpellSearch" title="Clear search" aria-label="Clear spell search">×</button>
             </div>
             <div class="spell-filter-chips" role="group" aria-label="Spell filters">
-              <button type="button" class="spell-chip active" data-spell-filter="all">All</button>
-              <button type="button" class="spell-chip" data-spell-filter="prepared">Prepared</button>
-              <button type="button" class="spell-chip" data-spell-filter="ritual">Ritual</button>
-              <button type="button" class="spell-chip" data-spell-filter="concentration">Conc</button>
+              <button type="button" class="spell-chip active" data-spell-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="spell-chip" data-spell-filter="prepared" aria-pressed="false">Prepared</button>
+              <button type="button" class="spell-chip" data-spell-filter="ritual" aria-pressed="false">Ritual</button>
+              <button type="button" class="spell-chip" data-spell-filter="concentration" aria-pressed="false">Conc</button>
             </div>
             <span class="spell-filter-count hidden" id="spellFilterCount"></span>
           </div>
@@ -723,7 +724,7 @@
       <!-- =====================================================================
            PAGE 4: COMPANIONS, FAMILIARS & WILD SHAPE (APPENDIX)
            ===================================================================== -->
-      <div class="sheet-page hidden is-empty" id="page4View">
+      <div class="sheet-page hidden is-empty" id="page4View" role="tabpanel" aria-labelledby="tabPage4">
         <div class="comp-print-title">Companions, Familiars &amp; Wild Shape Forms</div>
         <div class="companions-toolbar no-print">
           <h2 class="companions-toolbar-title">Companions, Familiars &amp; Wild Shape</h2>
@@ -740,7 +741,7 @@
       <!-- =====================================================================
            PAGE 5: CAMPAIGN & SESSION NOTES (APPENDIX)
            ===================================================================== -->
-      <div class="sheet-page hidden is-empty" id="page5View">
+      <div class="sheet-page hidden is-empty" id="page5View" role="tabpanel" aria-labelledby="tabPage5">
         <div class="notes-print-title">Campaign &amp; Session Notes</div>
         <div class="notes-toolbar no-print">
           <h2 class="notes-toolbar-title">Campaign &amp; Session Notes</h2>
@@ -799,7 +800,7 @@
                 <span>Click any line to edit</span>
               </div>
               <div class="notes-body-wrap">
-                <textarea id="fieldNoteBody" placeholder="Click to start writing in Markdown (**bold**, - lists, ### headings)…"></textarea>
+                <textarea id="fieldNoteBody" aria-label="Note body" placeholder="Click to start writing in Markdown (**bold**, - lists, ### headings)…"></textarea>
                 <div class="print-mirror note-body-mirror" data-mirror-for="fieldNoteBody"></div>
               </div>
             </div>
@@ -811,7 +812,7 @@
       <!-- =====================================================================
            PAGE 6: STRUCTURED EQUIPMENT, ATTUNEMENT & OPTIONAL ENCUMBRANCE
            ===================================================================== -->
-      <div class="sheet-page hidden is-empty" id="page6View">
+      <div class="sheet-page hidden is-empty" id="page6View" role="tabpanel" aria-labelledby="tabPage6">
         <div class="inv-toolbar no-print">
           <div class="inv-toolbar-left">
             <h2 class="inv-toolbar-title">Equipment &amp; Inventory</h2>
@@ -1004,7 +1005,7 @@
           <li><strong>Smart Enter:</strong> Pressing <code>Enter</code> continues bullet lists, checklists (starting a new unchecked box), numbered lists (incrementing the number), and blockquotes. Press <code>Enter</code> on an empty item to exit the list. Press <code>Escape</code> to leave edit mode.</li>
           <li><strong>Direct clicks:</strong> Click checklist boxes (<code>- [ ]</code> / <code>- [x]</code>) without entering edit mode. Click a <code>[[Note Title]]</code> link to jump straight to that note on the Notes tab (using fuzzy title matching).</li>
         </ul>
-        <table class="guide-table">
+        <div class="guide-table-wrap"><table class="guide-table">
           <thead>
             <tr>
               <th>Type this</th>
@@ -1065,13 +1066,13 @@
               <td><span class="guide-demo-wikilink">the town</span> (jumps to a matching note, optional display alias after <code>|</code>)</td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
         <p style="margin-top:10px;"><strong>Not supported:</strong> Fenced code blocks (<code>```</code>), Markdown tables, embedded Markdown images, and headings deeper than <code>####</code>. Raw HTML tags render as escaped plain text.</p>
       </section>
 
       <section class="guide-section" id="guideSecShortcuts">
         <h2>Keyboard Shortcuts</h2>
-        <table class="guide-table">
+        <div class="guide-table-wrap"><table class="guide-table">
           <thead>
             <tr>
               <th>Shortcut</th>
@@ -1116,7 +1117,7 @@
               <td>Close menus, popovers, modals, live Markdown editors, or this Guide page</td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </section>
 
       <div class="guide-foot">
@@ -1295,10 +1296,10 @@
         <button type="button" class="btn btn-xs" id="btnCloseRestModal" aria-label="Close rest modal">×</button>
       </div>
       <div class="rest-tabs" role="tablist" aria-label="Rest Type">
-        <button type="button" class="rest-tab-btn active" role="tab" data-rest-tab="short" aria-selected="true">Short Rest</button>
-        <button type="button" class="rest-tab-btn" role="tab" data-rest-tab="long" aria-selected="false">Long Rest</button>
+        <button type="button" class="rest-tab-btn active" id="tabRestShort" role="tab" data-rest-tab="short" aria-selected="true" aria-controls="restModalBody">Short Rest</button>
+        <button type="button" class="rest-tab-btn" id="tabRestLong" role="tab" data-rest-tab="long" aria-selected="false" aria-controls="restModalBody">Long Rest</button>
       </div>
-      <div class="status-modal-body" id="restModalBody">
+      <div class="status-modal-body" id="restModalBody" role="tabpanel" aria-labelledby="tabRestShort">
         <!-- Populated dynamically by renderRestModal() -->
       </div>
       <div class="rest-modal-foot">

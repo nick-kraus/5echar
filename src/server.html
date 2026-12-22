@@ -200,13 +200,13 @@
         </div>
 
         <div class="campaign-stack campaign-divider-top-strong">
-          <button type="button" class="btn btn-xs self-start" id="btnToggleInvitePaste">Have a player or party invite link?</button>
+          <button type="button" class="btn btn-xs self-start" id="btnToggleInvitePaste">Have an invite, signup, or reset link?</button>
           <form id="campaignInvitePasteBox" class="campaign-form-row align-end hidden" novalidate>
             <div class="campaign-field">
-              <label class="campaign-field-label" for="campaignInviteLinkInput">Invite link</label>
-              <input type="text" id="campaignInviteLinkInput" placeholder="Paste #server=... invite link" />
+              <label class="campaign-field-label" for="campaignInviteLinkInput">Invite, signup, or reset link</label>
+              <input type="text" id="campaignInviteLinkInput" placeholder="Paste #server=..., #signup=..., or #reset=... link" />
             </div>
-            <button type="submit" class="btn btn-sm" id="btnConnectInviteLink">Join</button>
+            <button type="submit" class="btn btn-sm" id="btnConnectInviteLink">Open Link</button>
           </form>
         </div>
       </div>
@@ -240,8 +240,8 @@
         <div id="campaignNonManagerPane" class="campaign-settings-box hidden">
           <div id="campaignNonManagerText" style="font-size:12.5px;color:var(--text-main);">You are connected to a campaign as a player or viewer.</div>
           <div class="campaign-form-row">
-            <a class="btn btn-sm btn-primary" href="./party.html?mode=server">Go to Party Dashboard</a>
-            <a class="btn btn-sm" href="./">Open Character Sheet</a>
+            <a class="btn btn-sm btn-primary" id="btnNonManagerParty" href="./party.html?mode=server">Go to Party Dashboard</a>
+            <a class="btn btn-sm" id="btnNonManagerSheet" href="./">Open Character Sheet</a>
           </div>
         </div>
 

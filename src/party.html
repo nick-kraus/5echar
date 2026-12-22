@@ -31,18 +31,18 @@
         </div>
       </div>
 
-      <div class="party-account-bar hidden" id="partyAccountBar">
+      <div class="party-account-bar hidden no-print" id="partyAccountBar">
         <span id="partyAccountMeta"></span>
         <button type="button" class="btn btn-xs btn-ghost btn-danger-ghost" id="btnPartySignOut">Sign Out</button>
       </div>
 
-      <div class="party-controls-bar">
+      <div class="party-controls-bar no-print">
         <div class="party-controls-group hidden" id="partyServerControls">
           <select id="partyCampaignSelect" class="party-select" aria-label="Select campaign">
             <option value="">No campaigns yet</option>
           </select>
           <a class="btn btn-xs hidden" id="btnManageCampaign" href="./server.html#campaigns">Campaign &amp; Invites</a>
-          <input type="file" id="serverUploadFileInput" accept=".5echar,.json,application/json,text/plain" class="hidden" />
+          <input type="file" id="serverUploadFileInput" accept=".5echar,.json,application/json,text/plain" multiple class="hidden" />
           <button type="button" class="btn btn-xs btn-primary hidden" id="btnUploadFileToServer">+ Upload .5echar</button>
           <button type="button" class="btn btn-xs hidden" id="btnDownloadCampaignZip" title="Download all character sheets in this campaign as a .zip folder">Download .zip</button>
           <label class="party-inline-toggle" title="Refresh party summaries every 30 seconds">
@@ -51,7 +51,20 @@
           </label>
         </div>
         <div class="party-controls-group">
+          <span class="party-sync-meta hidden" id="partySyncMeta"></span>
           <button type="button" class="btn btn-xs hidden" id="btnRefreshParty">Refresh</button>
+          <div class="party-sort-controls">
+            <select id="partySortSelect" class="party-select" aria-label="Sort party by">
+              <option value="name">Sort: Name</option>
+              <option value="player">Sort: Player</option>
+              <option value="hp">Sort: HP</option>
+              <option value="ac">Sort: AC</option>
+              <option value="passive">Sort: Passive</option>
+              <option value="dc">Sort: Spell DC</option>
+              <option value="init">Sort: Init</option>
+            </select>
+            <button type="button" class="btn btn-xs" id="btnPartySortDir" title="Toggle sort direction" aria-label="Toggle sort direction">▲</button>
+          </div>
           <div class="party-view-toggle" role="group" aria-label="Party display layout">
             <button type="button" class="party-view-btn active" id="btnPartyViewCards" aria-pressed="true">Cards</button>
             <button type="button" class="party-view-btn" id="btnPartyViewTable" aria-pressed="false">Table</button>
@@ -61,7 +74,7 @@
 
       <div class="party-status-msg hidden" id="partyStatusMsg" role="status"></div>
 
-      <div id="localBinderBar" class="hidden">
+      <div id="localBinderBar" class="hidden no-print">
         <div class="party-dropzone" id="localBinderDropzone">
           <div class="party-dropzone-text">
             <strong>Drop one or more <code>.5echar</code> files here</strong> to inspect your party side by side. No server or login needed.
@@ -75,7 +88,7 @@
         </div>
       </div>
 
-      <div class="campaign-join-banner hidden" id="campaignJoinBanner">
+      <div class="campaign-join-banner hidden no-print" id="campaignJoinBanner">
         <div class="campaign-join-info" id="campaignJoinInfo">Invited to join campaign.</div>
         <div class="campaign-join-actions">
           <input type="file" id="joinUploadFileInput" accept=".5echar,.json,application/json,text/plain" class="hidden" />

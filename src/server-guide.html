@@ -28,7 +28,7 @@
         </div>
       </div>
 
-      <nav class="guide-nav" aria-label="Guide Sections">
+      <nav class="guide-nav no-print" aria-label="Guide Sections">
         <a class="guide-nav-btn" href="#secOverview">How It Works</a>
         <a class="guide-nav-btn" href="#secDeploy">Deploy a Server</a>
         <a class="guide-nav-btn" href="#secRoles">Accounts &amp; Roles</a>
@@ -178,7 +178,7 @@ npm run dev</code></pre>
         <div class="guide-grid">
           <div class="guide-subcard">
             <h3>Built-in server quotas</h3>
-            <table class="guide-table">
+            <div class="guide-table-wrap"><table class="guide-table">
               <thead>
                 <tr>
                   <th>Limit</th>
@@ -194,12 +194,12 @@ npm run dev</code></pre>
                 <tr><td>Password reset link lifetime</td><td><code>24 hours</code> (single use)</td></tr>
                 <tr><td>Auth lockout threshold</td><td><code>10</code> failures / <code>15 min</code></td></tr>
               </tbody>
-            </table>
+            </table></div>
           </div>
 
           <div class="guide-subcard">
             <h3>Cloudflare free tier (Workers + D1)</h3>
-            <table class="guide-table">
+            <div class="guide-table-wrap"><table class="guide-table">
               <thead>
                 <tr>
                   <th>Resource</th>
@@ -214,7 +214,7 @@ npm run dev</code></pre>
                 <tr><td>D1 database storage</td><td><code>500 MB</code></td></tr>
                 <tr><td>Idle pausing</td><td>None (stays warm)</td></tr>
               </tbody>
-            </table>
+            </table></div>
             <p style="margin-top:8px;font-size:12px;">Even a dozen active groups playing on the same night use a small fraction of these daily caps. Check Cloudflare's docs for the latest tier numbers.</p>
           </div>
         </div>

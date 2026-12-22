@@ -46,7 +46,7 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-button, input, textarea {
+button, input, textarea, select {
   font-family: inherit;
   font-size: inherit;
   color: inherit;
@@ -54,6 +54,10 @@ button, input, textarea {
 
 input[type="text"],
 input[type="number"],
+input[type="password"],
+input[type="url"],
+input[type="search"],
+select,
 textarea {
   background: var(--bg-input);
   border: 1px solid var(--border);
@@ -62,11 +66,43 @@ textarea {
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
-input:focus,
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
 textarea:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.topbar :focus-visible,
+.dice-drawer-head :focus-visible,
+.status-modal-head :focus-visible {
+  outline-color: #f6e7c8;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 textarea {

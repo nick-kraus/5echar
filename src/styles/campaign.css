@@ -580,14 +580,6 @@ a.menu-item { text-decoration: none; }
   font-size: inherit;
   white-space: pre;
 }
-.guide-table-wrap {
-  width: 100%;
-  overflow-x: auto;
-}
-.guide-table-wrap .guide-table {
-  min-width: 560px;
-}
-
 /* Server Admin Overview */
 .admin-stats-grid {
   display: grid;
@@ -782,12 +774,22 @@ a.menu-item { text-decoration: none; }
 .campaign-delete-btn {
   margin-left: 8px;
 }
-.guide-screen p code,
-.guide-screen li code {
-  overflow-wrap: break-word;
-}
 .party-sort-btn.is-active {
   color: var(--accent);
+}
+.party-sort-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.party-sync-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.party-sync-meta.is-error {
+  color: var(--accent);
+  font-weight: 600;
 }
 .campaign-warn-note {
   font-size: 12px;

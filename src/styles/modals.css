@@ -217,7 +217,23 @@
   border-color: rgba(255, 255, 255, 0.25);
   color: var(--text-topbar);
 }
-.dice-drawer-head .btn:hover { background: rgba(255, 255, 255, 0.22); }
+.dice-drawer-head .btn:hover,
+.status-modal-head .btn:hover { background: rgba(255, 255, 255, 0.22); }
+.dice-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  color: #fff;
+  background: var(--success);
+}
+.dice-mode-pill.is-dis {
+  background: var(--accent);
+}
 .dice-drawer-body {
   padding: 10px 12px;
   display: flex;
@@ -524,7 +540,6 @@
   background: var(--bg-panel);
   border-color: var(--border);
   color: var(--accent);
-  outline: none;
 }
 .menu-item:disabled {
   opacity: 0.45;
@@ -583,6 +598,9 @@
 .status-strip,
 .modifiers-strip {
   display: flex;
+  width: 100%;
+  text-align: left;
+  font: inherit;
   background: var(--bg-input);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -702,7 +720,6 @@
 .mod-eff-display:focus-visible {
   background: var(--gold-soft);
   border-radius: 3px;
-  outline: none;
 }
 .mod-eff-display.hp-max-eff-display {
   flex: 1;
@@ -734,7 +751,6 @@ button.passive-circle:hover,
 button.passive-circle:focus-visible {
   border-color: var(--accent);
   background: var(--gold-soft);
-  outline: none;
 }
 
 .modifiers-modal-backdrop,
@@ -827,7 +843,7 @@ button.passive-circle:focus-visible {
   accent-color: var(--accent);
   cursor: pointer;
 }
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .mod-edit-head { display: none; }
   .mod-edit-row {
     grid-template-columns: 28px 1fr 1fr 28px;

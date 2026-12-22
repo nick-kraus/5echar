@@ -656,6 +656,12 @@ async function ensureGDriveAccessToken() {
   if (!state.gdriveAuthHydrated) await hydrateGDriveAuth();
   const auth = gdrive.getAuth();
   if (isGDriveTokenValid(auth)) return auth.accessToken;
+  const fromDb = await gdriveAuthStore.get(GDRIVE_AUTH_RECORD_KEY);
+  const fresh = fromDb ? parseGDriveAuthStorage(JSON.stringify(fromDb)) : null;
+  if (isGDriveTokenValid(fresh)) {
+    gdrive.saveAuth(fresh);
+    return fresh.accessToken;
+  }
   throw new Error('Google Drive session expired. Please reconnect.');
 }
 

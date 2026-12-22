@@ -5,15 +5,18 @@
   @page { size: letter portrait; margin: 0.25in; }
 
   html, body {
-    background: #fff !important;
-    color: #111 !important;
-    font-size: 8.5px !important;
-    line-height: 1.22 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    width: 8in !important;
+    background: #fff;
+    color: #111;
+    margin: 0;
+    padding: 0;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+  html:has(body.is-sheet-view),
+  body.is-sheet-view {
+    font-size: 8.5px !important;
+    line-height: 1.22 !important;
+    width: 8in !important;
   }
 
   .topbar,
@@ -25,12 +28,15 @@
     display: none !important;
   }
 
-  .sheet-container {
+  .sheet-container:not(.hidden) {
     width: 8in !important;
     max-width: 8in !important;
     margin: 0 !important;
     padding: 0 !important;
     display: block !important;
+  }
+  .sheet-container.hidden {
+    display: none !important;
   }
 
   .sheet-frame {
@@ -313,7 +319,7 @@
     height: 100% !important;
     min-height: 0 !important;
   }
-  #colSlot3 { display: none !important; }
+  #colSlot3:empty { display: none !important; }
 
   /* Classic Col 1 Ability Strip matching Inspiration -> Skills */
   #secCore { flex: 0 0 auto !important; }
@@ -480,7 +486,7 @@
     flex: 1 1 auto !important;
     white-space: normal !important;
     word-break: break-word !important;
-    overflow: hidden !important;
+    overflow: visible !important;
     font-size: 7.4pt !important;
     line-height: 1.28 !important;
     color: #111 !important;
@@ -551,9 +557,9 @@
     max-height: 2.6in !important;
   }
   .symbol-preview { max-height: 1.2in !important; }
-  .page2-appear-box { flex: 0 0 3.7in !important; }
-  .page2-allies-box { flex: 0 0 2.95in !important; }
-  .page2-treasure-box { flex: 0 0 2.8in !important; }
+  .page2-appear-box { flex: 0 1 auto !important; min-height: 3.2in !important; }
+  .page2-allies-box { flex: 0 1 auto !important; min-height: 2.6in !important; }
+  .page2-treasure-box { flex: 0 1 auto !important; min-height: 2.4in !important; }
 
   /* Page 3 Print Layout (Classic 3-col 0-2 | 3-5 | 6-9) */
   .spell-header-stats {
@@ -606,7 +612,7 @@
   .spell-slots-total input { border: none !important; border-bottom: 0.7pt solid #444 !important; border-radius: 0 !important; background: transparent !important; font-size: 7.5pt !important; width: 22px !important; color: #111 !important; }
   .slot-pip { width: 9px !important; height: 9px !important; border-color: #111 !important; border-radius: 2px !important; font-size: 6px !important; }
   .slot-pip.expended { background: #111 !important; color: #fff !important; }
-  .spell-block-body { overflow: hidden !important; padding: 3px 6px !important; gap: 0 !important; }
+  .spell-block-body { overflow: visible !important; padding: 3px 6px !important; gap: 0 !important; }
   .spell-row { border-bottom: 0.6pt solid #888 !important; height: 15px !important; padding: 0 !important; }
   .spell-name-btn { font-size: 7.4pt !important; color: #111 !important; padding: 0 !important; }
   .spell-name-btn.empty { color: transparent !important; }
@@ -680,5 +686,28 @@
   }
   .mod-eff-display.hp-max-eff-display { font-size: 9pt !important; }
   .mod-eff-display.ability-score-eff { font-size: 8.5pt !important; width: 26px !important; }
+
+  /* Readable print styles for Guide and Party Dashboard pages */
+  .guide-screen { padding: 0; max-width: none; }
+  .guide-card { border: none; box-shadow: none; padding: 0; background: #fff; }
+  .guide-nav { display: none !important; }
+  .guide-pre {
+    background: #f5f5f5;
+    color: #111;
+    border: 1px solid #999;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .guide-table-wrap { overflow: visible; }
+  .party-controls-bar,
+  #localBinderBar,
+  #campaignJoinBanner,
+  .party-account-bar,
+  .pc-actions,
+  .party-table-actions,
+  .party-table th:last-child,
+  .party-table td:last-child {
+    display: none !important;
+  }
 }
 
