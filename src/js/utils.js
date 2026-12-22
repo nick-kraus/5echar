@@ -52,10 +52,16 @@ function isTextEditingElement(el) {
   return Boolean(el.isContentEditable);
 }
 
+const SAFE_IMAGE_DATA_URL_RE = /^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i;
+const sanitizeImageDataUrl = raw => {
+  const s = String(raw || '').trim();
+  return SAFE_IMAGE_DATA_URL_RE.test(s) ? s : '';
+};
+
 const $ = id => document.getElementById(id);
 
 export {
   fmtMod, escHtml, deepClone,
   isPlainObject, toNum, toNullableNum, clampInt, makeUniqueId,
-  triggerBlobDownload, slugify, isTextEditingElement, $
+  triggerBlobDownload, slugify, isTextEditingElement, sanitizeImageDataUrl, $
 };

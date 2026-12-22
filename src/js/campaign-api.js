@@ -7,6 +7,8 @@ import { triggerBlobDownload } from './utils.js';
 import { createIdbKvStore } from './storage.js';
 
 const LOCAL_HANDOFF_TTL_MS = 5 * 60 * 1000;
+const TRUSTED_SERVERS_KEY = 'trustedServers';
+const MAX_TRUSTED_SERVERS = 50;
 const campaignStore = createIdbKvStore(CAMPAIGN_AUTH_DB_NAME, CAMPAIGN_AUTH_STORE, {
   version: CAMPAIGN_DB_VERSION,
   extraStores: [CAMPAIGN_HANDOFF_STORE]
@@ -25,6 +27,49 @@ async function saveStoredCampaignAuth(auth) {
 
 async function clearStoredCampaignAuth() {
   await campaignStore.del(CAMPAIGN_AUTH_RECORD_KEY);
+}
+
+async function getTrustedCampaignServers() {
+  const raw = await campaignStore.get(TRUSTED_SERVERS_KEY);
+  return Array.isArray(raw) ? raw.map(normalizeServerUrl).filter(Boolean) : [];
+}
+
+async function rememberTrustedCampaignServer(serverUrl) {
+  const normUrl = normalizeServerUrl(serverUrl);
+  if (!normUrl) return;
+  const existing = await getTrustedCampaignServers();
+  const next = [normUrl, ...existing.filter(u => u !== normUrl)].slice(0, MAX_TRUSTED_SERVERS);
+  await campaignStore.put(TRUSTED_SERVERS_KEY, next);
+}
+
+function describeActiveSession(auth) {
+  const roleLabel = auth.username ? `${auth.role.toUpperCase()} (${auth.username})` : auth.role.toUpperCase();
+  return `${roleLabel} session on ${auth.serverUrl}`;
+}
+
+async function confirmServerInviteConnect(serverUrl, { currentAuth = null } = {}) {
+  const normUrl = normalizeServerUrl(serverUrl);
+  if (!normUrl) return false;
+  const existing = currentAuth !== undefined && currentAuth !== null ? currentAuth : await getStoredCampaignAuth();
+  const trusted = await getTrustedCampaignServers();
+  const isTrusted = trusted.includes(normUrl) || (existing && existing.serverUrl === normUrl);
+  if (typeof confirm !== 'function') return true;
+  if (!isTrusted && existing) {
+    return confirm(`Connect to unrecognized campaign server:\n${normUrl}\n\nOnly continue if you trust the DM hosting this server. This will replace your current ${describeActiveSession(existing)}.`);
+  }
+  if (!isTrusted) {
+    return confirm(`Connect to campaign server:\n${normUrl}\n\nOnly continue if you trust the DM hosting this server.`);
+  }
+  if (existing) {
+    return confirm(`This invite link will replace your current ${describeActiveSession(existing)}. Continue?`);
+  }
+  return true;
+}
+
+async function confirmReplaceActiveSession(actionDesc, currentAuth = null) {
+  const existing = currentAuth !== undefined && currentAuth !== null ? currentAuth : await getStoredCampaignAuth();
+  if (!existing || typeof confirm !== 'function') return true;
+  return confirm(`${actionDesc} will sign you out of your current ${describeActiveSession(existing)}. Continue?`);
 }
 
 function purgeExpiredHandoffs(store, now) {
@@ -312,6 +357,7 @@ async function authenticateCampaignToken(serverUrl, token, { preferredCampaignId
     characterId: me.characterId || '',
     label: me.label || ''
   });
+  await rememberTrustedCampaignServer(normUrl);
   return { auth, me };
 }
 
@@ -365,6 +411,10 @@ export {
   getStoredCampaignAuth,
   saveStoredCampaignAuth,
   clearStoredCampaignAuth,
+  getTrustedCampaignServers,
+  rememberTrustedCampaignServer,
+  confirmServerInviteConnect,
+  confirmReplaceActiveSession,
   idbPutLocalTabHandoff,
   idbTakeLocalTabHandoff,
   campaignFetch,

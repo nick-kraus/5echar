@@ -154,6 +154,7 @@ function createIdbKvStore(dbName, storeName, { version = 1, extraStores = [] } =
           tx.oncomplete = () => resolve();
           tx.onerror = () => reject(tx.error);
         }
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
       });
     } finally {
       db.close();

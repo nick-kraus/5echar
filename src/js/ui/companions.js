@@ -211,6 +211,7 @@ function renderCompanions() {
       inputPlaceholder: '- **Bite:** Melee +4 to hit, **2d4+2 piercing**',
       viewClass: 'comp-traits-rendered',
       textareaClass: 'comp-traits-ta no-print',
+      escapeToBlur: true,
       isEditing: () => editingCompanionTraits.has(comp.id),
       setEditing: on => {
         if (on) editingCompanionTraits.add(comp.id);

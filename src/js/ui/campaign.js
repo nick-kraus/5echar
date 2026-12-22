@@ -5,7 +5,7 @@ import {
 import {
   getStoredCampaignAuth, saveStoredCampaignAuth, clearStoredCampaignAuth,
   idbTakeLocalTabHandoff, campaignFetch,
-  authenticateCampaignToken
+  authenticateCampaignToken, confirmServerInviteConnect
 } from '../campaign-api.js';
 import { $ } from '../utils.js';
 import { computeDerived } from '../derived.js';
@@ -31,6 +31,18 @@ async function setCampaignAuth(auth) {
   } else {
     campaignAuthCache = null;
     await clearStoredCampaignAuth();
+  }
+  campaignAuthHydrated = true;
+  updateCampaignHeaderUI();
+}
+
+async function clearCampaignAuthIfMatching(failedToken) {
+  const stored = await getStoredCampaignAuth();
+  if (!stored || !failedToken || stored.token === failedToken) {
+    await clearStoredCampaignAuth();
+    campaignAuthCache = null;
+  } else {
+    campaignAuthCache = stored;
   }
   campaignAuthHydrated = true;
   updateCampaignHeaderUI();
@@ -154,7 +166,7 @@ async function refreshServerPartyList(campaignId = '') {
     renderPartySwitcherBar();
   } catch (err) {
     if (err.status === 401) {
-      await setCampaignAuth(null);
+      await clearCampaignAuthIfMatching(auth.token);
       serverPartyList = [];
       renderPartySwitcherBar();
       showNotice('Campaign session expired or revoked. Sign in on Campaign Server.', 'warning');
@@ -187,6 +199,11 @@ async function openServerCharacter(charId) {
     );
     return true;
   } catch (err) {
+    if (err.status === 401) {
+      await clearCampaignAuthIfMatching(auth.token);
+      showNotice('Campaign session expired or revoked. Sign in on Campaign Server.', 'warning');
+      return false;
+    }
     showNotice(`Could not open character: ${err.message}`, 'error');
     return false;
   }
@@ -209,6 +226,9 @@ async function maybeHandleServerInviteHash() {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   } catch { /* ignore */ }
 
+  const confirmed = await confirmServerInviteConnect(invite.url);
+  if (!confirmed) return false;
+
   try {
     const { auth } = await authenticateCampaignToken(invite.url, invite.token, {
       preferredCampaignId: invite.campaignId,
@@ -219,9 +239,9 @@ async function maybeHandleServerInviteHash() {
     });
     const openCharId = invite.charId || (auth.role === 'player' ? auth.characterId : '');
     if (openCharId) {
-      const opened = await openServerCharacter(openCharId);
+      await openServerCharacter(openCharId);
       await refreshServerPartyList(auth.campaignId);
-      return opened;
+      return true;
     }
     const cParam = auth.campaignId ? `&c=${encodeURIComponent(auth.campaignId)}` : '';
     window.location.replace(`./party.html?mode=server${cParam}`);
@@ -275,8 +295,21 @@ async function restoreCampaignContextAfterSession(campaignId = '') {
 }
 
 async function saveCurrentCharacterToCampaign({ forceVersion = null } = {}) {
-  const auth = getCampaignAuth();
-  if (!auth || !state.character || !state.currentCampaignCharId) return false;
+  let auth = getCampaignAuth();
+  if (!auth) {
+    const fresh = await getStoredCampaignAuth();
+    if (fresh) {
+      campaignAuthCache = fresh;
+      campaignAuthHydrated = true;
+      updateCampaignHeaderUI();
+      auth = fresh;
+    }
+  }
+  if (!state.character || !state.currentCampaignCharId) return false;
+  if (!auth) {
+    showNotice('Not signed in to Campaign Server. Sign in on Campaign Server or use Menu → Download Copy.', 'warning');
+    return false;
+  }
   if (state.currentSheetReadOnly) {
     showNotice('This character is read-only. Use Menu → Download Copy to keep your own version.', 'warning');
     return false;
@@ -325,7 +358,7 @@ async function saveCurrentCharacterToCampaign({ forceVersion = null } = {}) {
       return false;
     }
     if (err.status === 401) {
-      await setCampaignAuth(null);
+      await clearCampaignAuthIfMatching(auth.token);
       showNotice('Campaign session expired or revoked. Use Download Copy or sign in on Campaign Server.', 'error');
       return false;
     }

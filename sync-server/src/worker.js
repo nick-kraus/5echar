@@ -12,6 +12,7 @@ const AUTH_MAX_FAILURES = 10;
 const MAX_CAMPAIGNS_PER_DM = 10;
 const MAX_CHARS_PER_CAMPAIGN = 25;
 const USERNAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,31}$/;
+const SAFE_IMAGE_DATA_URL_RE = /^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i;
 const RECOVERY_WORD_COUNT = 8;
 const DEFAULT_ALLOWED_ORIGINS = 'https://nick-kraus.github.io,http://localhost:8000';
 const VALID_VISIBILITIES = new Set(['full', 'summary', 'none']);
@@ -250,21 +251,41 @@ function requireCampaignManager(token, campaign) {
 
 async function recordAuthFailure(env, keys) {
   const now = Date.now();
-  for (const key of keys) {
-    const row = await env.DB.prepare(
-      `SELECT count, window_start, locked_until FROM auth_attempts WHERE key = ?`
-    ).bind(key).first();
-    if (!row || (now - (Number(row.window_start) || 0) > AUTH_WINDOW_MS && (Number(row.locked_until) || 0) <= now)) {
-      await env.DB.prepare(
-        `INSERT OR REPLACE INTO auth_attempts (key, count, window_start, locked_until) VALUES (?, 1, ?, 0)`
-      ).bind(key, now).run();
-    } else {
-      const nextCount = (Number(row.count) || 0) + 1;
-      const lockedUntil = nextCount >= AUTH_MAX_FAILURES ? now + AUTH_WINDOW_MS : 0;
-      await env.DB.prepare(
-        `UPDATE auth_attempts SET count = ?, locked_until = ? WHERE key = ?`
-      ).bind(nextCount, lockedUntil, key).run();
-    }
+  const lockUntil = now + AUTH_WINDOW_MS;
+  const stmts = keys.map(key =>
+    env.DB.prepare(
+      `INSERT INTO auth_attempts (key, count, window_start, locked_until)
+       VALUES (?, 1, ?, 0)
+       ON CONFLICT(key) DO UPDATE SET
+         count = CASE
+           WHEN (? - auth_attempts.window_start > ?) AND auth_attempts.locked_until <= ? THEN 1
+           ELSE auth_attempts.count + 1
+         END,
+         window_start = CASE
+           WHEN (? - auth_attempts.window_start > ?) AND auth_attempts.locked_until <= ? THEN ?
+           ELSE auth_attempts.window_start
+         END,
+         locked_until = CASE
+           WHEN (? - auth_attempts.window_start > ?) AND auth_attempts.locked_until <= ? THEN 0
+           WHEN (auth_attempts.count + 1) >= ? THEN ?
+           ELSE auth_attempts.locked_until
+         END`
+    ).bind(
+      key, now,
+      now, AUTH_WINDOW_MS, now,
+      now, AUTH_WINDOW_MS, now, now,
+      now, AUTH_WINDOW_MS, now, AUTH_MAX_FAILURES, lockUntil
+    )
+  );
+  stmts.push(
+    env.DB.prepare(
+      `DELETE FROM auth_attempts WHERE locked_until <= ? AND window_start < ?`
+    ).bind(now, now - AUTH_WINDOW_MS)
+  );
+  if (typeof env.DB.batch === 'function') {
+    await env.DB.batch(stmts);
+  } else {
+    for (const s of stmts) await s.run();
   }
 }
 
@@ -365,9 +386,8 @@ function extractSummary(payload, clientSummary = null) {
     || toNullableNum(sp.saveDcOverride) !== null
   );
 
-  const portraitRaw = typeof details.portrait === 'string' && details.portrait.startsWith('data:image/')
-    ? details.portrait
-    : '';
+  const rawPortraitStr = typeof details.portrait === 'string' ? details.portrait.trim() : '';
+  const portraitRaw = SAFE_IMAGE_DATA_URL_RE.test(rawPortraitStr) ? rawPortraitStr : '';
   const portrait = portraitRaw && portraitRaw.length <= MAX_PORTRAIT_CHARS ? portraitRaw : '';
 
   const pickInt = (key, fallback) => {
@@ -577,23 +597,32 @@ async function handlePublicAuth(ctx) {
     const passphrase = requirePassphrase(data.passphrase);
     const displayName = String(data.displayName || username).trim().slice(0, 80) || username;
 
-    // Atomic initialization lock prevents concurrent double-setup races.
-    const lockRes = await env.DB.prepare(
-      `INSERT OR IGNORE INTO server_meta (key, value) VALUES ('initialized', '1')`
-    ).run();
-    if (!lockRes?.meta?.changes) throw new ApiError('Server is already initialized.', 409);
-    await env.DB.prepare(
-      `INSERT OR REPLACE INTO server_meta (key, value) VALUES ('signups_enabled', '1')`
-    ).run();
-
     const { hashB64, saltB64 } = await hashNewPassphrase(passphrase);
     const recovery = await issueRecoveryCode();
     const userId = randomId('usr');
     const now = new Date().toISOString();
-    await env.DB.prepare(
-      `INSERT INTO users (id, username, display_name, password_hash, password_salt, recovery_code_hash, role, disabled_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'admin', NULL, ?)`
-    ).bind(userId, username, displayName, hashB64, saltB64, recovery.hash, now).run();
+
+    // Commit initialization flags and admin user atomically so concurrent setups or mid-flight errors cannot brick /api/setup.
+    const setupStmts = [
+      env.DB.prepare(`INSERT INTO server_meta (key, value) VALUES ('initialized', '1')`),
+      env.DB.prepare(`INSERT OR REPLACE INTO server_meta (key, value) VALUES ('signups_enabled', '1')`),
+      env.DB.prepare(
+        `INSERT INTO users (id, username, display_name, password_hash, password_salt, recovery_code_hash, role, disabled_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'admin', NULL, ?)`
+      ).bind(userId, username, displayName, hashB64, saltB64, recovery.hash, now)
+    ];
+    try {
+      if (typeof env.DB.batch === 'function') {
+        await env.DB.batch(setupStmts);
+      } else {
+        for (const s of setupStmts) await s.run();
+      }
+    } catch (err) {
+      if (/UNIQUE|PRIMARY KEY|CONSTRAINT/i.test(String(err?.message || ''))) {
+        throw new ApiError('Server is already initialized.', 409);
+      }
+      throw err;
+    }
 
     const user = { id: userId, username, display_name: displayName, role: 'admin', disabled_at: '', created_at: now };
     return issueSessionResponse(ctx, user, { status: 201, label: displayName, extra: { recoveryCode: recovery.code } });
@@ -746,9 +775,18 @@ async function handlePublicAuth(ctx) {
       if (!user) throw new ApiError('User not found.', 404);
 
       const { hashB64, saltB64 } = await hashNewPassphrase(passphrase);
+      const nextRecovery = await issueRecoveryCode();
+      const consume = await env.DB.prepare(
+        `UPDATE tokens SET revoked_at = ? WHERE id = ? AND role = 'reset' AND revoked_at IS NULL`
+      ).bind(new Date().toISOString(), resetRow.id).run();
+      if (!consume?.meta?.changes) {
+        await recordAuthFailure(env, [ipKey]);
+        throw new ApiError('Invalid or expired password reset link.', 401);
+      }
       await env.DB.prepare(
-        `UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?`
-      ).bind(hashB64, saltB64, user.id).run();
+        `UPDATE users SET password_hash = ?, password_salt = ?, recovery_code_hash = ? WHERE id = ?`
+      ).bind(hashB64, saltB64, nextRecovery.hash, user.id).run();
+      nextRecoveryCode = nextRecovery.code;
     }
 
     await revokeUserTokens(env, user.id);
@@ -1363,6 +1401,13 @@ const SCHEMA_STATEMENTS = [
   )`
 ];
 
+const KNOWN_MIGRATIONS = ['0001_init.sql', '0002_recovery_codes.sql'];
+const D1_MIGRATIONS_TABLE_DDL = `CREATE TABLE IF NOT EXISTS "d1_migrations"(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT UNIQUE,
+  applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+)`;
+
 const schemaReadyByDb = new WeakMap();
 
 async function ensureSchema(db) {
@@ -1370,12 +1415,31 @@ async function ensureSchema(db) {
   let promise = schemaReadyByDb.get(db);
   if (!promise) {
     promise = (async () => {
-      for (const sql of SCHEMA_STATEMENTS) {
-        await db.prepare(sql).run();
+      try {
+        const applied = await db.prepare(
+          `SELECT name FROM "d1_migrations" WHERE name = ?`
+        ).bind('0002_recovery_codes.sql').first();
+        if (applied) return;
+      } catch {
+        // d1_migrations table does not exist yet; proceed with full schema initialization.
+      }
+      const ddlStmts = [D1_MIGRATIONS_TABLE_DDL, ...SCHEMA_STATEMENTS].map(sql => db.prepare(sql));
+      if (typeof db.batch === 'function') {
+        await db.batch(ddlStmts);
+      } else {
+        for (const stmt of ddlStmts) await stmt.run();
       }
       const cols = await db.prepare('PRAGMA table_info(users)').all();
       if (!(cols?.results || []).some(c => c.name === 'recovery_code_hash')) {
         await db.prepare('ALTER TABLE users ADD COLUMN recovery_code_hash TEXT').run();
+      }
+      const seedStmts = KNOWN_MIGRATIONS.map(name =>
+        db.prepare(`INSERT OR IGNORE INTO "d1_migrations" (name) VALUES (?)`).bind(name)
+      );
+      if (typeof db.batch === 'function') {
+        await db.batch(seedStmts);
+      } else {
+        for (const stmt of seedStmts) await stmt.run();
       }
     })().catch(err => {
       schemaReadyByDb.delete(db);

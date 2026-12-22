@@ -1,9 +1,9 @@
-CREATE TABLE server_meta (
+CREATE TABLE IF NOT EXISTS server_meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   username TEXT NOT NULL UNIQUE COLLATE NOCASE,
   display_name TEXT NOT NULL DEFAULT '',
@@ -14,7 +14,7 @@ CREATE TABLE users (
   created_at TEXT NOT NULL
 );
 
-CREATE TABLE signup_codes (
+CREATE TABLE IF NOT EXISTS signup_codes (
   id TEXT PRIMARY KEY,
   code_hash TEXT NOT NULL UNIQUE,
   code_hint TEXT NOT NULL DEFAULT '',
@@ -26,7 +26,7 @@ CREATE TABLE signup_codes (
   revoked_at TEXT
 );
 
-CREATE TABLE campaigns (
+CREATE TABLE IF NOT EXISTS campaigns (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   owner_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
@@ -36,9 +36,9 @@ CREATE TABLE campaigns (
   updated_at TEXT NOT NULL
 );
 
-CREATE INDEX idx_campaigns_owner ON campaigns(owner_user_id);
+CREATE INDEX IF NOT EXISTS idx_campaigns_owner ON campaigns(owner_user_id);
 
-CREATE TABLE characters (
+CREATE TABLE IF NOT EXISTS characters (
   id TEXT PRIMARY KEY,
   campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -50,9 +50,9 @@ CREATE TABLE characters (
   updated_by TEXT NOT NULL DEFAULT ''
 );
 
-CREATE INDEX idx_characters_campaign ON characters(campaign_id);
+CREATE INDEX IF NOT EXISTS idx_characters_campaign ON characters(campaign_id);
 
-CREATE TABLE tokens (
+CREATE TABLE IF NOT EXISTS tokens (
   id TEXT PRIMARY KEY,
   token_hash TEXT NOT NULL UNIQUE,
   role TEXT NOT NULL CHECK (role IN ('admin', 'dm', 'player', 'join', 'viewer', 'reset')),
@@ -65,10 +65,10 @@ CREATE TABLE tokens (
   revoked_at TEXT
 );
 
-CREATE INDEX idx_tokens_hash ON tokens(token_hash);
-CREATE INDEX idx_tokens_user ON tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_tokens_hash ON tokens(token_hash);
+CREATE INDEX IF NOT EXISTS idx_tokens_user ON tokens(user_id);
 
-CREATE TABLE auth_attempts (
+CREATE TABLE IF NOT EXISTS auth_attempts (
   key TEXT PRIMARY KEY,
   count INTEGER NOT NULL DEFAULT 0,
   window_start INTEGER NOT NULL,

@@ -33,7 +33,7 @@ import {
   renderSpellSlotPips, refreshOpenSpellCastBars, updatePreparedSummaryUI,
   updateSpellFilterUI, renderPactMagicBar, updateDerivedDOM, renderAllSpellLevels,
   closeAllProfOverrides, closeHpHelper, closeAllInlineOverrides,
-  showSheetView, showStartScreen, renderMirrorDiv
+  showSheetView, showStartScreen, renderMirrorDiv, syncPrintMirrors
 } from './ui/sheet.js';
 import { renderCompanions } from './ui/companions.js';
 import { renderNotes, renderNotesPrintList } from './ui/notes-ui.js';
@@ -1390,11 +1390,18 @@ function bindImagesNavigationAndGlobalEvents(setFileMenuOpen) {
       else if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); performRedo(); }
     } else if (!mod && !e.altKey && !e.shiftKey && key === 'd') {
       if (!state.character || state.guideOpen || isTextEditingElement(document.activeElement)) return;
+      if ((document.activeElement?.tagName || '').toLowerCase() === 'select') return;
       e.preventDefault();
       const isOpen = !$('diceDrawer').classList.contains('hidden');
       setDiceDrawerOpen(!isOpen);
     } else if (!mod && !e.altKey && !e.shiftKey && key === 'm') {
       if (!state.character || state.guideOpen || isTextEditingElement(document.activeElement)) return;
+      if ((document.activeElement?.tagName || '').toLowerCase() === 'select') return;
+      const otherModalIds = [
+        'statusModalBackdrop', 'resourcesModalBackdrop', 'restModalBackdrop',
+        'shareModalBackdrop', 'dropboxModalBackdrop', 'gdriveModalBackdrop', 'conflictModalBackdrop'
+      ];
+      if (otherModalIds.some(id => { const el = $(id); return Boolean(el && !el.classList.contains('hidden')); })) return;
       e.preventDefault();
       const isOpen = !$('modifiersModalBackdrop').classList.contains('hidden');
       setModifiersModalOpen(!isOpen);

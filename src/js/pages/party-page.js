@@ -1,5 +1,5 @@
 import { APP_VERSION } from '../constants.js';
-import { $, escHtml, fmtMod } from '../utils.js';
+import { $, escHtml, fmtMod, toNum, toNullableNum, sanitizeImageDataUrl } from '../utils.js';
 import { computeDerived } from '../derived.js';
 import { parseAndLoadJsonText, serializeEnvelope } from '../model.js';
 import {
@@ -12,7 +12,7 @@ import {
   idbPutLocalTabHandoff, campaignFetch, copyTextToClipboard,
   bindTablistKeys, withBusy, setStatusMessage, setTabActive,
   authenticateCampaignToken, resolveCampaignCharRedirect,
-  signOutCampaignSession, runZipExportFlow
+  signOutCampaignSession, runZipExportFlow, confirmServerInviteConnect
 } from '../campaign-api.js';
 
 const SUPPORTS_FS_OPEN = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
@@ -28,6 +28,8 @@ let partyDisplay = 'cards'; // 'cards' | 'table'
 let partySortKey = 'name';
 let partySortDir = 'asc';
 let autoRefreshTimer = null;
+let campaignsFetchSeq = 0;
+let partyFetchSeq = 0;
 let lastSyncedAt = 0;
 let exportInFlight = false;
 let isLoading = true;
@@ -227,8 +229,11 @@ async function refreshCampaignsAndParty({ quiet = false } = {}) {
     render();
     return;
   }
+  const seq = ++campaignsFetchSeq;
+  const tokenUsed = auth.token;
   try {
-    const cmpRes = await campaignFetch(auth.serverUrl, '/api/campaigns', { token: auth.token });
+    const cmpRes = await campaignFetch(auth.serverUrl, '/api/campaigns', { token: tokenUsed });
+    if (seq !== campaignsFetchSeq || !auth || auth.token !== tokenUsed) return;
     campaigns = Array.isArray(cmpRes?.campaigns) ? cmpRes.campaigns : [];
     if (!selectedCampaignId || !campaigns.some(c => c.id === selectedCampaignId)) {
       selectedCampaignId = auth.campaignId && campaigns.some(c => c.id === auth.campaignId)
@@ -237,6 +242,7 @@ async function refreshCampaignsAndParty({ quiet = false } = {}) {
     }
     await refreshServerParty({ quiet });
   } catch (err) {
+    if (seq !== campaignsFetchSeq || !auth || auth.token !== tokenUsed) return;
     if (err.status === 401) {
       await clearSession('Campaign session expired or revoked. Sign in on the Campaign Server page.');
       return;
@@ -251,8 +257,12 @@ async function refreshServerParty({ quiet = false } = {}) {
     render();
     return;
   }
+  const seq = ++partyFetchSeq;
+  const targetCmp = selectedCampaignId;
+  const tokenUsed = auth.token;
   try {
-    const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(selectedCampaignId)}/characters`, { token: auth.token });
+    const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(targetCmp)}/characters`, { token: tokenUsed });
+    if (seq !== partyFetchSeq || !auth || auth.token !== tokenUsed || selectedCampaignId !== targetCmp) return;
     serverParty = Array.isArray(res?.characters) ? res.characters : [];
     lastSyncedAt = Date.now();
     if (res?.campaign) {
@@ -263,6 +273,7 @@ async function refreshServerParty({ quiet = false } = {}) {
     render();
     if (!quiet) setPartyStatus(`Synced ${serverParty.length} character(s).`, 'info');
   } catch (err) {
+    if (seq !== partyFetchSeq || !auth || auth.token !== tokenUsed || selectedCampaignId !== targetCmp) return;
     if (err.status === 401) {
       await clearSession('Campaign token expired or was revoked.');
       return;
@@ -405,16 +416,25 @@ function renderCards(items) {
 
   items.forEach(entry => {
     const s = entry.summary || {};
-    const hpPct = s.hpMax > 0 ? Math.min(100, Math.max(0, Math.round((s.hpCurrent / s.hpMax) * 100))) : 0;
+    const hpCur = Math.round(toNum(s.hpCurrent, 0));
+    const hpMax = Math.max(0, Math.round(toNum(s.hpMax, 0)));
+    const hpTmp = Math.max(0, Math.round(toNum(s.hpTemp, 0)));
+    const hpPct = hpMax > 0 ? Math.min(100, Math.max(0, Math.round((hpCur / hpMax) * 100))) : 0;
+    const ac = Math.round(toNum(s.ac, 10));
+    const pp = Math.round(toNum(s.passivePerception, 10));
+    const dcRaw = toNullableNum(s.spellSaveDc);
+    const dc = dcRaw !== null ? Math.round(dcRaw) : '—';
+    const init = Math.round(toNum(s.initiative, 0));
     const card = document.createElement('article');
-    card.className = `pc-card${s.hpMax > 0 && s.hpCurrent <= 0 ? ' is-down' : ''}`;
+    card.className = `pc-card${hpMax > 0 && hpCur <= 0 ? ' is-down' : ''}`;
 
     const head = document.createElement('div');
     head.className = 'pc-card-head';
-    if (s.portrait) {
+    const safePortrait = sanitizeImageDataUrl(s.portrait);
+    if (safePortrait) {
       const img = document.createElement('img');
       img.className = 'pc-avatar';
-      img.src = s.portrait;
+      img.src = safePortrait;
       img.alt = `${s.name || 'Character'} portrait`;
       head.appendChild(img);
     } else {
@@ -437,12 +457,12 @@ function renderCards(items) {
 
     const hpWrap = document.createElement('div');
     hpWrap.className = 'pc-hp-wrap';
-    hpWrap.innerHTML = `<div class="pc-hp-label"><span>HP</span><span>${s.hpCurrent ?? 0} / ${s.hpMax ?? 0}${s.hpTemp > 0 ? ` (+${s.hpTemp})` : ''}</span></div><div class="pc-hp-track"><div class="pc-hp-fill${hpPct <= 25 ? ' is-low' : hpPct <= 50 ? ' is-mid' : ''}" style="width:${hpPct}%"></div></div>`;
+    hpWrap.innerHTML = `<div class="pc-hp-label"><span>HP</span><span>${escHtml(String(hpCur))} / ${escHtml(String(hpMax))}${hpTmp > 0 ? ` (+${escHtml(String(hpTmp))})` : ''}</span></div><div class="pc-hp-track"><div class="pc-hp-fill${hpPct <= 25 ? ' is-low' : hpPct <= 50 ? ' is-mid' : ''}" style="width:${hpPct}%"></div></div>`;
     card.appendChild(hpWrap);
 
     const stats = document.createElement('div');
     stats.className = 'pc-stats';
-    stats.innerHTML = [['AC', s.ac ?? 10], ['PASSIVE', s.passivePerception ?? 10], ['SPELL DC', s.spellSaveDc ?? '—'], ['INIT', fmtMod(s.initiative ?? 0)]]
+    stats.innerHTML = [['AC', ac], ['PASSIVE', pp], ['SPELL DC', dc], ['INIT', fmtMod(init)]]
       .map(([lbl, val]) => `<div class="pc-stat-box"><div class="pc-stat-lbl">${lbl}</div><div class="pc-stat-val">${escHtml(String(val))}</div></div>`)
       .join('');
     card.appendChild(stats);
@@ -480,6 +500,14 @@ function renderTable(items) {
   const isMgr = partyMode === 'server' && isCampaignManagerRole(auth?.role);
   items.forEach(entry => {
     const s = entry.summary || {};
+    const hpCur = Math.round(toNum(s.hpCurrent, 0));
+    const hpMax = Math.max(0, Math.round(toNum(s.hpMax, 0)));
+    const hpTmp = Math.max(0, Math.round(toNum(s.hpTemp, 0)));
+    const ac = Math.round(toNum(s.ac, 10));
+    const pp = Math.round(toNum(s.passivePerception, 10));
+    const dcRaw = toNullableNum(s.spellSaveDc);
+    const dc = dcRaw !== null ? Math.round(dcRaw) : '—';
+    const init = Math.round(toNum(s.initiative, 0));
     const tr = document.createElement('tr');
     const statusParts = [];
     if (s.concentration) statusParts.push(`Conc: ${s.concentration}`);
@@ -488,11 +516,11 @@ function renderTable(items) {
     tr.innerHTML = `
       <td><strong>${escHtml(s.name || entry.name || 'Unnamed')}</strong><div style="font-size:10.5px;color:var(--text-muted);">${escHtml(s.classSummary || '')}</div></td>
       <td>${escHtml(s.playerName || '—')}</td>
-      <td class="num">${s.hpCurrent ?? 0} / ${s.hpMax ?? 0}${s.hpTemp > 0 ? `<div style="font-size:9.5px;color:var(--text-muted);">+${s.hpTemp} tmp</div>` : ''}</td>
-      <td class="num">${s.ac ?? 10}</td>
-      <td class="num">${s.passivePerception ?? 10}</td>
-      <td class="num">${s.spellSaveDc ?? '—'}</td>
-      <td class="num">${fmtMod(s.initiative ?? 0)}</td>
+      <td class="num">${escHtml(String(hpCur))} / ${escHtml(String(hpMax))}${hpTmp > 0 ? `<div style="font-size:9.5px;color:var(--text-muted);">+${escHtml(String(hpTmp))} tmp</div>` : ''}</td>
+      <td class="num">${escHtml(String(ac))}</td>
+      <td class="num">${escHtml(String(pp))}</td>
+      <td class="num">${escHtml(String(dc))}</td>
+      <td class="num">${escHtml(String(fmtMod(init)))}</td>
       <td>${escHtml(statusParts.join(' · ') || '—')}</td>
       <td><div class="party-table-actions"></div></td>
     `;
@@ -723,24 +751,29 @@ async function init() {
   const invite = decodeServerInviteFragment(hash);
   if (invite) {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-    try {
-      const { auth: nextAuth } = await authenticateCampaignToken(invite.url, invite.token, { preferredCampaignId: invite.campaignId });
-      auth = nextAuth;
-      const charRedirect = resolveCampaignCharRedirect(auth, invite.charId, window.location.href);
-      if (charRedirect) {
-        window.location.replace(charRedirect);
+    const confirmed = await confirmServerInviteConnect(invite.url);
+    if (!confirmed) {
+      setPartyStatus('Cancelled connecting to invite link.', 'info');
+    } else {
+      try {
+        const { auth: nextAuth } = await authenticateCampaignToken(invite.url, invite.token, { preferredCampaignId: invite.campaignId });
+        auth = nextAuth;
+        const charRedirect = resolveCampaignCharRedirect(auth, invite.charId, window.location.href);
+        if (charRedirect) {
+          window.location.replace(charRedirect);
+          return;
+        }
+        partyMode = 'server';
+        selectedCampaignId = auth.campaignId || '';
+        updateUrlQuery();
+        await refreshCampaignsAndParty({ quiet: true });
+        isLoading = false;
+        render();
+        syncAutoRefresh();
         return;
+      } catch (err) {
+        setPartyStatus(`Could not accept invite link: ${err.message}`, 'error');
       }
-      partyMode = 'server';
-      selectedCampaignId = auth.campaignId || '';
-      updateUrlQuery();
-      await refreshCampaignsAndParty({ quiet: true });
-      isLoading = false;
-      render();
-      syncAutoRefresh();
-      return;
-    } catch (err) {
-      setPartyStatus(`Could not accept invite link: ${err.message}`, 'error');
     }
   }
 

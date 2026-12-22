@@ -11,7 +11,8 @@ import {
   campaignFetch, formatBytes, copyTextToClipboard,
   bindTablistKeys, withBusy, setStatusMessage, setTabActive,
   authenticateCampaignToken, resolveCampaignCharRedirect,
-  signOutCampaignSession, runZipExportFlow
+  signOutCampaignSession, runZipExportFlow,
+  confirmServerInviteConnect, confirmReplaceActiveSession
 } from '../campaign-api.js';
 
 let auth = null;
@@ -34,6 +35,7 @@ let exportInFlight = false;
 let initialized = false;
 let checkedServerUrl = '';
 let lastServerUrl = '';
+let invitesFetchSeq = 0;
 
 const setStatus = (msg, type = 'info') => setStatusMessage($('serverStatusMsg'), msg, type);
 
@@ -276,10 +278,19 @@ async function refreshInvites() {
     renderInvites();
     return;
   }
+  const seq = ++invitesFetchSeq;
+  const targetCmp = selectedCampaignId;
+  const tokenUsed = auth.token;
   try {
-    const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(selectedCampaignId)}/invites`, { token: auth.token });
+    const res = await campaignFetch(auth.serverUrl, `/api/campaigns/${encodeURIComponent(targetCmp)}/invites`, { token: tokenUsed });
+    if (seq !== invitesFetchSeq || !auth || auth.token !== tokenUsed || selectedCampaignId !== targetCmp) return;
     invites = Array.isArray(res?.invites) ? res.invites : [];
-  } catch {
+  } catch (err) {
+    if (seq !== invitesFetchSeq || !auth || auth.token !== tokenUsed || selectedCampaignId !== targetCmp) return;
+    if (err.status === 401) {
+      await clearSession('Session expired or revoked. Sign in again.');
+      return;
+    }
     invites = [];
   }
   renderInvites();
@@ -336,6 +347,11 @@ async function patchSelectedCampaign(body, successMsg = '') {
     await refreshAll({ quiet: true });
     if (successMsg) setStatus(successMsg, 'info');
   } catch (err) {
+    if (err.status === 401) {
+      await clearSession('Session expired or revoked. Sign in again.');
+      return;
+    }
+    renderCampaignControls();
     setStatus(`Update failed: ${err.message}`, 'error');
   }
 }
@@ -929,8 +945,9 @@ function bindEvents() {
       resetPassVisibility($('resetModeLink'));
       resetExpanded = false;
       await finishAccountAuth(url, res, {
+        captureRecovery: true,
         allowDisabled: true,
-        disabledMsg: 'Passphrase updated, but this account is disabled.'
+        disabledMsg: 'Passphrase updated, but this account is disabled. Save your new recovery code above.'
       });
     } catch (err) {
       setStatus(`Reset failed: ${err.message}`, 'error');
@@ -965,6 +982,11 @@ function bindEvents() {
       await refreshOverview({ quiet: true });
       setStatus(e.target.checked ? 'New DM signups enabled.' : 'New DM signups paused.', 'info');
     } catch (err) {
+      if (err.status === 401) {
+        await clearSession('Admin session expired or revoked. Sign in again.');
+        return;
+      }
+      renderUsers();
       setStatus(`Could not update signup setting: ${err.message}`, 'error');
     }
   });
@@ -1054,6 +1076,8 @@ function bindEvents() {
 
 async function initHashLink(decoded, { signupsEnabled, nextAuthTab, expandReset, msg, focusEl }) {
   window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  const confirmed = await confirmReplaceActiveSession('Opening this link');
+  if (!confirmed) return false;
   await clearStoredCampaignAuth();
   auth = null;
   lastHealth = signupsEnabled ? { ok: true, initialized: true, signupsEnabled: true } : { ok: true, initialized: true };
@@ -1066,6 +1090,7 @@ async function initHashLink(decoded, { signupsEnabled, nextAuthTab, expandReset,
   initialized = true;
   render();
   focusEl?.focus();
+  return true;
 }
 
 async function init() {
@@ -1077,37 +1102,48 @@ async function init() {
 
   const signup = decodeServerSignupFragment(hash);
   if (signup) {
-    $('campaignRegCodeInput').value = signup.code;
-    await initHashLink(signup, {
+    const accepted = await initHashLink(signup, {
       signupsEnabled: true,
       nextAuthTab: 'register',
       expandReset: false,
       msg: 'Signup code loaded. Choose a username and passphrase to create your DM account.',
       focusEl: $('campaignRegUserInput')
     });
-    return;
+    if (accepted) {
+      $('campaignRegCodeInput').value = signup.code;
+      return;
+    }
+    setStatus('Cancelled opening link.', 'info');
   }
 
   const reset = decodePasswordResetFragment(hash);
   if (reset) {
-    resetMethod = 'link';
-    $('campaignResetTokenInput').value = reset.token;
-    await initHashLink(reset, {
+    const accepted = await initHashLink(reset, {
       signupsEnabled: false,
       nextAuthTab: 'login',
       expandReset: true,
       msg: `Enter a new passphrase (8+ characters)${reset.username ? ` for ${reset.username}` : ''}.`,
       focusEl: $('campaignResetPassInput')
     });
-    return;
+    if (accepted) {
+      resetMethod = 'link';
+      $('campaignResetTokenInput').value = reset.token;
+      render();
+      return;
+    }
+    setStatus('Cancelled opening link.', 'info');
   }
 
   const invite = decodeServerInviteFragment(hash);
   if (invite) {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-    initialized = true;
-    await connectWithToken(invite.url, invite.token, { preferredCampaignId: invite.campaignId, openCharId: invite.charId });
-    return;
+    const confirmed = await confirmServerInviteConnect(invite.url);
+    if (confirmed) {
+      initialized = true;
+      await connectWithToken(invite.url, invite.token, { preferredCampaignId: invite.campaignId, openCharId: invite.charId });
+      return;
+    }
+    setStatus('Cancelled connecting to invite link.', 'info');
   }
 
   activeTab = hash === '#users' ? 'users' : hash === '#campaigns' ? 'campaigns' : 'overview';

@@ -70,7 +70,15 @@ function createClickToEditMarkdown({
     view.classList.remove('hidden');
   };
 
+  let pointerInitiated = false;
+  if (focusOpen) {
+    view.addEventListener('pointerdown', () => {
+      pointerInitiated = true;
+      setTimeout(() => { pointerInitiated = false; }, 0);
+    });
+  }
   view.addEventListener('click', e => {
+    pointerInitiated = false;
     if (e.target && e.target.closest) {
       if (e.target.closest('a')) return;
       const wikiBtn = e.target.closest('.md-wikilink');
@@ -101,7 +109,7 @@ function createClickToEditMarkdown({
     }
     openEdit();
   });
-  if (focusOpen) view.addEventListener('focus', openEdit);
+  if (focusOpen) view.addEventListener('focus', () => { if (!pointerInitiated) openEdit(); });
   ta.addEventListener('input', () => {
     setValue(ta.value);
     if (onInput) onInput(ta.value);
@@ -433,7 +441,13 @@ function initMarkdownFields() {
       renderLive(target, lines[target].length);
     };
 
+    let pointerInitiated = false;
+    div.addEventListener('pointerdown', () => {
+      pointerInitiated = true;
+      setTimeout(() => { pointerInitiated = false; }, 0);
+    });
     div.addEventListener('click', e => {
+      pointerInitiated = false;
       if (e.target && e.target.closest) {
         if (e.target.closest('a')) return;
         const wikiBtn = e.target.closest('.md-wikilink');
@@ -463,7 +477,7 @@ function initMarkdownFields() {
         : Math.max(0, rawLines.length - 1);
       openEditor(targetLine);
     });
-    div.addEventListener('focus', () => openEditor(0));
+    div.addEventListener('focus', () => { if (!pointerInitiated) openEditor(0); });
   });
 }
 
@@ -821,6 +835,7 @@ function renderSpellLevel(lvl, focusNewIdx = null) {
 
     const row = document.createElement('div');
     row.className = `spell-row${isMatch ? '' : ' is-filtered-out'}`;
+    let drawerEl = null;
 
     if (lvl > 0) {
       const prep = document.createElement('button');
@@ -837,6 +852,7 @@ function renderSpellLevel(lvl, focusNewIdx = null) {
         if (spellFilterState.mode === 'prepared') {
           const nowMatch = matchesSpellFilter(sp, lvl, spellFilterState);
           row.classList.toggle('is-filtered-out', !nowMatch);
+          if (drawerEl) drawerEl.classList.toggle('is-filtered-out', !nowMatch);
           updateSpellFilterUI();
         }
         setDirty(true, undefined, { immediate: true });
@@ -919,7 +935,9 @@ function renderSpellLevel(lvl, focusNewIdx = null) {
     container.appendChild(row);
 
     if (isExpanded) {
-      container.appendChild(buildSpellDetailDrawer({ lvl, idx, rowKey, sp, nameBtn, syncBadges, toggleExpand, focusNewIdx }));
+      drawerEl = buildSpellDetailDrawer({ lvl, idx, rowKey, sp, nameBtn, syncBadges, toggleExpand, focusNewIdx });
+      drawerEl.classList.toggle('is-filtered-out', !isMatch);
+      container.appendChild(drawerEl);
     }
   });
 }

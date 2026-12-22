@@ -1,10 +1,10 @@
 import {
   ABILITIES, HISTORY_DEBOUNCE_MS, SESSION_KEY, LAYOUT_MAP
 } from '../constants.js';
-import { $, toNum } from '../utils.js';
+import { $, toNum, sanitizeImageDataUrl } from '../utils.js';
 import { buildSessionSnapshot, idbDeleteHandle } from '../storage.js';
 import {
-  state, history, closeLiveEditors, expandedSpells
+  state, history, closeLiveEditors, expandedSpells, editingCompanionTraits
 } from '../state.js';
 import { populateSheetInputs, closeAllInlineOverrides, resetSpellUiState } from './sheet.js';
 import { resetInventoryUiState } from './inventory-ui.js';
@@ -56,6 +56,7 @@ function resetTransientUiState() {
   cancelHistoryTimer();
   resetSpellUiState();
   resetInventoryUiState();
+  editingCompanionTraits.clear();
 }
 
 function updateUndoRedoButtons() {
@@ -270,14 +271,14 @@ function setActivePage(pageNum) {
 }
 
 function renderDetailImages() {
-  const portrait = state.character.details.portrait || '';
+  const portrait = sanitizeImageDataUrl(state.character.details.portrait);
   const pImg = $('portraitImg');
   if (portrait) pImg.src = portrait;
   else pImg.removeAttribute('src');
   pImg.classList.toggle('hidden', !portrait);
   $('btnRemovePortrait').classList.toggle('hidden', !portrait);
 
-  const symbol = state.character.details.organizationSymbol || '';
+  const symbol = sanitizeImageDataUrl(state.character.details.organizationSymbol);
   const sImg = $('symbolImg');
   if (symbol) sImg.src = symbol;
   else sImg.removeAttribute('src');

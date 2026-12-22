@@ -8,7 +8,8 @@
     "build": "node scripts/build.mjs",
     "test": "node tests/verify.mjs",
     "test:build": "node tests/verify-build.mjs",
-    "deploy": "npx --yes wrangler d1 migrations apply DB --remote && npx --yes wrangler deploy"
+    "test:server": "node --test sync-server/test/worker.test.mjs",
+    "deploy": "npx --yes wrangler@4 d1 migrations apply DB --remote && npx --yes wrangler@4 deploy"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

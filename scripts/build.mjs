@@ -33,7 +33,7 @@ function minifyHtml(html) {
     return token(idx);
   });
   out = out.replace(/<!--[\s\S]*?-->/g, '');
-  out = out.replace(/>\s+</g, '><');
+  out = out.replace(/>\s*\r?\n\s*</g, '><');
   out = out.replace(/[ \t\r\n]{2,}/g, ' ');
   out = out.trim();
   out = out.replace(/\u0000PRESERVE_(\d+)\u0000/g, (_, idx) => preserved[Number(idx)]);

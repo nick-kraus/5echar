@@ -2568,4 +2568,41 @@ await test('Phase 0 bug regressions: omitted spellcasting, Dropbox state shadowi
   assert.ok(sheetSrc.includes('cb.dataset.taskLine') && !sheetSrc.includes('cb.dataset.taskIndex'));
 });
 
+await test('Wave 1 security and bug regressions: image sanitization, Party View escaping, and syncPrintMirrors import', () => {
+  const validPng = 'data:image/png;base64,iVBORw0KGgo=';
+  const validJpg = 'data:image/jpeg;base64,/9j/4AAQ=';
+  const validWebp = 'data:image/webp;base64,UklGRg==';
+  const validGif = 'data:image/gif;base64,R0lGODlh';
+  for (const url of [validPng, validJpg, validWebp, validGif]) {
+    assert.equal(api.sanitizeImageDataUrl(url), url);
+  }
+  for (const bad of [
+    'https://evil.example/tracker.png',
+    'javascript:alert(1)',
+    'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+    'data:image/png,not-base64'
+  ]) {
+    assert.equal(api.sanitizeImageDataUrl(bad), '');
+  }
+
+  const char = api.createDefaultCharacter({ name: 'Portrait Test' });
+  char.details.portrait = 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=';
+  assert.equal(api.buildCharacterPartySummary(char, api.computeDerived(char)).portrait, '');
+  char.details.portrait = 'https://evil.example/tracker.png';
+  assert.equal(api.buildCharacterPartySummary(char, api.computeDerived(char)).portrait, '');
+  char.details.portrait = validPng;
+  assert.equal(api.buildCharacterPartySummary(char, api.computeDerived(char)).portrait, validPng);
+
+  const mainSrc = fs.readFileSync(path.join(rootDir, 'src', 'js', 'main.js'), 'utf8');
+  const sheetImport = mainSrc.match(/import\s+\{[^}]*\bsyncPrintMirrors\b[^}]*\}\s+from\s+'\.\/ui\/sheet\.js';/);
+  assert.ok(sheetImport, 'main.js must import syncPrintMirrors from ./ui/sheet.js');
+
+  const partySrc = fs.readFileSync(path.join(rootDir, 'src', 'js', 'pages', 'party-page.js'), 'utf8');
+  assert.ok(!partySrc.includes('${s.hpCurrent'), 'party-page.js must not interpolate raw s.hpCurrent into innerHTML');
+  assert.ok(!partySrc.includes('${s.hpMax'), 'party-page.js must not interpolate raw s.hpMax into innerHTML');
+  assert.ok(!partySrc.includes('${s.ac'), 'party-page.js must not interpolate raw s.ac into innerHTML');
+  assert.ok(!partySrc.includes('${fmtMod('), 'party-page.js must not interpolate raw fmtMod() into innerHTML');
+  assert.ok(partySrc.includes('sanitizeImageDataUrl(s.portrait)'), 'party-page.js must sanitize portrait data URLs');
+});
+
 console.log(`\nAll ${passed} tests passed.`);

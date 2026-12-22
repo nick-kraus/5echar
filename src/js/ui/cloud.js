@@ -18,19 +18,31 @@ import {
   rememberAndFocusModal, restoreModalFocus
 } from './core.js';
 import { buildSerializedJson, applyLoadedJson, maybeRestoreSession } from './file-io.js';
+import { renderPartySwitcherBar, renderReadOnlyBanner } from './campaign.js';
 
 const dropboxAuthStore = createIdbKvStore(DROPBOX_AUTH_DB_NAME, DROPBOX_AUTH_STORE);
 const gdriveAuthStore = createIdbKvStore(GDRIVE_AUTH_DB_NAME, GDRIVE_AUTH_STORE);
 
-async function cloudFetchOrThrow(url, options, errorPrefix) {
-  const res = await fetch(url, options);
-  if (!res.ok) {
-    const text = await res.text();
-    const err = new Error(`${errorPrefix} (${res.status}): ${text}`);
-    err.status = res.status;
+async function cloudFetchOrThrow(url, options, errorPrefix, timeoutMs = 20000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    if (!res.ok) {
+      const text = await res.text();
+      const err = new Error(`${errorPrefix} (${res.status}): ${text}`);
+      err.status = res.status;
+      throw err;
+    }
+    return res;
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error(`${errorPrefix}: request timed out.`);
+    }
     throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  return res;
 }
 
 function isAuthExpiredError(err, pattern) {
@@ -237,6 +249,12 @@ function createCloudProvider(cfg) {
       state.currentFileHandle = null;
       if (state.sessionTabId) idbDeleteHandle(state.sessionTabId);
       cfg.applySavedLink(saved);
+      state.currentCampaignCharId = '';
+      state.currentCampaignId = '';
+      state.currentCampaignVersion = 0;
+      state.currentSheetReadOnly = false;
+      renderPartySwitcherBar();
+      renderReadOnlyBanner();
       state.currentFileName = saved.fileName;
       state.currentFileLastModified = saved.modMs;
       state.preservedEnvelope = envelope;
@@ -310,14 +328,34 @@ async function exchangeDropboxCode({ code, codeVerifier, redirectUri }) {
 }
 
 async function refreshDropboxToken(refreshToken) {
-  const res = await fetch('https://api.dropboxapi.com/oauth2/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'refresh_token', refresh_token: refreshToken, client_id: DROPBOX_APP_KEY
-    }).toString()
-  });
-  if (!res.ok) throw new Error('Dropbox session expired. Please connect again.');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  let res;
+  try {
+    res = await fetch('https://api.dropboxapi.com/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token', refresh_token: refreshToken, client_id: DROPBOX_APP_KEY
+      }).toString(),
+      signal: controller.signal
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Dropbox token refresh timed out. Please try again.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!res.ok) {
+    if (res.status === 400 || res.status === 401) {
+      throw new Error('Dropbox session expired. Please connect again.');
+    }
+    const err = new Error(`Dropbox temporarily unavailable (HTTP ${res.status}). Please try again.`);
+    err.status = res.status;
+    throw err;
+  }
   const data = await res.json();
   const prev = dropbox.getAuth() || {};
   const next = {

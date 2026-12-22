@@ -23,6 +23,10 @@ function createMockD1({ migrations = migrationSqls } = {}) {
   return {
     prepare(sql) {
       let args = [];
+      const execRun = () => {
+        const info = db.prepare(sql).run(...args);
+        return { success: true, meta: { changes: Number(info.changes || 0) } };
+      };
       const stmt = {
         bind(...params) {
           args = params;
@@ -37,11 +41,22 @@ function createMockD1({ migrations = migrationSqls } = {}) {
           return { results, success: true };
         },
         async run() {
-          const info = db.prepare(sql).run(...args);
-          return { success: true, meta: { changes: Number(info.changes || 0) } };
-        }
+          return execRun();
+        },
+        _execRun: execRun
       };
       return stmt;
+    },
+    async batch(stmts) {
+      db.exec('BEGIN');
+      try {
+        const out = stmts.map(s => s._execRun());
+        db.exec('COMMIT');
+        return out;
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
     }
   };
 }
@@ -495,4 +510,110 @@ test('auto-initializes schema on empty D1 and upgrades 0001-only DB without manu
   });
   assert.equal(reset.status, 200);
   assert.equal(reset.json.recoveryCode.split('-').length, 8);
+});
+
+test('Wave 1 security: d1_migrations seeding, atomic setup/reset races, rate-limit pruning, and portrait sanitization', async () => {
+  // 1. ensureSchema seeds d1_migrations and re-applying 0001_init.sql succeeds safely
+  const emptyDb = createMockD1({ migrations: [] });
+  const emptyEnv = { DB: emptyDb, ALLOWED_ORIGINS: 'https://nick-kraus.github.io,http://localhost:8000' };
+  assert.equal((await req(emptyEnv, 'GET', '/api/health')).status, 200);
+  const migRows = await emptyDb.prepare(`SELECT name FROM "d1_migrations" ORDER BY name`).all();
+  assert.deepEqual(migRows.results.map(r => r.name), ['0001_init.sql', '0002_recovery_codes.sql']);
+  for (const stmt of migrationSqls[0].split(';').map(s => s.trim()).filter(Boolean)) {
+    await emptyDb.prepare(stmt).run();
+  }
+
+  // 2. Concurrent POST /api/setup yields exactly one 201 and one 409, with a single admin user
+  const [s1, s2] = await Promise.all([
+    req(emptyEnv, 'POST', '/api/setup', { body: { username: 'admin1', passphrase: 'setup-password-111' } }),
+    req(emptyEnv, 'POST', '/api/setup', { body: { username: 'admin2', passphrase: 'setup-password-222' } })
+  ]);
+  assert.deepEqual([s1.status, s2.status].sort((a, b) => a - b), [201, 409]);
+  const adminWinner = s1.status === 201 ? s1 : s2;
+  const userCountRow = await emptyDb.prepare(`SELECT COUNT(*) AS c FROM users`).first();
+  assert.equal(userCountRow.c, 1);
+  const adminToken = adminWinner.json.token;
+
+  // 3. Create DM and test admin reset-link recovery rotation + concurrent reuse rejection
+  const sc = await req(emptyEnv, 'POST', '/api/admin/signup-codes', {
+    token: adminToken,
+    body: { label: 'Race DM', maxUses: 1 }
+  });
+  const dmReg = await req(emptyEnv, 'POST', '/api/auth/register', {
+    body: { username: 'race_dm', passphrase: 'dm-password-111', signupCode: sc.json.signupCode.code }
+  });
+  assert.equal(dmReg.status, 201);
+  const oldRec = dmReg.json.recoveryCode;
+  const dmId = dmReg.json.user.id;
+
+  const issued = await req(emptyEnv, 'POST', `/api/admin/users/${dmId}/reset-token`, { token: adminToken });
+  assert.equal(issued.status, 201);
+  const resetTok = issued.json.reset.token;
+
+  const [r1, r2] = await Promise.all([
+    req(emptyEnv, 'POST', '/api/auth/reset', { body: { token: resetTok, passphrase: 'dm-password-222' } }),
+    req(emptyEnv, 'POST', '/api/auth/reset', { body: { token: resetTok, passphrase: 'dm-password-333' } })
+  ]);
+  assert.deepEqual([r1.status, r2.status].sort((a, b) => a - b), [200, 401]);
+  const resetWinner = r1.status === 200 ? r1 : r2;
+  const winnerPass = r1.status === 200 ? 'dm-password-222' : 'dm-password-333';
+  const rotatedRec = resetWinner.json.recoveryCode;
+  assert.equal(rotatedRec.split('-').length, 8);
+  assert.notEqual(rotatedRec, oldRec);
+  assert.equal((await req(emptyEnv, 'POST', '/api/auth/reset', {
+    body: { username: 'race_dm', recoveryCode: oldRec, passphrase: 'dm-password-444' }
+  })).status, 401);
+  assert.equal((await req(emptyEnv, 'POST', '/api/auth/reset', {
+    body: { username: 'race_dm', recoveryCode: rotatedRec, passphrase: 'dm-password-444' }
+  })).status, 200);
+  assert.equal((await req(emptyEnv, 'POST', '/api/auth/login', {
+    body: { username: 'race_dm', passphrase: winnerPass }
+  })).status, 401);
+
+  // 4. recordAuthFailure locks out after 10 failures and prunes expired rows
+  const staleTime = Date.now() - (20 * 60 * 1000);
+  await emptyDb.prepare(
+    `INSERT INTO auth_attempts (key, count, window_start, locked_until) VALUES ('ip:stale-test', 3, ?, 0)`
+  ).bind(staleTime).run();
+  for (let i = 0; i < 10; i++) {
+    const bad = await req(emptyEnv, 'POST', '/api/auth/login', {
+      ip: '198.51.100.42',
+      body: { username: 'lockout_user', passphrase: 'wrong-password' }
+    });
+    assert.equal(bad.status, 401);
+  }
+  const locked = await req(emptyEnv, 'POST', '/api/auth/login', {
+    ip: '198.51.100.42',
+    body: { username: 'lockout_user', passphrase: 'dm-password-444' }
+  });
+  assert.equal(locked.status, 429);
+  const staleCheck = await emptyDb.prepare(`SELECT key FROM auth_attempts WHERE key = 'ip:stale-test'`).first();
+  assert.equal(staleCheck, null);
+
+  // 5. extractSummary strips https:// and SVG portraits while preserving PNG base64 data URLs
+  const cmpId = (await req(emptyEnv, 'POST', '/api/campaigns', {
+    token: adminToken,
+    body: { name: 'Sanitize Test' }
+  })).json.campaign.id;
+  const withBadPortrait = env => {
+    const p = sampleEnvelope('Hero', 'P');
+    p.character.details = { portrait: env };
+    return p;
+  };
+  const cHttps = await req(emptyEnv, 'POST', `/api/campaigns/${cmpId}/characters`, {
+    token: adminToken,
+    body: { payload: withBadPortrait('https://evil.example/track.png') }
+  });
+  assert.equal(cHttps.json.character.summary.portrait, '');
+  const cSvg = await req(emptyEnv, 'POST', `/api/campaigns/${cmpId}/characters`, {
+    token: adminToken,
+    body: { payload: withBadPortrait('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=') }
+  });
+  assert.equal(cSvg.json.character.summary.portrait, '');
+  const validPng = 'data:image/png;base64,iVBORw0KGgo=';
+  const cPng = await req(emptyEnv, 'POST', `/api/campaigns/${cmpId}/characters`, {
+    token: adminToken,
+    body: { payload: withBadPortrait(validPng) }
+  });
+  assert.equal(cPng.json.character.summary.portrait, validPng);
 });

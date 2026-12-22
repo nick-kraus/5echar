@@ -3,6 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: ["main"]
+  pull_request:
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -33,6 +35,9 @@ jobs:
       - name: Run unit and static tests
         run: npm test
 
+      - name: Run sync-server tests
+        run: npm run test:server
+
       - name: Build dist/ and offline 5echar.html
         run: npm run build
 
@@ -40,11 +45,13 @@ jobs:
         run: npm run test:build
 
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
         with:
           path: dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

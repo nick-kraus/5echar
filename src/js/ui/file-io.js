@@ -118,6 +118,7 @@ async function maybeRestoreSession() {
       if (handle) {
         state.currentFileHandle = handle;
         updateFileBadge();
+        persistSessionNow();
         await checkHandleForUpdates(handle, saved.fileLastModified, saved.isDirty, false);
       }
     }
@@ -144,8 +145,9 @@ function downloadJsonCopy() {
 
   triggerBlobDownload(new Blob([jsonText], { type: 'application/json;charset=utf-8' }), suggestedName);
 
-  // If no local or cloud file is linked, treat Download as satisfying the save state
-  if (!state.currentFileHandle && !state.currentDropboxPath && !state.currentGDriveFileId) {
+  // If no local, cloud, or editable campaign link is active, treat Download as satisfying the save state
+  const hasEditableCampaignLink = Boolean(state.currentCampaignCharId && !state.currentSheetReadOnly);
+  if (!state.currentFileHandle && !state.currentDropboxPath && !state.currentGDriveFileId && !hasEditableCampaignLink) {
     flushHistoryCommit();
     history.markSaved(state.character);
     const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

@@ -1,5 +1,5 @@
 import { PUBLIC_SHARE_URL } from './constants.js';
-import { isPlainObject, toNum } from './utils.js';
+import { isPlainObject, toNum, sanitizeImageDataUrl } from './utils.js';
 import { bytesToBase64Url, base64UrlToBytes } from './share.js';
 import { buildZipBytes, makeSafeArchiveSlug } from './notes.js';
 
@@ -239,9 +239,7 @@ function buildCharacterPartySummary(character, derived = null) {
     || (sp.saveDcOverride !== null && sp.saveDcOverride !== undefined && sp.saveDcOverride !== '')
   );
 
-  const portraitRaw = typeof details.portrait === 'string' && details.portrait.startsWith('data:image/')
-    ? details.portrait
-    : '';
+  const portraitRaw = sanitizeImageDataUrl(details.portrait);
   const portrait = portraitRaw && portraitRaw.length <= MAX_SUMMARY_PORTRAIT_CHARS ? portraitRaw : '';
 
   return {
