@@ -408,7 +408,20 @@ function showStartError(message) {
    5. RESPONSIVE EQUAL-HEIGHT LAYOUT ENGINE (WIDE / CLASSIC / PORTRAIT / MOBILE)
    ----------------------------------------------------------------------- */
 
+const LAYOUT_MEDIA_QUERIES = [
+  '(max-width: 639px)',
+  '(max-width: 899px)',
+  '(min-width: 1200px) and (min-aspect-ratio: 6/5)',
+  '(orientation: portrait)'
+];
+
 function detectLayoutMode() {
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    if (window.matchMedia('(max-width: 639px)').matches) return 'mobile';
+    if (window.matchMedia('(min-width: 1200px) and (min-aspect-ratio: 6/5)').matches) return 'wide';
+    if (window.matchMedia('(max-width: 899px)').matches || window.innerHeight > window.innerWidth) return 'portrait';
+    return 'classic';
+  }
   const w = window.innerWidth;
   const h = window.innerHeight;
   if (w < 640) return 'mobile';
@@ -479,7 +492,7 @@ export {
   ensureSessionTabId, persistSessionNow, scheduleSessionPersist, clearSessionState,
   openGuideView, closeGuideView, setActivePage, renderDetailImages, compressImageFile,
   updateFileBadge, setDirty, showNotice, hideNotice, showStartError,
-  applyLayoutMode, buildCreateAbilitiesGrid,
+  LAYOUT_MEDIA_QUERIES, applyLayoutMode, buildCreateAbilitiesGrid,
   rememberAndFocusModal, restoreModalFocus,
   syncDocumentTitle, completeSaveRevision, toggleModal, copyToClipboard,
   resetTransientUiState

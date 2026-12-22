@@ -24,7 +24,7 @@ import {
 import {
   performUndo, performRedo, setDirty, showNotice, hideNotice, showStartError,
   openGuideView, closeGuideView, setActivePage, renderDetailImages, compressImageFile,
-  applyLayoutMode, buildCreateAbilitiesGrid, persistSessionNow, flushHistoryCommit,
+  LAYOUT_MEDIA_QUERIES, applyLayoutMode, buildCreateAbilitiesGrid, persistSessionNow, flushHistoryCommit,
   ensureSessionTabId, clearSessionState, copyToClipboard, resetTransientUiState
 } from './ui/core.js';
 import {
@@ -1419,10 +1419,26 @@ function bindImagesNavigationAndGlobalEvents(setFileMenuOpen) {
       e.returnValue = '';
     }
   });
+  let layoutRafId = null;
+  const scheduleLayoutMode = () => {
+    if (layoutRafId !== null) cancelAnimationFrame(layoutRafId);
+    layoutRafId = requestAnimationFrame(() => {
+      layoutRafId = null;
+      applyLayoutMode();
+    });
+  };
   window.addEventListener('resize', () => {
-    applyLayoutMode();
+    scheduleLayoutMode();
     if (!$('fileMenu').classList.contains('hidden')) setFileMenuOpen(false);
   });
+  if (typeof window.matchMedia === 'function') {
+    LAYOUT_MEDIA_QUERIES.forEach(query => {
+      const mql = window.matchMedia(query);
+      if (typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', scheduleLayoutMode);
+      }
+    });
+  }
   window.addEventListener('beforeprint', () => { syncPrintMirrors(); applyLayoutMode('classic'); });
   window.addEventListener('afterprint', () => { applyLayoutMode(); });
 }

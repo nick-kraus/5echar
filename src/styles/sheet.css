@@ -1234,6 +1234,9 @@
 }
 
 @media (max-width: 639px) {
+  .main-grid.mode-wide,
+  .main-grid.mode-classic,
+  .main-grid.mode-portrait { grid-template-columns: 1fr; }
   .spellbook-grid { grid-template-columns: 1fr; }
   .spell-header-stats { grid-template-columns: 1fr; }
   .spell-prep-btn { width: 18px; height: 18px; }
