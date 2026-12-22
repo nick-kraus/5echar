@@ -9,7 +9,19 @@
     "test": "node tests/verify.mjs",
     "test:build": "node tests/verify-build.mjs",
     "test:server": "node --test sync-server/test/worker.test.mjs",
-    "deploy": "npx --yes wrangler@4 d1 migrations apply DB --remote && npx --yes wrangler@4 deploy"
+    "deploy": "npx --yes wrangler@4 deploy && npx --yes wrangler@4 d1 migrations apply DB --remote --force"
+  },
+  "cloudflare": {
+    "bindings": [
+      {
+        "name": "ALLOWED_ORIGINS",
+        "description": "Comma-separated browser origins allowed to call your server (keep the default for the hosted 5echar app, or add your own domain)."
+      },
+      {
+        "name": "DB",
+        "description": "Cloudflare D1 SQLite database storing campaign metadata, accounts, invite hashes, and character sheets."
+      }
+    ]
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

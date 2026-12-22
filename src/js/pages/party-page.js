@@ -632,7 +632,7 @@ function render() {
     if (isLoading) {
       emptyEl.textContent = 'Loading party…';
     } else if (isServer && !auth) {
-      emptyEl.innerHTML = 'Not connected to a Campaign Server yet. Go to <a href="./server.html" style="color:var(--accent);font-weight:600;">Campaign Server</a> to sign in, or <a href="./server-guide.html" style="color:var(--accent);font-weight:600;">read the setup guide</a>.';
+      emptyEl.innerHTML = 'Not connected to a Campaign Server yet. Go to <a href="./server.html" style="color:var(--accent);font-weight:600;">Campaign Server</a> to sign in or deploy your own free server, or <a href="./server-guide.html#secDeploy" style="color:var(--accent);font-weight:600;">follow the setup guide</a>.';
     } else if (!isServer) {
       emptyEl.innerHTML = 'No local characters loaded yet. Drop one or more <code>.5echar</code> files above or click <strong>+ Add Character Files…</strong>.';
     } else if (isMgr && campaigns.length === 0) {

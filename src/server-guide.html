@@ -50,10 +50,25 @@
 
       <section class="guide-section" id="secDeploy">
         <h2>Deploy Your Own Server</h2>
-        <p>You'll need a free <a class="guide-demo-link" href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare account</a> (skip adding a payment method) and Node.js 18 or newer if you use the CLI. Don't bind Cloudflare R2 storage to this Worker unless you want to put a card on file. Workers and D1 alone run free.</p>
+        <p>You'll need a free <a class="guide-demo-link" href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener noreferrer">Cloudflare account</a> (skip adding a payment method), plus a GitHub or GitLab account for one-click deploy or Node.js 18+ if you prefer the CLI. Don't bind Cloudflare R2 storage to this Worker unless you want to put a card on file. Workers and D1 alone run free.</p>
 
-        <h3>Option 1: Cloudflare <code>cf</code> CLI (recommended)</h3>
-        <p>Cloudflare's <code>cf</code> 1.0 CLI replaces Wrangler as the default tool. Run these commands from a terminal to create the database, apply the schema migration, and deploy:</p>
+        <h3>Option 1: One-click Deploy to Cloudflare (recommended)</h3>
+        <div class="deploy-callout">
+          <div class="deploy-callout-head">
+            <span class="deploy-callout-title">Deploy straight from your browser</span>
+            <a class="btn btn-primary" href="https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar" target="_blank" rel="noopener noreferrer">Deploy to Cloudflare ↗</a>
+          </div>
+          <p class="deploy-callout-note">No terminal needed. Cloudflare creates your private copy of the repository, sets up a free D1 database, and publishes your server.</p>
+        </div>
+        <ol class="guide-list">
+          <li>Click <strong>Deploy to Cloudflare</strong>, sign in to your free Cloudflare account (skip adding a payment method), and connect GitHub or GitLab so Cloudflare can create your private copy of the repository.</li>
+          <li>Keep the default Worker name (<code>5echar-sync</code>), D1 database (<code>5echar-sync-db</code>), and <code>ALLOWED_ORIGINS</code> (unless you self-host 5echar on another domain), then click <strong>Create and Deploy</strong>.</li>
+          <li>When the build finishes, copy your live <code>https://....workers.dev</code> URL, open <a class="guide-demo-link" href="./server.html">Campaign Server</a>, paste the URL, and click <strong>Check Server</strong> to create your admin account.</li>
+        </ol>
+        <p>Cloudflare reads <code>wrangler.jsonc</code> at the repo root to provision the D1 database and runs <code>npm run deploy</code> to deploy the Worker and apply remote migrations. If migrations weren't run separately, the Worker also creates any missing tables automatically on first request.</p>
+
+        <h3>Option 2: Cloudflare <code>cf</code> CLI (terminal)</h3>
+        <p>If you'd rather deploy from a terminal, Cloudflare's <code>cf</code> 1.0 CLI reads typed config from <code>sync-server/cloudflare.config.ts</code>. Run these commands to create the database, apply the schema migration, and deploy:</p>
         <pre class="guide-pre"><code>git clone https://github.com/nick-kraus/5echar.git
 cd 5echar/sync-server
 npm install
@@ -63,9 +78,6 @@ npx cf d1 create --name 5echar-sync-db</code></pre>
         <pre class="guide-pre"><code>npx cf d1 migrations apply &lt;DATABASE_ID&gt; --dir migrations
 npm run deploy</code></pre>
         <p>You can also add <code>id: "&lt;DATABASE_ID&gt;"</code> inside <code>bindings.d1({ name: "5echar-sync-db", id: "&lt;DATABASE_ID&gt;" })</code> in <code>sync-server/cloudflare.config.ts</code> to pin that exact database. <code>cf deploy</code> prints your live URL like <code>https://5echar-sync.your-subdomain.workers.dev</code>. Save that URL.</p>
-
-        <h3>Option 2: One-click Cloudflare button</h3>
-        <p>You can deploy directly from your browser using <a class="guide-demo-link" href="https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar" target="_blank" rel="noopener">Deploy to Cloudflare</a>. Cloudflare clones the full <code>5echar</code> repository into your own GitHub or GitLab account, reads <code>wrangler.jsonc</code> at the repo root to provision the D1 database, and runs <code>npm run deploy</code> to apply migrations and publish the Worker. If migrations weren't run separately, the Worker also creates any missing tables on first request.</p>
 
         <h3>Allowed origins</h3>
         <p><code>ALLOWED_ORIGINS</code> in <code>sync-server/cloudflare.config.ts</code> (for <code>cf</code> CLI deploys) and root <code>wrangler.jsonc</code> (for one-click Deploy to Cloudflare deploys) lists which browser origins can call your Worker. It defaults to:</p>
@@ -238,7 +250,8 @@ npm run dev</code></pre>
 npm run db:export</code></pre>
 
         <h3>Update to a newer version</h3>
-        <p>Pull the latest repo changes, apply any new migrations, and redeploy from <code>sync-server/</code>:</p>
+        <p>For one-click deployments, sync or pull upstream changes into your connected GitHub or GitLab repository while keeping your <code>wrangler.jsonc</code> database ID and any custom <code>ALLOWED_ORIGINS</code>. Cloudflare Workers Builds redeploys and applies new migrations automatically.</p>
+        <p>For terminal <code>cf</code> CLI deploys, pull the latest repo changes, apply any new migrations, and redeploy from <code>sync-server/</code>:</p>
         <pre class="guide-pre"><code>git pull
 cd sync-server
 npm install
@@ -253,7 +266,7 @@ npm run db:migrate:local</code></pre>
 
         <h3>Quick fixes</h3>
         <ul class="guide-list">
-          <li><strong>Blocked by CORS in local dev:</strong> Open <code>http://localhost:8000/</code> instead of <code>http://127.0.0.1:8000/</code>, or add your exact origin to <code>ALLOWED_ORIGINS</code> in <code>cloudflare.config.ts</code>.</li>
+          <li><strong>Blocked by CORS in local dev:</strong> Open <code>http://localhost:8000/</code> instead of <code>http://127.0.0.1:8000/</code>, or add your exact origin to <code>ALLOWED_ORIGINS</code> in <code>sync-server/cloudflare.config.ts</code> or root <code>wrangler.jsonc</code>.</li>
           <li><strong>HTTP 401 when refreshing Party View:</strong> Your 30-day session expired, an admin revoked your link, or the account was disabled. Sign in again or ask for a fresh link.</li>
           <li><strong>HTTP 429 on sign-in or signup:</strong> Too many failed tries triggered the 15-minute lockout. Wait for the timer shown in the error message.</li>
           <li><strong>Signup link opens an old account:</strong> Opening a <code>#signup=</code> or <code>#reset=</code> link clears the saved browser session first, so make sure you open the full URL including the <code>#</code> part.</li>

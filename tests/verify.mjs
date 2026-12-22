@@ -2664,4 +2664,39 @@ await test('Wave 3 structure: config consistency, shared helpers, cycle breaks, 
   assert.ok(dockerfile.includes('HOST=0.0.0.0'), 'Dockerfile must set HOST=0.0.0.0');
 });
 
+await test('Cloudflare click-to-deploy config, CI guard, and CTA links', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+  const deployScript = pkg.scripts?.deploy || '';
+  const deployIdx = deployScript.indexOf('wrangler@4 deploy');
+  const migrateIdx = deployScript.indexOf('wrangler@4 d1 migrations apply DB --remote --force');
+  assert.ok(deployIdx >= 0, 'package.json deploy script must run wrangler@4 deploy');
+  assert.ok(migrateIdx > deployIdx, 'package.json deploy script must apply DB migrations after wrangler deploy so auto-provisioned D1 exists');
+  assert.ok(!deployScript.includes('5echar-sync-db'), 'package.json deploy script must target binding DB, not physical database name');
+
+  const bindingNames = (pkg.cloudflare?.bindings || []).map(b => b.name);
+  assert.ok(bindingNames.includes('ALLOWED_ORIGINS'), 'package.json cloudflare.bindings must document ALLOWED_ORIGINS');
+  assert.ok(bindingNames.includes('DB'), 'package.json cloudflare.bindings must document DB');
+
+  const workflow = fs.readFileSync(path.join(rootDir, '.github', 'workflows', 'deploy.yml'), 'utf8');
+  assert.ok(
+    workflow.includes("github.repository == 'nick-kraus/5echar'"),
+    'deploy.yml must guard GitHub Pages deployment to nick-kraus/5echar'
+  );
+
+  const deployUrl = 'https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar';
+  for (const rel of ['src/server.html', 'src/server-guide.html', 'README.md', 'sync-server/README.md']) {
+    const content = fs.readFileSync(path.join(rootDir, rel), 'utf8');
+    assert.ok(content.includes(deployUrl), `${rel} must include the Deploy to Cloudflare URL`);
+  }
+
+  for (const rel of ['src/server.html', 'src/server-guide.html']) {
+    const content = fs.readFileSync(path.join(rootDir, rel), 'utf8');
+    const anchors = [...content.matchAll(/<a\b[^>]*href="https:\/\/deploy\.workers\.cloudflare\.com\/[^"]*"[^>]*>/gi)].map(m => m[0]);
+    assert.ok(anchors.length >= 1, `${rel} must include at least one Deploy to Cloudflare anchor`);
+    for (const tag of anchors) {
+      assert.ok(/rel="noopener noreferrer"/i.test(tag), `${rel} Deploy to Cloudflare link must use rel="noopener noreferrer": ${tag}`);
+    }
+  }
+});
+
 console.log(`\nAll ${passed} tests passed.`);

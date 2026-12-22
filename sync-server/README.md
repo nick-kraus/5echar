@@ -6,8 +6,17 @@ Full user-facing guide (hosted alongside the app): [server-guide.html](../src/se
 
 ## Deploy options
 
-### Option 1: Cloudflare `cf` CLI (recommended)
-Cloudflare's `cf` 1.0 CLI replaces Wrangler as the default tool, reading typed config from `cloudflare.config.ts`.
+### Option 1: One-click Deploy to Cloudflare (recommended)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar)
+
+1. Click **Deploy to Cloudflare**, sign in to your free Cloudflare account (skip adding a payment method), and connect GitHub or GitLab so Cloudflare can create your private copy of this repository.
+2. Keep the default Worker name (`5echar-sync`), D1 database (`5echar-sync-db`), and `ALLOWED_ORIGINS` (unless you self-host 5echar on another domain), then click **Create and Deploy**.
+3. Copy your live `https://....workers.dev` URL, open `server.html`, paste the URL, and click **Check Server** to claim the server as admin.
+
+Cloudflare reads the root `wrangler.jsonc` to provision a D1 database bound to `DB` and runs `npm run deploy` (which deploys the Worker and applies remote D1 migrations). If migrations weren't run separately, `src/schema.js` also creates any missing tables automatically on first request.
+
+### Option 2: Cloudflare `cf` CLI
+If you prefer deploying from a terminal, Cloudflare's `cf` 1.0 CLI reads typed config from `cloudflare.config.ts`:
 ```sh
 cd sync-server
 npm install
@@ -18,11 +27,6 @@ npm run deploy
 ```
 
 `cf deploy` prints your live URL (`https://5echar-sync.<subdomain>.workers.dev`). Optionally add `id: "<DATABASE_ID>"` inside `bindings.d1(...)` in `cloudflare.config.ts`.
-
-### Option 2: One-click button
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar)
-
-Cloudflare clones the full `5echar` repository into your own GitHub or GitLab account, reads the root `wrangler.jsonc` to provision a D1 database bound to `DB`, and runs `npm run deploy` (which applies remote D1 migrations and deploys the Worker). If migrations weren't run separately, `src/worker.js` also creates any missing tables automatically on first request.
 
 ## Local development
 
@@ -97,7 +101,9 @@ For full database point-in-time recovery, use `npx cf d1 time-travel get-bookmar
 ```sh
 npm run db:export
 ```
-To update after pulling repo changes, run `npm install`, `npx cf d1 migrations apply <DATABASE_ID> --dir migrations`, and `npm run deploy` inside `sync-server/`.
+For one-click deployments, sync or pull updates into your connected repository while keeping your `wrangler.jsonc` `database_id` (and any custom `ALLOWED_ORIGINS`), and Cloudflare Workers Builds redeploys and applies new migrations automatically.
+
+To update a `cf` CLI deploy after pulling repo changes, run `npm install`, `npx cf d1 migrations apply <DATABASE_ID> --dir migrations`, and `npm run deploy` inside `sync-server/`.
 
 ## Free-tier limits (Workers + D1)
 - `100,000` requests/day and `10 ms` CPU/request

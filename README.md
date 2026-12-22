@@ -38,6 +38,12 @@ docker run --rm -v "$(pwd)/dist:/app/dist" 5echar
 docker run --rm -p 8000:8000 5echar npm run dev
 ```
 
+## Campaign Server (Optional Self-Hosted Sync)
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/nick-kraus/5echar)
+
+For live online party sync, deploy your own free Cloudflare Workers + D1 server in a few clicks (no credit card required). It gives you an admin console, isolated DM accounts via signup codes, and zero-account player invite links; once deployed, paste your `workers.dev` URL on `server.html`. See [sync-server/README.md](sync-server/README.md) or the [Campaign Server Guide](https://nick-kraus.github.io/5echar/server-guide.html) for full setup steps, CLI instructions, and security details.
+
 ## Project Layout
 
 - `src/index.html` — Character sheet HTML shell (also built into standalone offline `dist/5echar.html` with hosted links stripped).
@@ -65,7 +71,7 @@ docker run --rm -p 8000:8000 5echar npm run dev
 - **Sharing**: Menu -> **Share...** packs the character into a `#s=` deflate-compressed URL fragment (using the hosted GitHub Pages URL when run from `file://`) or opens the native file share sheet when supported.
 - **Dropbox sync**: Menu -> **Dropbox...** connects via OAuth 2.0 PKCE to your isolated `/Apps/5echar/` folder on HTTPS or `http://localhost:8000/`. Once linked, `Ctrl+S` overwrites the Dropbox file directly in any browser.
 - **Google Drive sync**: Menu -> **Google Drive...** connects via Google Identity Services (`drive.file` scope) to a `5echar` folder in your Drive on HTTPS or `http://localhost:8000/`. Once linked, `Ctrl+S` overwrites the Drive file directly in any browser.
-- **DM Party View & Campaign Server** *(hosted site only; stripped from offline `5echar.html`)*: Dedicated bookmarkable pages keep offline use lean. Open `party.html` to drop multiple local `.5echar` files side by side as cards or a sortable table (no server required). For live online play, deploy `sync-server/` to your own free Cloudflare account with the `cf` CLI or the one-click **Deploy to Cloudflare** button (which clones this repo into your account using root `wrangler.jsonc`), sign in at `server.html`, and share **DM signup links** from **Users & Signups** so friends register isolated DM accounts and create campaigns. Players need no account and join with a `#server=` **Campaign Join Link**. See `server-guide.html` for setup, security, and limits.
+- **DM Party View & Campaign Server** *(hosted site only; stripped from offline `5echar.html`)*: Dedicated bookmarkable pages keep offline use lean. Open `party.html` to drop multiple local `.5echar` files side by side as cards or a sortable table (no server required). For live online play, deploy `sync-server/` to your own free Cloudflare account using the one-click **Deploy to Cloudflare** button above (which clones this repo into your account using root `wrangler.jsonc`) or the `cf` CLI, sign in at `server.html`, and share **DM signup links** from **Users & Signups** so friends register isolated DM accounts and create campaigns. Players need no account and join with a `#server=` **Campaign Join Link**. See `server-guide.html` for setup, security, and limits.
 - **Printing**: `Ctrl+P` outputs Pages 1–3 on US Letter portrait sheets and appends Equipment, Companions, and Notes only when non-empty.
 - **In-app guide**: Menu -> **How to Use & Guide** documents automatic calculations, dice formulas, rests, and Markdown syntax.
 - **File format (`schemaVersion: 12`)**: Canonical inputs only; derived stats and active Global Modifiers recalculate on load. Older `v1`–`v11` saves migrate forward automatically, and unrecognized keys or newer schema versions survive round-trips intact.
