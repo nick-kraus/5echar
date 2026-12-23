@@ -2851,7 +2851,84 @@ await test('Structured source-data import: SRD spells, items, creatures, tags, d
   assert.equal(spellBatch.records[1].entry.range, 'Self (30-foot-radius sphere)');
   assert.ok(spellBatch.records[2].entry.castingTime.includes('reaction'));
   assert.ok(spellBatch.records[2].entry.castingTime.includes('hit by an attack'));
-  assert.equal(spellBatch.records[3].entry.materialCost, '300 gp (consumed)');
+  assert.equal(spellBatch.records[3].entry.materialCost, '300 gp');
+  assert.equal(spellBatch.records[3].entry.materialConsumed, true);
+  assert.equal(spellBatch.records[3].materialConsumeOptional, false);
+  assert.equal(spellBatch.records[4].entry.materialConsumed, false);
+
+  // 2b. Reusable costly, consumed without GP cost, optional consume, and model round-trip
+  const matVariants = api.parseSourceDataInput(JSON.stringify({
+    spell: [
+      {
+        name: 'Identify',
+        source: 'SRD',
+        level: 1,
+        school: 'D',
+        meta: { ritual: true },
+        time: [{ number: 1, unit: 'minute' }],
+        range: { type: 'point', distance: { type: 'touch' } },
+        components: { v: true, s: true, m: { text: 'a pearl worth at least 100 gp and an owl feather', cost: 10000 } },
+        duration: [{ type: 'instant' }],
+        entries: ['Learn the magical properties of one object.']
+      },
+      {
+        name: 'Protection from Evil and Good',
+        source: 'SRD',
+        level: 1,
+        school: 'A',
+        time: [{ number: 1, unit: 'action' }],
+        range: { type: 'point', distance: { type: 'touch' } },
+        components: { v: true, s: true, m: { text: 'holy water or powdered silver and iron, which the spell consumes', consume: true } },
+        duration: [{ type: 'timed', duration: { type: 'minute', amount: 10 }, concentration: true }],
+        entries: ['Protect one willing creature.']
+      },
+      {
+        name: 'Optional Consume Sample',
+        source: 'SRD',
+        level: 2,
+        school: 'T',
+        time: [{ number: 1, unit: 'action' }],
+        range: { type: 'point', distance: { type: 'touch' } },
+        components: { v: true, s: true, m: { text: 'optional component', cost: 5000, consume: 'optional' } },
+        duration: [{ type: 'instant' }],
+        entries: ['Test optional consumption.']
+      }
+    ]
+  }));
+  assert.equal(matVariants.records[0].entry.materialCost, '100 gp');
+  assert.equal(matVariants.records[0].entry.materialConsumed, false);
+  assert.equal(matVariants.records[0].materialConsumeOptional, false);
+  assert.equal(matVariants.records[1].entry.materialCost, '');
+  assert.equal(matVariants.records[1].entry.materialConsumed, true);
+  assert.equal(matVariants.records[2].entry.materialCost, '50 gp');
+  assert.equal(matVariants.records[2].entry.materialConsumed, false);
+  assert.equal(matVariants.records[2].materialConsumeOptional, true);
+
+  const legacySpellChar = api.parseAndLoadJsonText(JSON.stringify({
+    format: api.FORMAT_ID,
+    schemaVersion: api.SCHEMA_VERSION,
+    character: {
+      name: 'Material Roundtrip',
+      spellcasting: {
+        levels: {
+          1: {
+            slotsTotal: 2,
+            slotsExpended: 0,
+            spells: [
+              { name: 'Identify', materialCost: '100 gp' },
+              { name: 'Protection from Evil and Good', materialConsumed: true }
+            ]
+          }
+        }
+      }
+    }
+  }));
+  assert.equal(legacySpellChar.character.spellcasting.levels['1'].spells[0].materialConsumed, false);
+  assert.equal(legacySpellChar.character.spellcasting.levels['1'].spells[1].materialConsumed, true);
+  const resavedMat = api.serializeEnvelope(legacySpellChar.character, legacySpellChar.preservedEnvelope);
+  assert.equal(resavedMat.character.spellcasting.levels['1'].spells[0].materialConsumed, false);
+  assert.equal(resavedMat.character.spellcasting.levels['1'].spells[1].materialConsumed, true);
+
   assert.ok(spellBatch.records[4].entry.description.includes('DC 15'));
   assert.ok(spellBatch.records[4].entry.description.includes('**`8d6`**'));
   assert.ok(spellBatch.records[4].entry.description.includes('- **Cover.** Spreads around corners.'));

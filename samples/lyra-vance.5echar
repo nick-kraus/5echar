@@ -256,6 +256,7 @@
               "ritual": true,
               "concentration": false,
               "materialCost": "10 gp charcoal, incense, herbs",
+              "materialConsumed": true,
               "description": "Summon a spirit in animal form (celestial, fey, or fiend) such as an owl, cat, hawk, or raven. Acts independently with its own initiative, communicates telepathically within **100 feet**, and can deliver **touch** spells for you. See [[Session 1 — Road to Phandalin]]."
             },
             {
@@ -327,6 +328,7 @@
               "ritual": false,
               "concentration": false,
               "materialCost": "25 gp gold dust",
+              "materialConsumed": true,
               "description": "Touch a closed door, window, gate, chest, or entryway to lock it magically. You and designated creatures can open it normally; the **DC** to break or pick it increases by **10**."
             }
           ]

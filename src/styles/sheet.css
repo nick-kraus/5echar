@@ -1154,6 +1154,7 @@
 .spell-badge.badge-r { border-color: var(--gold); color: var(--gold); }
 .spell-badge.badge-c { border-color: var(--accent); color: var(--accent); }
 .spell-badge.badge-m { border-color: var(--border-strong); color: var(--text-muted); cursor: help; }
+.spell-badge.badge-m.is-consumed { border-color: var(--warning-border); background: var(--warning-bg); color: var(--warning); padding: 0 3px; }
 .spell-row.is-filtered-out { display: none; }
 .spell-drawer-flags {
   display: flex;

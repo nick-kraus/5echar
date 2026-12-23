@@ -197,6 +197,11 @@ function castSpellAction(sp, lvl, choice) {
     }
   }
 
+  if (sp.materialConsumed) {
+    const mCost = String(sp.materialCost || '').trim();
+    notes.push(mCost ? `Consumed: ${mCost}` : 'Consumes material component');
+  }
+
   if (choice && choice.kind === 'standard') renderSpellLevel(choice.level);
   if (choice && choice.kind === 'pact') renderPactMagicBar();
   if (choice && (choice.kind === 'standard' || choice.kind === 'pact') && lvl !== choice.level) {
@@ -291,11 +296,20 @@ function renderSpellLevel(lvl, focusNewIdx = null) {
         badgesWrap.appendChild(b);
       }
       const mCost = String(sp.materialCost || '').trim();
-      if (mCost) {
+      const mConsumed = Boolean(sp.materialConsumed);
+      if (mCost || mConsumed) {
         const b = document.createElement('span');
-        b.className = 'spell-badge badge-m no-print';
-        b.textContent = '$';
-        b.title = `Material cost: ${mCost}`;
+        b.className = `spell-badge badge-m${mConsumed ? ' is-consumed' : ''} no-print`;
+        if (mCost && mConsumed) {
+          b.textContent = '$×';
+          b.title = `Consumes component on cast: ${mCost}`;
+        } else if (mConsumed) {
+          b.textContent = 'M×';
+          b.title = 'Consumes material component on cast';
+        } else {
+          b.textContent = '$';
+          b.title = `Requires costly component (reusable): ${mCost}`;
+        }
         badgesWrap.appendChild(b);
       }
     };
@@ -441,7 +455,7 @@ function buildSpellDetailDrawer({ lvl, idx, rowKey, sp, nameBtn, syncBadges, tog
     makeField('Range', 'range', 'Self').wrap,
     makeField('Components', 'components', 'V, S').wrap,
     makeField('Duration', 'duration', '1 round', true).wrap,
-    makeField('Material Cost', 'materialCost', 'e.g. 10 gp charcoal, incense', true).wrap
+    makeField('Costly Material', 'materialCost', 'e.g. 100 gp pearl, 300 gp diamonds', true).wrap
   );
 
   const flagsRow = document.createElement('div');
@@ -464,7 +478,11 @@ function buildSpellDetailDrawer({ lvl, idx, rowKey, sp, nameBtn, syncBadges, tog
     lbl.append(cb, span);
     return lbl;
   };
-  flagsRow.append(makeFlag('Ritual (R)', 'ritual'), makeFlag('Concentration (C)', 'concentration'));
+  flagsRow.append(
+    makeFlag('Ritual (R)', 'ritual'),
+    makeFlag('Concentration (C)', 'concentration'),
+    makeFlag('Consumes Material', 'materialConsumed')
+  );
 
   const descWrap = document.createElement('div');
   descWrap.className = 'spell-detail-field';

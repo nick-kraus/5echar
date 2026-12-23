@@ -67,6 +67,16 @@ function buildRecordMetaSummary(record) {
     const flags = [];
     if (sp.ritual) flags.push('Ritual');
     if (sp.concentration) flags.push('Concentration');
+    const materialRows = [];
+    if (sp.materialCost && sp.materialConsumed) {
+      materialRows.push(['Costly Material', `${sp.materialCost} (consumed on cast)`, 'is-consumed']);
+    } else if (sp.materialCost && record.materialConsumeOptional) {
+      materialRows.push(['Costly Material', `${sp.materialCost} (reusable; optional consume)`]);
+    } else if (sp.materialCost) {
+      materialRows.push(['Costly Material', `${sp.materialCost} (reusable)`]);
+    } else if (sp.materialConsumed) {
+      materialRows.push(['Materials', 'Consumed on cast', 'is-consumed']);
+    }
     return [
       ['Level', lvlTxt],
       ['School', sp.school || '—'],
@@ -74,7 +84,7 @@ function buildRecordMetaSummary(record) {
       ['Range', sp.range || '—'],
       ['Components', sp.components || '—'],
       ['Duration', sp.duration || '—'],
-      ...(sp.materialCost ? [['Material Cost', sp.materialCost]] : []),
+      ...materialRows,
       ...(flags.length ? [['Flags', flags.join(', ')]] : [])
     ];
   }
@@ -191,7 +201,7 @@ function renderRefImportPreview() {
     const meta = document.createElement('div');
     meta.className = 'ref-preview-meta';
     meta.innerHTML = buildRecordMetaSummary(record)
-      .map(([lbl, val]) => `<div><span class="ref-meta-lbl">${escHtml(lbl)}:</span> ${escHtml(val)}</div>`)
+      .map(([lbl, val, tone]) => `<div><span class="ref-meta-lbl">${escHtml(lbl)}:</span> <span${tone === 'is-consumed' ? ' class="ref-meta-consumed"' : ''}>${escHtml(val)}</span></div>`)
       .join('');
     card.appendChild(meta);
 

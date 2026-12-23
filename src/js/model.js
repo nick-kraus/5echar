@@ -87,6 +87,7 @@ function normalizeSpellList(raw, leveled) {
       for (const k of SPELL_STRING_KEYS) out[k] = String(entry[k] ?? '');
       out.ritual = Boolean(entry.ritual);
       out.concentration = Boolean(entry.concentration);
+      out.materialConsumed = Boolean(entry.materialConsumed);
       return out;
     });
 }
@@ -98,6 +99,7 @@ function serializeSpellList(raw, leveled) {
     out.ritual = Boolean(sp.ritual);
     out.concentration = Boolean(sp.concentration);
     out.materialCost = String(sp.materialCost ?? '');
+    out.materialConsumed = Boolean(sp.materialConsumed);
     return out;
   });
 }

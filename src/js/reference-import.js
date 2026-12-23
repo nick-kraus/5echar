@@ -429,48 +429,51 @@ function formatSourceSpellRange(rangeObj) {
 
 function detectMaterialCostFromText(text) {
   const s = String(text ?? '');
+  const materialConsumed = /which the spell consumes|consumed by the spell/i.test(s);
   const match = s.match(/\b(\d[\d,]*(?:\.\d+)?\s*(?:cp|sp|ep|gp|pp))\b/i);
-  if (!match) return '';
-  const cost = match[1].replace(/\s+/g, ' ').toLowerCase();
-  if (/which the spell consumes|consumed by the spell/i.test(s)) return `${cost} (consumed)`;
-  return cost;
+  const materialCost = match ? match[1].replace(/\s+/g, ' ').toLowerCase() : '';
+  return { materialCost, materialConsumed };
 }
 
 function formatSourceSpellComponents(compObj) {
   if (!isPlainObject(compObj)) {
-    return { components: '', materialCost: '' };
+    return { components: '', materialCost: '', materialConsumed: false, materialConsumeOptional: false };
   }
   const parts = [];
   let materialCost = '';
+  let materialConsumed = false;
+  let materialConsumeOptional = false;
   if (compObj.v) parts.push('V');
   if (compObj.s) parts.push('S');
   if (compObj.m) {
     if (typeof compObj.m === 'string') {
       const mText = formatSourceInlineTags(compObj.m).trim();
       parts.push(mText ? `M (${mText})` : 'M');
-      materialCost = detectMaterialCostFromText(mText);
+      const det = detectMaterialCostFromText(mText);
+      materialCost = det.materialCost;
+      materialConsumed = det.materialConsumed;
     } else if (isPlainObject(compObj.m)) {
       const mText = formatSourceInlineTags(compObj.m.text || '').trim();
       parts.push(mText ? `M (${mText})` : 'M');
+      const det = mText ? detectMaterialCostFromText(mText) : { materialCost: '', materialConsumed: false };
       if (compObj.m.cost !== undefined && compObj.m.cost !== null) {
-        const formatted = formatCopperValue(compObj.m.cost);
-        if (formatted) {
-          const suffix = compObj.m.consume === true
-            ? ' (consumed)'
-            : compObj.m.consume === 'optional'
-              ? ' (optional consume)'
-              : '';
-          materialCost = `${formatted}${suffix}`;
-        }
-      } else if (mText) {
-        materialCost = detectMaterialCostFromText(mText);
+        materialCost = formatCopperValue(compObj.m.cost);
+      } else {
+        materialCost = det.materialCost;
+      }
+      if (compObj.m.consume === true) {
+        materialConsumed = true;
+      } else if (compObj.m.consume === 'optional') {
+        materialConsumeOptional = true;
+      } else if (compObj.m.consume === undefined) {
+        materialConsumed = det.materialConsumed;
       }
     } else {
       parts.push('M');
     }
   }
   if (compObj.r) parts.push('R');
-  return { components: parts.join(', '), materialCost };
+  return { components: parts.join(', '), materialCost, materialConsumed, materialConsumeOptional };
 }
 
 function formatSourceSpellDuration(durArr) {
@@ -504,7 +507,7 @@ function normalizeSourceSpell(raw) {
   const level = clampInt(raw.level, 0, 0, 9);
   const rawSchool = String(raw.school || '').trim();
   const school = SPELL_SCHOOL_MAP[rawSchool.toUpperCase()] || titleCaseSourceWord(rawSchool);
-  const { components, materialCost } = formatSourceSpellComponents(raw.components);
+  const { components, materialCost, materialConsumed, materialConsumeOptional } = formatSourceSpellComponents(raw.components);
   const { duration, concentration } = formatSourceSpellDuration(raw.duration);
 
   const descParts = [];
@@ -527,6 +530,7 @@ function normalizeSourceSpell(raw) {
     kind: 'spell',
     level,
     warnings,
+    materialConsumeOptional: Boolean(materialConsumeOptional),
     entry: {
       name: String(raw.name || '').trim(),
       prepared: false,
@@ -538,6 +542,7 @@ function normalizeSourceSpell(raw) {
       ritual: Boolean(raw.meta?.ritual),
       concentration,
       materialCost,
+      materialConsumed: Boolean(materialConsumed),
       description: descParts.join('\n\n')
     }
   };

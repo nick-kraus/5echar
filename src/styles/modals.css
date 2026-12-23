@@ -1731,6 +1731,10 @@ button.passive-circle:focus-visible {
   font-weight: 700;
   color: var(--text-muted);
 }
+.ref-meta-consumed {
+  color: var(--warning);
+  font-weight: 700;
+}
 .ref-preview-options {
   display: flex;
   flex-wrap: wrap;
