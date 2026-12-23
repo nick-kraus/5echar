@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
-import { handleRequest, generateReadableSignupCode, generateRecoveryCode, normalizeSignupCode, RECOVERY_WORD_COUNT } from '../src/worker.js';
+import * as workerModule from '../src/worker.js';
+import { generateReadableSignupCode, generateRecoveryCode, normalizeSignupCode, RECOVERY_WORD_COUNT } from '../src/crypto.js';
 import { SIGNUP_WORDS, SIGNUP_WORD_COUNT } from '../src/signup-words.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -79,7 +80,7 @@ async function req(env, method, pathName, { token = '', body = undefined, origin
     headers.set('Content-Type', 'application/json');
     rawBody = typeof body === 'string' ? body : JSON.stringify(body);
   }
-  const res = await handleRequest(new Request(`https://sync.example.workers.dev${pathName}`, {
+  const res = await workerModule.default.fetch(new Request(`https://sync.example.workers.dev${pathName}`, {
     method,
     headers,
     body: rawBody
@@ -93,6 +94,11 @@ async function req(env, method, pathName, { token = '', body = undefined, origin
   }
   return { status: res.status, headers: res.headers, json, text };
 }
+
+test('worker entrypoint only exports default fetch handler', () => {
+  assert.deepEqual(Object.keys(workerModule), ['default']);
+  assert.equal(typeof workerModule.default?.fetch, 'function');
+});
 
 function sampleEnvelope(name, playerName, hpCur = 30, hpMax = 40) {
   return {

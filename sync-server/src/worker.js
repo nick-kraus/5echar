@@ -1,6 +1,3 @@
-import {
-  generateReadableSignupCode, generateRecoveryCode, normalizeSignupCode, RECOVERY_WORD_COUNT
-} from './crypto.js';
 import { ApiError, buildCorsHeaders, jsonResponse, errorResponse } from './http.js';
 import { ensureSchema } from './schema.js';
 import { getAuthenticatedToken } from './auth.js';
@@ -8,7 +5,7 @@ import { handlePublicAuth, handleAccountAuth } from './routes/auth.js';
 import { handleAdmin } from './routes/admin.js';
 import { handleCampaigns, handleCharacters, handleInvites } from './routes/campaigns.js';
 
-export async function handleRequest(request, env) {
+async function handleRequest(request, env) {
   const corsHeaders = buildCorsHeaders(request, env);
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -55,8 +52,6 @@ export async function handleRequest(request, env) {
     return errorResponse('Internal server error.', 500, corsHeaders);
   }
 }
-
-export { generateReadableSignupCode, generateRecoveryCode, normalizeSignupCode, RECOVERY_WORD_COUNT };
 
 export default {
   fetch: handleRequest
