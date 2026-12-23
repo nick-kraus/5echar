@@ -1,12 +1,13 @@
 import { ABILITIES, SKILLS } from '../constants.js';
 import { $, escHtml, fmtMod, toNum, toNullableNum } from '../utils.js';
 import { getXpProgress, computeTotalGp } from '../rules.js';
+import { isBlankAttackEntry } from '../model.js';
 import { computeDerived } from '../derived.js';
-import { state } from '../state.js';
+import { state, pendingNewEntries } from '../state.js';
 import {
   setDirty, showUndoableNotice, showStartError, setActivePage,
   applyLayoutMode, updateFileBadge, updateUndoRedoButtons, renderDetailImages,
-  syncDocumentTitle
+  syncDocumentTitle, syncDirtyAfterPrune
 } from './core.js';
 import {
   modeOverrideFromEvent, rollAttackRow, renderStatusUI, renderResources, renderResourcesEditor,
@@ -151,8 +152,26 @@ function renderAttacks() {
 
     actions.append(rollBtn, delBtn);
     row.append(nameInput, bonusInput, dmgInput, actions);
+    if (pendingNewEntries.has(atk)) {
+      row.addEventListener('focusout', e => {
+        if (!row.contains(e.relatedTarget) && isBlankAttackEntry(atk)) {
+          pruneBlankPendingAttacks();
+        }
+      });
+    }
     container.appendChild(row);
   });
+}
+
+function pruneBlankPendingAttacks(excludeAtk = null) {
+  const attacks = state.character?.attacks;
+  if (!Array.isArray(attacks) || attacks.length === 0) return false;
+  const before = attacks.length;
+  state.character.attacks = attacks.filter(a => a === excludeAtk || !(pendingNewEntries.has(a) && isBlankAttackEntry(a)));
+  if (state.character.attacks.length === before) return false;
+  renderAttacks();
+  syncDirtyAfterPrune();
+  return true;
 }
 
 function renderClassRows() {
@@ -487,5 +506,5 @@ function showStartScreen(openCreateForm = false) {
 export {
   buildStaticSheetLists, getSheetFieldBindings, renderAttacks, renderClassRows,
   updateDerivedDOM, closeAllProfOverrides, closeHpHelper, closeAllInlineOverrides,
-  populateSheetInputs, showSheetView, showStartScreen
+  populateSheetInputs, showSheetView, showStartScreen, pruneBlankPendingAttacks
 };

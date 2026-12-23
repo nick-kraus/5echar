@@ -6,7 +6,7 @@ import {
   deepClone, isPlainObject, triggerBlobDownload
 } from './utils.js';
 import { getNoteExcerpt } from './markdown.js';
-import { createDefaultCharacter } from './model.js';
+import { createDefaultCharacter, isBlankClassEntry } from './model.js';
 import { computeDerived } from './derived.js';
 import {
   applyDamageToHp, applyHealingToHp, applyDeathSaveRoll, getRollStatusHints,
@@ -18,19 +18,19 @@ import { makeUniqueItemId, formatInventorySummaryLines, hasPrintableInventory } 
 import { fetchTextWithRetry } from './storage.js';
 import { normalizeGDriveFileName } from './cloud-helpers.js';
 import {
-  state, history, closeLiveEditors, expandedSpells, spellFilterState,
-  noteFilterState, inventoryFilterState
+  state, history, closeLiveEditors, pageLeavePruners, pendingNewEntries,
+  expandedSpells, spellFilterState, noteFilterState, inventoryFilterState
 } from './state.js';
 import {
   performUndo, performRedo, setDirty, showNotice, showUndoableNotice, hideNotice, showStartError,
   openGuideView, closeGuideView, setActivePage, renderDetailImages, compressImageFile,
   LAYOUT_MEDIA_QUERIES, applyLayoutMode, buildCreateAbilitiesGrid, persistSessionNow, flushHistoryCommit,
-  ensureSessionTabId, clearSessionState, clearLinkedSource, copyToClipboard, resetTransientUiState
+  syncDirtyAfterPrune, ensureSessionTabId, clearSessionState, clearLinkedSource, copyToClipboard, resetTransientUiState
 } from './ui/core.js';
 import {
   buildStaticSheetLists, getSheetFieldBindings, renderAttacks, renderClassRows,
   updateDerivedDOM, closeAllProfOverrides, closeHpHelper, closeAllInlineOverrides,
-  showSheetView, showStartScreen
+  showSheetView, showStartScreen, pruneBlankPendingAttacks
 } from './ui/sheet.js';
 import {
   setMarkdownWikilinkHandler, renderMirrorDiv, syncPrintMirrors, initMarkdownFields
@@ -38,12 +38,13 @@ import {
 import {
   buildSpellbookShell, renderSpellLevel, renderSpellSlotPips,
   refreshOpenSpellCastBars, updatePreparedSummaryUI, updateSpellFilterUI,
-  renderPactMagicBar, renderAllSpellLevels
+  renderPactMagicBar, renderAllSpellLevels, pruneBlankSpells
 } from './ui/spellbook.js';
-import { renderCompanions } from './ui/companions.js';
-import { renderNotes, renderNotesPrintList, openNoteByWikilink } from './ui/notes-ui.js';
+import { renderCompanions, pruneBlankPendingCompanions } from './ui/companions.js';
+import { renderNotes, renderNotesPrintList, openNoteByWikilink, pruneBlankPendingNotes } from './ui/notes-ui.js';
 import {
-  ensureInventoryState, renderInventory, renderInventorySummary, renderInventoryPrintView
+  ensureInventoryState, renderInventory, renderInventorySummary, renderInventoryPrintView,
+  pruneBlankPendingItems
 } from './ui/inventory-ui.js';
 import {
   setDiceDrawerOpen, setDiceMode, renderDiceLog, showDiceError,
@@ -72,6 +73,24 @@ import {
 import {
   closeReferenceImportModal, bindReferenceImportEvents
 } from './ui/reference-import-ui.js';
+
+function closeClassPopover({ restoreFocus = false } = {}) {
+  const pop = $('classPopover');
+  if (!pop || pop.classList.contains('hidden')) return;
+  const hadFocus = pop.contains(document.activeElement);
+  pop.classList.add('hidden');
+  if (state.character && Array.isArray(state.character.classes) && state.character.classes.length > 1) {
+    const kept = state.character.classes.filter(cls => !(pendingNewEntries.has(cls) && isBlankClassEntry(cls)));
+    const next = kept.length > 0 ? kept : [state.character.classes[0]];
+    if (next.length !== state.character.classes.length) {
+      state.character.classes = next;
+      renderClassRows();
+      updateDerivedDOM();
+      syncDirtyAfterPrune();
+    }
+  }
+  if (restoreFocus && hadFocus) $('classDisplay').focus();
+}
 
 function bindModalClose(backdropId, closeBtnId, closeFn) {
   $(closeBtnId)?.addEventListener('click', closeFn);
@@ -155,9 +174,13 @@ function bindDiceAndCombatEvents() {
 
   $('btnAddAttack').addEventListener('click', () => {
     if (!state.character) return;
-    state.character.attacks.push({ name: '', atkBonus: '', damageType: '' });
+    const atk = { name: '', atkBonus: '', damageType: '' };
+    pendingNewEntries.add(atk);
+    state.character.attacks.push(atk);
     renderAttacks();
     setDirty(true, undefined, { immediate: true });
+    const inputs = $('attacksList').querySelectorAll('input[type="text"]');
+    if (inputs.length >= 3) inputs[inputs.length - 3].focus();
   });
 }
 
@@ -889,24 +912,21 @@ function bindStatAndProficiencyEvents() {
       pop.classList.remove('hidden');
       pop.querySelector('input')?.focus();
     } else {
-      pop.classList.add('hidden');
+      closeClassPopover();
     }
   });
   $('btnAddClass').addEventListener('click', () => {
     if (!state.character) return;
-    state.character.classes.push({ name: '', level: 1 });
+    const newCls = { name: '', level: 1 };
+    pendingNewEntries.add(newCls);
+    state.character.classes.push(newCls);
     renderClassRows();
     updateDerivedDOM();
     setDirty(true, undefined, { immediate: true });
     const inputs = $('classRows').querySelectorAll('input[type="text"]');
     if (inputs.length) inputs[inputs.length - 1].focus();
   });
-  $('btnCloseClassPopover').addEventListener('click', () => {
-    const pop = $('classPopover');
-    const hadFocus = pop.contains(document.activeElement);
-    pop.classList.add('hidden');
-    if (hadFocus) $('classDisplay').focus();
-  });
+  $('btnCloseClassPopover').addEventListener('click', () => closeClassPopover({ restoreFocus: true }));
 }
 
 function bindSpellbookEvents() {
@@ -917,8 +937,10 @@ function bindSpellbookEvents() {
     const list = lvl === 0
       ? state.character.spellcasting.cantrips
       : state.character.spellcasting.levels[String(lvl)].spells;
-    const blankDetails = { school: '', castingTime: '', range: '', components: '', duration: '', description: '', ritual: false, concentration: false, materialCost: '' };
-    list.push(lvl === 0 ? { name: '', ...blankDetails } : { name: '', prepared: false, ...blankDetails });
+    const blankDetails = { school: '', castingTime: '', range: '', components: '', duration: '', description: '', ritual: false, concentration: false, materialCost: '', materialConsumed: false };
+    const newSpell = lvl === 0 ? { name: '', ...blankDetails } : { name: '', prepared: false, ...blankDetails };
+    pendingNewEntries.add(newSpell);
+    list.push(newSpell);
     const newIdx = list.length - 1;
     expandedSpells.add(`${lvl}:${newIdx}`);
     renderSpellLevel(lvl, newIdx);
@@ -1056,7 +1078,10 @@ function bindStatusResourcesAndModifiersEvents() {
     }
   };
   $('btnAddCustomResource').addEventListener('click', () => {
-    if (state.character) addResource({ id: makeUniqueResourceId(state.character.resources), name: '', current: 1, max: 1, resetOn: 'long', display: 'pips' }, true);
+    if (!state.character) return;
+    const entry = { id: makeUniqueResourceId(state.character.resources), name: '', current: 1, max: 1, resetOn: 'long', display: 'pips' };
+    pendingNewEntries.add(entry);
+    addResource(entry, true);
   });
   $('btnAddPresetResource').addEventListener('click', () => {
     if (!state.character) return;
@@ -1076,7 +1101,9 @@ function bindStatusResourcesAndModifiersEvents() {
   $('btnAddModifier').addEventListener('click', () => {
     if (!state.character) return;
     if (!Array.isArray(state.character.modifiers)) state.character.modifiers = [];
-    state.character.modifiers.push({ id: makeUniqueModId(state.character.modifiers), label: '', enabled: true, target: 'ac', mode: 'add', value: 1 });
+    const newMod = { id: makeUniqueModId(state.character.modifiers), label: '', enabled: true, target: 'ac', mode: 'add', value: 1 };
+    pendingNewEntries.add(newMod);
+    state.character.modifiers.push(newMod);
     renderModifiersEditor();
     updateDerivedDOM();
     setDirty(true, undefined, { immediate: true });
@@ -1161,10 +1188,12 @@ function bindStatusResourcesAndModifiersEvents() {
 function bindNotesCompanionsAndInventoryEvents() {
   $('btnAddBlankCompanion').addEventListener('click', () => {
     if (!state.character) return;
-    state.character.companions.push(normalizeCompanionEntry({
+    const newComp = normalizeCompanionEntry({
       id: makeUniqueCompanionId(state.character.companions),
       name: '', kind: 'Companion', hpCurrent: 10, hpMax: 10
-    }));
+    });
+    pendingNewEntries.add(newComp);
+    state.character.companions.push(newComp);
     renderCompanions();
     setDirty(true, undefined, { immediate: true });
     const inputs = $('companionsGrid').querySelectorAll('.comp-name-input');
@@ -1225,6 +1254,7 @@ function bindNotesCompanionsAndInventoryEvents() {
       id: makeUniqueNoteId(state.character.notes),
       title: '', tag: '', date: new Date().toISOString().slice(0, 10), body: ''
     }, state.character.notes.length);
+    pendingNewEntries.add(newNote);
     state.character.notes.unshift(newNote);
     state.selectedNoteId = newNote.id;
     noteFilterState.query = '';
@@ -1240,6 +1270,7 @@ function bindNotesCompanionsAndInventoryEvents() {
     const firstBtn = $('notesList').querySelector('.note-list-item[data-note-id]');
     if (!firstBtn) return;
     e.preventDefault();
+    pruneBlankPendingNotes(firstBtn.dataset.noteId);
     state.selectedNoteId = firstBtn.dataset.noteId;
     renderNotes({ forceCloseLive: true });
   });
@@ -1298,6 +1329,7 @@ function bindNotesCompanionsAndInventoryEvents() {
       name: '', quantity: 1, weight: null, category: 'Gear',
       equipped: false, attuned: false, value: '', notes: ''
     };
+    pendingNewEntries.add(newItem);
     inv.items.push(newItem);
     if (inventoryFilterState.query || inventoryFilterState.category !== 'all' || inventoryFilterState.filter !== 'all') {
       inventoryFilterState.query = '';
@@ -1414,7 +1446,7 @@ function bindImagesNavigationAndGlobalEvents(setFileMenuOpen) {
   ];
   document.addEventListener('click', e => {
     const pop = $('classPopover');
-    if (!pop.classList.contains('hidden') && !$('classFieldWrap').contains(e.target)) pop.classList.add('hidden');
+    if (!pop.classList.contains('hidden') && !$('classFieldWrap').contains(e.target)) closeClassPopover();
     if (!$('fileMenu').classList.contains('hidden') && !$('fileMenuWrap').contains(e.target)) setFileMenuOpen(false);
     if (!$('hpHelperPopover').classList.contains('hidden') && !$('hpCurrentBox').contains(e.target)) closeHpHelper();
     const bdPop = $('statBreakdownPopover');
@@ -1434,6 +1466,7 @@ function bindImagesNavigationAndGlobalEvents(setFileMenuOpen) {
   });
 
   const getOverlayClosers = () => [
+    ['classPopover', () => closeClassPopover({ restoreFocus: true })],
     ['fileMenu', () => setFileMenuOpen(false)],
     ['statusModalBackdrop', () => setStatusModalOpen(false)],
     ['resourcesModalBackdrop', () => setResourcesModalOpen(false)],
@@ -1569,6 +1602,13 @@ function bindEvents() {
 }
 
 setMarkdownWikilinkHandler(openNoteByWikilink);
+pageLeavePruners.push(prevPage => {
+  if (prevPage === 1) pruneBlankPendingAttacks();
+  else if (prevPage === 3) pruneBlankSpells();
+  else if (prevPage === 4) pruneBlankPendingCompanions();
+  else if (prevPage === 5) pruneBlankPendingNotes(null);
+  else if (prevPage === 6) pruneBlankPendingItems();
+});
 buildCreateAbilitiesGrid();
 buildStaticSheetLists();
 buildStatusModal();

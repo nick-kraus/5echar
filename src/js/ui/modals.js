@@ -14,11 +14,13 @@ import {
   stripImagesForShare, encodeShareFragment, canShareCharacterFile,
   buildShareLinkPayloads, getShareBaseUrl
 } from '../share.js';
-import { state } from '../state.js';
+import { state, pendingNewEntries } from '../state.js';
+import { isBlankResourceEntry, isBlankModifierEntry } from '../model.js';
 import {
-  setDirty, showNotice, showUndoableNotice, toggleModal, rememberAndFocusModal, restoreModalFocus
+  setDirty, showNotice, showUndoableNotice, toggleModal, rememberAndFocusModal, restoreModalFocus,
+  syncDirtyAfterPrune
 } from './core.js';
-import { populateSheetInputs } from './sheet.js';
+import { populateSheetInputs, updateDerivedDOM } from './sheet.js';
 import { buildSerializedJson } from './file-io.js';
 
 function clearRollToast() {
@@ -668,6 +670,14 @@ function renderResourcesEditor() {
 
 
 function setResourcesModalOpen(open) {
+  if (!open && state.character && Array.isArray(state.character.resources)) {
+    const before = state.character.resources.length;
+    state.character.resources = state.character.resources.filter(r => !(pendingNewEntries.has(r) && isBlankResourceEntry(r)));
+    if (state.character.resources.length !== before) {
+      renderResources();
+      syncDirtyAfterPrune();
+    }
+  }
   toggleModal(open, $('resourcesModalBackdrop'), $('btnCloseResourcesModal'), renderResourcesEditor);
 }
 
@@ -852,6 +862,14 @@ function renderModifiersEditor() {
 }
 
 function setModifiersModalOpen(open) {
+  if (!open && state.character && Array.isArray(state.character.modifiers)) {
+    const before = state.character.modifiers.length;
+    state.character.modifiers = state.character.modifiers.filter(m => !(pendingNewEntries.has(m) && isBlankModifierEntry(m)));
+    if (state.character.modifiers.length !== before) {
+      updateDerivedDOM();
+      syncDirtyAfterPrune();
+    }
+  }
   toggleModal(open, $('modifiersModalBackdrop'), $('btnCloseModifiersModal'), () => {
     closeStatBreakdown();
     renderModifiersEditor();

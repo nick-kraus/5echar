@@ -658,8 +658,73 @@ function getAvailableCastSlots(spellcasting, minLevel) {
   return options;
 }
 
+function isBlankText(v) {
+  return String(v ?? '').trim() === '';
+}
+
+function isBlankSpellEntry(sp) {
+  if (!isPlainObject(sp)) return true;
+  if (['name', ...SPELL_STRING_KEYS].some(k => !isBlankText(sp[k]))) return false;
+  return !sp.prepared && !sp.ritual && !sp.concentration && !sp.materialConsumed;
+}
+
+function isBlankInventoryItem(item) {
+  if (!isPlainObject(item)) return true;
+  if (!isBlankText(item.name) || !isBlankText(item.value) || !isBlankText(item.notes)) return false;
+  return item.weight === null
+    && toNum(item.quantity, 1) === 1
+    && (item.category || 'Gear') === 'Gear'
+    && !item.equipped
+    && !item.attuned;
+}
+
+function isBlankCompanionEntry(comp) {
+  if (!isPlainObject(comp)) return true;
+  if (['name', 'creatureType', 'senses', 'skills', 'traits'].some(k => !isBlankText(comp[k]))) return false;
+  if ((comp.kind || 'Companion') !== 'Companion') return false;
+  if (toNum(comp.ac, 10) !== 10 || toNum(comp.hpMax, 10) !== 10 || toNum(comp.hpCurrent, 10) !== 10) return false;
+  if (String(comp.speed ?? '30 ft').trim() !== '30 ft') return false;
+  const ab = isPlainObject(comp.abilities) ? comp.abilities : {};
+  return ABILITIES.every(a => toNum(ab[a.key], 10) === 10);
+}
+
+function isBlankNoteEntry(note) {
+  if (!isPlainObject(note)) return true;
+  return isBlankText(note.title) && isBlankText(note.tag) && isBlankText(note.body);
+}
+
+function isBlankAttackEntry(atk) {
+  if (!isPlainObject(atk)) return true;
+  return isBlankText(atk.name) && isBlankText(atk.atkBonus) && isBlankText(atk.damageType);
+}
+
+function isBlankResourceEntry(res) {
+  if (!isPlainObject(res)) return true;
+  return isBlankText(res.name)
+    && toNum(res.current, 1) === 1
+    && toNum(res.max, 1) === 1
+    && (res.resetOn || 'long') === 'long'
+    && (res.display || 'pips') === 'pips';
+}
+
+function isBlankModifierEntry(mod) {
+  if (!isPlainObject(mod)) return true;
+  return isBlankText(mod.label)
+    && mod.enabled !== false
+    && (mod.target || 'ac') === 'ac'
+    && (mod.mode || 'add') === 'add'
+    && toNum(mod.value, 1) === 1;
+}
+
+function isBlankClassEntry(cls) {
+  if (!isPlainObject(cls)) return true;
+  return isBlankText(cls.name) && toNum(cls.level, 1) === 1;
+}
+
 export {
   createDefaultSpellcasting, createDefaultCharacter,
   normalizeCharacter, parseAndLoadJsonText, serializeEnvelope,
-  computePreparedSummary, matchesSpellFilter, getAvailableCastSlots
+  computePreparedSummary, matchesSpellFilter, getAvailableCastSlots,
+  isBlankSpellEntry, isBlankInventoryItem, isBlankCompanionEntry, isBlankNoteEntry,
+  isBlankAttackEntry, isBlankResourceEntry, isBlankModifierEntry, isBlankClassEntry
 };

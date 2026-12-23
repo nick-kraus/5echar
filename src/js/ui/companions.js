@@ -1,7 +1,8 @@
 import { ABILITIES, COMPANION_KINDS } from '../constants.js';
 import { $, fmtMod, toNum } from '../utils.js';
-import { state, editingCompanionTraits } from '../state.js';
-import { setDirty, showUndoableNotice } from './core.js';
+import { isBlankCompanionEntry } from '../model.js';
+import { state, editingCompanionTraits, pendingNewEntries } from '../state.js';
+import { setDirty, showUndoableNotice, syncDirtyAfterPrune } from './core.js';
 import { modeOverrideFromEvent, rollD20Check } from './modals.js';
 import { createClickToEditMarkdown } from './markdown-editor.js';
 
@@ -230,4 +231,22 @@ function renderCompanions() {
 }
 
 
-export { renderCompanions };
+function pruneBlankPendingCompanions() {
+  const items = state.character?.companions;
+  if (!Array.isArray(items) || items.length === 0) return false;
+  const removedIds = [];
+  state.character.companions = items.filter(c => {
+    if (pendingNewEntries.has(c) && isBlankCompanionEntry(c)) {
+      removedIds.push(c.id);
+      return false;
+    }
+    return true;
+  });
+  if (removedIds.length === 0) return false;
+  removedIds.forEach(id => editingCompanionTraits.delete(id));
+  renderCompanions();
+  syncDirtyAfterPrune();
+  return true;
+}
+
+export { renderCompanions, pruneBlankPendingCompanions };

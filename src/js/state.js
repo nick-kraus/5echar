@@ -12,6 +12,8 @@ export const SUPPORTS_FS_SAVE = typeof window !== 'undefined' && typeof window.s
 
 export const history = createHistoryManager(50);
 export const closeLiveEditors = [];
+export const pageLeavePruners = [];
+export const pendingNewEntries = new WeakSet();
 export const noteFilterState = { query: '', tag: 'all' };
 export const editingCompanionTraits = new Set();
 export const expandedSpells = new Set();

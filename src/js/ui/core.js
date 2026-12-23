@@ -4,7 +4,7 @@ import {
 import { $, toNum, sanitizeImageDataUrl } from '../utils.js';
 import { buildSessionSnapshot, idbPutHandle, idbDeleteHandle } from '../storage.js';
 import {
-  state, history, closeLiveEditors, expandedSpells, editingCompanionTraits
+  state, history, closeLiveEditors, pageLeavePruners, expandedSpells, editingCompanionTraits
 } from '../state.js';
 import { populateSheetInputs, closeAllInlineOverrides } from './sheet.js';
 import { resetSpellUiState } from './spellbook.js';
@@ -265,6 +265,7 @@ function openGuideView() {
   }
   closeLiveEditors.forEach(fn => fn());
   closeAllInlineOverrides();
+  if (state.character) pageLeavePruners.forEach(fn => fn(state.activePage));
   state.guideOpen = true;
   state.guidePrevTitle = document.title;
   document.body.classList.remove('is-sheet-view');
@@ -295,8 +296,13 @@ function closeGuideView({ restoreFocus = true } = {}) {
 }
 
 function setActivePage(pageNum) {
+  const prevPage = state.activePage;
+  const nextPage = [1, 2, 3, 4, 5, 6].includes(pageNum) ? pageNum : 1;
+  if (state.character && prevPage !== nextPage) {
+    pageLeavePruners.forEach(fn => fn(prevPage));
+  }
   if (state.guideOpen) closeGuideView({ restoreFocus: false });
-  state.activePage = [1, 2, 3, 4, 5, 6].includes(pageNum) ? pageNum : 1;
+  state.activePage = nextPage;
   $('page1View').classList.toggle('hidden', state.activePage !== 1);
   $('page2View').classList.toggle('hidden', state.activePage !== 2);
   $('page3View').classList.toggle('hidden', state.activePage !== 3);
@@ -586,8 +592,13 @@ function restoreModalFocus(backdrop) {
 }
 
 
+function syncDirtyAfterPrune() {
+  flushHistoryCommit();
+  setDirty(!history.isAtSaved(), '✓ Saved', { skipHistory: true, immediate: true });
+}
+
 export {
-  updateUndoRedoButtons, cancelHistoryTimer, flushHistoryCommit,
+  updateUndoRedoButtons, cancelHistoryTimer, flushHistoryCommit, syncDirtyAfterPrune,
   performUndo, performRedo,
   ensureSessionTabId, persistSessionNow, scheduleSessionPersist, clearSessionState,
   clearLinkedSource, setLinkedSource,

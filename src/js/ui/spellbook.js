@@ -1,7 +1,7 @@
 import { $, isPlainObject } from '../utils.js';
-import { computePreparedSummary, matchesSpellFilter, getAvailableCastSlots } from '../model.js';
-import { state, expandedSpells, openSpellCastUpdaters, spellFilterState } from '../state.js';
-import { setDirty, showNotice, showUndoableNotice } from './core.js';
+import { computePreparedSummary, matchesSpellFilter, getAvailableCastSlots, isBlankSpellEntry } from '../model.js';
+import { state, expandedSpells, openSpellCastUpdaters, spellFilterState, pendingNewEntries } from '../state.js';
+import { setDirty, showNotice, showUndoableNotice, syncDirtyAfterPrune } from './core.js';
 import { createClickToEditMarkdown } from './markdown-editor.js';
 import { renderStatusUI } from './modals.js';
 
@@ -264,8 +264,19 @@ function renderSpellLevel(lvl, focusNewIdx = null) {
     }
 
     const toggleExpand = () => {
-      if (expandedSpells.has(rowKey)) expandedSpells.delete(rowKey);
-      else expandedSpells.add(rowKey);
+      if (expandedSpells.has(rowKey)) {
+        if (isBlankSpellEntry(sp)) {
+          removeSpellAtIndex(lvl, idx);
+          renderSpellLevel(lvl);
+          updatePreparedSummaryUI();
+          updateSpellFilterUI();
+          syncDirtyAfterPrune();
+          return;
+        }
+        expandedSpells.delete(rowKey);
+      } else {
+        expandedSpells.add(rowKey);
+      }
       renderSpellLevel(lvl);
     };
 
@@ -527,6 +538,51 @@ function resetSpellUiState() {
   if (searchInp) searchInp.value = '';
 }
 
+function removeSpellAtIndex(lvl, idx) {
+  const list = lvl === 0
+    ? state.character.spellcasting.cantrips
+    : state.character.spellcasting.levels[String(lvl)]?.spells;
+  if (!Array.isArray(list) || idx < 0 || idx >= list.length) return;
+  list.splice(idx, 1);
+  const nextExpanded = new Set();
+  const prefix = `${lvl}:`;
+  for (const key of expandedSpells) {
+    if (!key.startsWith(prefix)) { nextExpanded.add(key); continue; }
+    const k = Number(key.slice(prefix.length));
+    if (k < idx) nextExpanded.add(key);
+    else if (k > idx) nextExpanded.add(`${lvl}:${k - 1}`);
+  }
+  expandedSpells.clear();
+  nextExpanded.forEach(k => expandedSpells.add(k));
+}
+
+function pruneBlankSpells() {
+  if (!state.character?.spellcasting) return false;
+  let removedAny = false;
+  for (let lvl = 0; lvl <= 9; lvl++) {
+    const list = lvl === 0
+      ? state.character.spellcasting.cantrips
+      : state.character.spellcasting.levels[String(lvl)]?.spells;
+    if (!Array.isArray(list)) continue;
+    let lvlChanged = false;
+    for (let idx = list.length - 1; idx >= 0; idx--) {
+      const sp = list[idx];
+      if (isBlankSpellEntry(sp) && (pendingNewEntries.has(sp) || expandedSpells.has(`${lvl}:${idx}`))) {
+        removeSpellAtIndex(lvl, idx);
+        lvlChanged = true;
+        removedAny = true;
+      }
+    }
+    if (lvlChanged) renderSpellLevel(lvl);
+  }
+  if (removedAny) {
+    updatePreparedSummaryUI();
+    updateSpellFilterUI();
+    syncDirtyAfterPrune();
+  }
+  return removedAny;
+}
+
 function renderAllSpellLevels() {
   for (let lvl = 0; lvl <= 9; lvl++) renderSpellLevel(lvl);
   updatePreparedSummaryUI();
@@ -537,5 +593,5 @@ function renderAllSpellLevels() {
 export {
   buildSpellbookShell, renderSpellSlotPips, refreshOpenSpellCastBars,
   updatePreparedSummaryUI, updateSpellFilterUI, renderPactMagicBar,
-  renderSpellLevel, resetSpellUiState, renderAllSpellLevels
+  renderSpellLevel, resetSpellUiState, renderAllSpellLevels, pruneBlankSpells
 };

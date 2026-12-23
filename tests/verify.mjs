@@ -3097,4 +3097,66 @@ await test('Modal background scroll lock and overscroll containment', () => {
   assert.ok(restoreBlock.includes('syncModalScrollLock()'), 'restoreModalFocus must call syncModalScrollLock()');
 });
 
+await test('Blank entry predicates identify untouched defaults and detect any user edit', () => {
+  // Spell
+  const blankSpell = { name: '', prepared: false, school: '', castingTime: '', range: '', components: '', duration: '', materialCost: '', materialConsumed: false, ritual: false, concentration: false, description: '' };
+  assert.equal(api.isBlankSpellEntry(blankSpell), true);
+  assert.equal(api.isBlankSpellEntry({ ...blankSpell, name: 'Light' }), false);
+  assert.equal(api.isBlankSpellEntry({ ...blankSpell, prepared: true }), false);
+  assert.equal(api.isBlankSpellEntry({ ...blankSpell, ritual: true }), false);
+  assert.equal(api.isBlankSpellEntry({ ...blankSpell, materialConsumed: true }), false);
+  assert.equal(api.isBlankSpellEntry({ ...blankSpell, description: 'Glows.' }), false);
+
+  // Inventory item
+  const blankItem = { id: 'item_1', name: '', quantity: 1, weight: null, category: 'Gear', equipped: false, attuned: false, value: '', notes: '' };
+  assert.equal(api.isBlankInventoryItem(blankItem), true);
+  assert.equal(api.isBlankInventoryItem({ ...blankItem, name: 'Rope' }), false);
+  assert.equal(api.isBlankInventoryItem({ ...blankItem, quantity: 2 }), false);
+  assert.equal(api.isBlankInventoryItem({ ...blankItem, weight: 5 }), false);
+  assert.equal(api.isBlankInventoryItem({ ...blankItem, category: 'Weapon' }), false);
+  assert.equal(api.isBlankInventoryItem({ ...blankItem, equipped: true }), false);
+  assert.equal(api.isBlankInventoryItem({ ...blankItem, value: '1 gp' }), false);
+
+  // Companion
+  const blankComp = api.normalizeCompanionEntry({ id: 'cmp_1', name: '', kind: 'Companion', hpCurrent: 10, hpMax: 10 });
+  assert.equal(api.isBlankCompanionEntry(blankComp), true);
+  assert.equal(api.isBlankCompanionEntry({ ...blankComp, name: 'Owl' }), false);
+  assert.equal(api.isBlankCompanionEntry({ ...blankComp, kind: 'Familiar' }), false);
+  assert.equal(api.isBlankCompanionEntry({ ...blankComp, ac: 11 }), false);
+  assert.equal(api.isBlankCompanionEntry({ ...blankComp, abilities: { ...blankComp.abilities, dex: 13 } }), false);
+  assert.equal(api.isBlankCompanionEntry({ ...blankComp, traits: 'Keen Sight' }), false);
+
+  // Note (ignores auto-populated date)
+  const blankNote = { id: 'note_1', title: '', tag: '', date: '2026-12-23', body: '' };
+  assert.equal(api.isBlankNoteEntry(blankNote), true);
+  assert.equal(api.isBlankNoteEntry({ ...blankNote, title: 'Session 1' }), false);
+  assert.equal(api.isBlankNoteEntry({ ...blankNote, tag: 'NPC' }), false);
+  assert.equal(api.isBlankNoteEntry({ ...blankNote, body: 'Met Barthen.' }), false);
+
+  // Attack
+  assert.equal(api.isBlankAttackEntry({ name: '', atkBonus: '', damageType: '' }), true);
+  assert.equal(api.isBlankAttackEntry({ name: 'Dagger', atkBonus: '', damageType: '' }), false);
+  assert.equal(api.isBlankAttackEntry({ name: '', atkBonus: '+4', damageType: '' }), false);
+
+  // Resource
+  const blankRes = { id: 'res_1', name: '', current: 1, max: 1, resetOn: 'long', display: 'pips' };
+  assert.equal(api.isBlankResourceEntry(blankRes), true);
+  assert.equal(api.isBlankResourceEntry({ ...blankRes, name: 'Ki' }), false);
+  assert.equal(api.isBlankResourceEntry({ ...blankRes, max: 2, current: 2 }), false);
+  assert.equal(api.isBlankResourceEntry({ ...blankRes, resetOn: 'short' }), false);
+
+  // Modifier
+  const blankMod = { id: 'mod_1', label: '', enabled: true, target: 'ac', mode: 'add', value: 1 };
+  assert.equal(api.isBlankModifierEntry(blankMod), true);
+  assert.equal(api.isBlankModifierEntry({ ...blankMod, label: 'Ring' }), false);
+  assert.equal(api.isBlankModifierEntry({ ...blankMod, target: 'init' }), false);
+  assert.equal(api.isBlankModifierEntry({ ...blankMod, mode: 'set' }), false);
+  assert.equal(api.isBlankModifierEntry({ ...blankMod, value: 2 }), false);
+
+  // Class
+  assert.equal(api.isBlankClassEntry({ name: '', level: 1 }), true);
+  assert.equal(api.isBlankClassEntry({ name: 'Fighter', level: 1 }), false);
+  assert.equal(api.isBlankClassEntry({ name: '', level: 2 }), false);
+});
+
 console.log(`\nAll ${passed} tests passed.`);

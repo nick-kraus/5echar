@@ -1,8 +1,9 @@
 import { $, escHtml } from '../utils.js';
 import { renderMarkdown, getNoteExcerpt } from '../markdown.js';
 import { scoreNoteMatch, findNoteByWikilink } from '../notes.js';
-import { state, noteFilterState, closeLiveEditors } from '../state.js';
-import { setActivePage, showNotice } from './core.js';
+import { isBlankNoteEntry } from '../model.js';
+import { state, noteFilterState, closeLiveEditors, pendingNewEntries } from '../state.js';
+import { setActivePage, showNotice, syncDirtyAfterPrune } from './core.js';
 import { renderMirrorDiv } from './markdown-editor.js';
 
 function resetNotesUiState() {
@@ -20,6 +21,7 @@ function openNoteByWikilink(target) {
     showNotice(`No note found matching "[[${target}]]".`, 'warning');
     return;
   }
+  pruneBlankPendingNotes(match.id);
   noteFilterState.query = '';
   noteFilterState.tag = 'all';
   const inp = $('notesSearchInput');
@@ -232,6 +234,7 @@ function renderNotes({ forceCloseLive = false } = {}) {
 
       btn.addEventListener('click', () => {
         if (state.selectedNoteId === note.id) return;
+        pruneBlankPendingNotes(note.id);
         state.selectedNoteId = note.id;
         renderNotes({ forceCloseLive: true });
       });
@@ -243,6 +246,20 @@ function renderNotes({ forceCloseLive = false } = {}) {
 }
 
 
+function pruneBlankPendingNotes(excludeId = null) {
+  const notes = state.character?.notes;
+  if (!Array.isArray(notes) || notes.length === 0) return false;
+  const before = notes.length;
+  state.character.notes = notes.filter(n => n.id === excludeId || !(pendingNewEntries.has(n) && isBlankNoteEntry(n)));
+  if (state.character.notes.length === before) return false;
+  if (state.selectedNoteId && !state.character.notes.some(n => n.id === state.selectedNoteId)) {
+    state.selectedNoteId = state.character.notes[0]?.id || null;
+  }
+  renderNotes({ forceCloseLive: true });
+  syncDirtyAfterPrune();
+  return true;
+}
+
 export {
-  resetNotesUiState, openNoteByWikilink, renderNotesPrintList, renderNotes
+  resetNotesUiState, openNoteByWikilink, renderNotesPrintList, renderNotes, pruneBlankPendingNotes
 };

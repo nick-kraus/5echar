@@ -5,11 +5,12 @@ import {
   filterInventoryItems, hasPrintableInventory
 } from '../inventory.js';
 import { computeDerived } from '../derived.js';
+import { isBlankInventoryItem } from '../model.js';
 import { renderMarkdown } from '../markdown.js';
 import {
-  state, inventoryFilterState, expandedInventoryIds, editingInventoryNotes
+  state, inventoryFilterState, expandedInventoryIds, editingInventoryNotes, pendingNewEntries
 } from '../state.js';
-import { setDirty, showUndoableNotice } from './core.js';
+import { setDirty, showUndoableNotice, syncDirtyAfterPrune } from './core.js';
 import { createClickToEditMarkdown } from './markdown-editor.js';
 
 function ensureInventoryState() {
@@ -283,6 +284,12 @@ function renderInventory({ focusItemId = null } = {}) {
 
       const row = document.createElement('div');
       row.className = 'inv-row';
+      wrap.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !editingInventoryNotes.has(item.id) && pendingNewEntries.has(item) && isBlankInventoryItem(item)) {
+          e.stopPropagation();
+          pruneBlankPendingItems();
+        }
+      });
 
       const eqInp = document.createElement('input');
       eqInp.type = 'checkbox';
@@ -411,6 +418,10 @@ function renderInventory({ focusItemId = null } = {}) {
           expanded: isExpanded,
           onClick: () => {
             if (expandedInventoryIds.has(item.id)) {
+              if (pendingNewEntries.has(item) && isBlankInventoryItem(item)) {
+                pruneBlankPendingItems();
+                return;
+              }
               expandedInventoryIds.delete(item.id);
               editingInventoryNotes.delete(item.id);
             } else {
@@ -506,7 +517,28 @@ function renderInventory({ focusItemId = null } = {}) {
   renderInventoryPrintView(precomputed);
 }
 
+function pruneBlankPendingItems() {
+  const items = state.character?.inventory?.items;
+  if (!Array.isArray(items) || items.length === 0) return false;
+  const removedIds = [];
+  state.character.inventory.items = items.filter(it => {
+    if (pendingNewEntries.has(it) && isBlankInventoryItem(it)) {
+      removedIds.push(it.id);
+      return false;
+    }
+    return true;
+  });
+  if (removedIds.length === 0) return false;
+  removedIds.forEach(id => {
+    expandedInventoryIds.delete(id);
+    editingInventoryNotes.delete(id);
+  });
+  renderInventory();
+  syncDirtyAfterPrune();
+  return true;
+}
+
 export {
   ensureInventoryState, resetInventoryUiState, renderInventorySummary,
-  renderInventoryPrintView, renderInventory
+  renderInventoryPrintView, renderInventory, pruneBlankPendingItems
 };
