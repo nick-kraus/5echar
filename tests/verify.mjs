@@ -106,7 +106,7 @@ await test('All static $("id") references exist in their corresponding HTML mark
       label: 'index.html',
       markup: htmlWithoutScript,
       files: jsFiles.filter(f => !f.includes(`${path.sep}pages${path.sep}`)),
-      optionalIds: new Set(['embeddedSampleData'])
+      optionalIds: new Set()
     },
     {
       label: 'party.html',
@@ -2444,10 +2444,12 @@ await test('Campaign helpers: URL normalization, #server= invites, token-free #p
   assert.deepEqual(sortedByHp.map(x => x.name), ['A', 'C', 'B']);
 
   // Static online-only HTML marker pairs & multi-page structure
-  const starts = (html.match(/<!--\s*online-only:campaign:start\s*-->/g) || []).length;
-  const ends = (html.match(/<!--\s*online-only:campaign:end\s*-->/g) || []).length;
-  assert.equal(starts, ends, 'Mismatched online-only:campaign start/end markers');
-  assert.ok(starts >= 5);
+  for (const [scope, minCount] of [['campaign', 5], ['cloud', 5], ['sample', 1]]) {
+    const starts = (html.match(new RegExp(`<!--\\s*online-only:${scope}:start\\s*-->`, 'g')) || []).length;
+    const ends = (html.match(new RegExp(`<!--\\s*online-only:${scope}:end\\s*-->`, 'g')) || []).length;
+    assert.equal(starts, ends, `Mismatched online-only:${scope} start/end markers`);
+    assert.ok(starts >= minCount, `Expected at least ${minCount} online-only:${scope} blocks, got ${starts}`);
+  }
   assert.ok(htmlWithoutScript.includes('id="partySwitcherBar"'));
   assert.ok(htmlWithoutScript.includes('id="readOnlySheetBanner"'));
   assert.ok(htmlWithoutScript.includes('id="conflictModalBackdrop"'));

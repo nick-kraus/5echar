@@ -5,6 +5,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { FORMAT_ID } from '../src/js/constants.js';
+import { BASE85_ALPHABET, encodeBase85 } from './base85.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
@@ -60,16 +61,23 @@ async function build() {
   const samplePath = path.join(samplesDir, 'lyra-vance.5echar');
   const sampleMin = JSON.stringify(JSON.parse(fs.readFileSync(samplePath, 'utf8')));
   const offlineStubPath = path.join(repoRoot, 'scripts', 'campaign-offline-stub.js');
+  const offlineCloudStubPath = path.join(repoRoot, 'scripts', 'cloud-offline-stub.js');
 
   const stripOnlineOnlyHtml = html =>
-    html.replace(/<!--\s*online-only:campaign:start\s*-->[\s\S]*?<!--\s*online-only:campaign:end\s*-->/g, '');
+    html.replace(/<!--\s*online-only:(campaign|cloud|sample):start\s*-->[\s\S]*?<!--\s*online-only:\1:end\s*-->/g, '');
 
-  const offlineCampaignPlugin = {
-    name: 'strip-campaign-offline',
+  const offlineStubsPlugin = {
+    name: 'strip-online-only-offline',
     setup(buildApi) {
       buildApi.onResolve({ filter: /campaign\.js$/ }, args => {
         if (args.resolveDir.includes(`${path.sep}js`) || args.path.includes('ui/campaign.js')) {
           return { path: offlineStubPath };
+        }
+        return null;
+      });
+      buildApi.onResolve({ filter: /cloud\.js$/ }, args => {
+        if (args.resolveDir.includes(`${path.sep}js`) || args.path.includes('ui/cloud.js')) {
+          return { path: offlineCloudStubPath };
         }
         return null;
       });
@@ -116,7 +124,7 @@ async function build() {
       ...ESBUILD_OPTS,
       format: 'iife',
       target: ['es2020'],
-      plugins: [offlineCampaignPlugin]
+      plugins: [offlineStubsPlugin]
     })
   ]);
 
@@ -155,9 +163,8 @@ async function build() {
   const distServerBytes = buildHostedHtml('server.html', [['./js/pages/server-page.js', `./assets/${serverBundle.fileName}`]]);
   const distServerGuideBytes = buildHostedHtml('server-guide.html');
 
-  // Target 2: Standalone single-file offline HTML (strips all hosted pages/campaign code)
+  // Target 2: Standalone single-file offline HTML (strips hosted pages, campaign, cloud sync, and sample)
   const safeCss = offlineCssBytes.toString('utf8').replace(/<\/style/gi, '<\\/style');
-  const safeSample = escapeInlineScript(sampleMin);
   const safeJsIife = escapeInlineScript(Buffer.from(jsIifeRes.outputFiles[0].contents).toString('utf8'));
 
   let offlineHtml = minifyHtml(stripOnlineOnlyHtml(srcHtml));
@@ -166,17 +173,21 @@ async function build() {
   offlineHtml = replaceRequired(
     offlineHtml,
     jsTagRe,
-    () => `<script type="application/json" id="embeddedSampleData">${safeSample}</script><script>${safeJsIife}</script>`,
+    () => `<script>${safeJsIife}</script>`,
     'offline module script tag'
   );
   const offlineInnerBytes = Buffer.from(offlineHtml, 'utf8');
-  const offlineGzipB64 = zlib.gzipSync(offlineInnerBytes, { level: 9 }).toString('base64');
+  const offlineGzipB85 = encodeBase85(zlib.gzipSync(offlineInnerBytes, { level: 9 }));
   const bootScript =
     `(async()=>{try{` +
     `const t=document.getElementById('offlinePayload').textContent.trim();` +
     `if(typeof DecompressionStream!=='function')throw new Error('This browser does not support DecompressionStream.');` +
-    `const b=atob(t),u=new Uint8Array(b.length);` +
-    `for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);` +
+    `const A='${BASE85_ALPHABET}',M=new Int8Array(128).fill(-1);` +
+    `for(let i=0;i<85;i++)M[A.charCodeAt(i)]=i;` +
+    `const n=t.length,q=n/5|0,r=n%5;if(r===1)throw new Error('Invalid offline payload');` +
+    `const u=new Uint8Array(q*4+(r?r-1:0));let o=0;` +
+    `for(let i=0;i<q*5;i+=5){let v=0;for(let j=0;j<5;j++){const d=M[t.charCodeAt(i+j)];if(d<0)throw new Error('Invalid offline payload');v=v*85+d;}u[o++]=v>>>24;u[o++]=v>>>16;u[o++]=v>>>8;u[o++]=v;}` +
+    `if(r){let v=0;for(let j=0;j<5;j++){const d=j<r?M[t.charCodeAt(q*5+j)]:84;if(d<0)throw new Error('Invalid offline payload');v=v*85+d;}for(let j=0;j<r-1;j++)u[o++]=v>>>(24-j*8);}` +
     `const h=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();` +
     `window.__OFFLINE_BUNDLE_HTML__='<!DOCTYPE html>\\n'+document.documentElement.outerHTML;` +
     `document.open();document.write(h);document.close();` +
@@ -187,7 +198,7 @@ async function build() {
     `<body style="margin:0;background:#1a1917;color:#ede9e0;font:14px/1.4 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh">` +
     `<noscript>Enable JavaScript to open 5echar.</noscript>` +
     `<div id="bootMsg">Loading 5echar…</div>` +
-    `<script type="text/plain" id="offlinePayload">${offlineGzipB64}</script>` +
+    `<script type="text/plain" id="offlinePayload">${offlineGzipB85}</script>` +
     `<script>${bootScript}</script>` +
     `</body></html>`;
   const offlineBytes = Buffer.from(offlineShellHtml, 'utf8');

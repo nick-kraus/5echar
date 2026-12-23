@@ -897,7 +897,16 @@ const closeDropboxModal = () => dropbox.closeModal();
 
 const refreshGDriveFilesList = opts => gdrive.refreshFiles(opts);
 const disconnectGDrive = () => gdrive.disconnect();
-const saveCurrentCharacterToGDrive = (name, opts) => gdrive.saveCurrent(name, opts);
+const saveCurrentCharacterToGDrive = (name, opts = {}) => {
+  if (opts?.matchCurrentFile && !opts.existingFileId) {
+    const normName = normalizeGDriveFileName(name, state.character?.name || 'character');
+    const existingFileId = state.currentGDriveFileId && normName.toLowerCase() === state.currentFileName.toLowerCase()
+      ? state.currentGDriveFileId
+      : '';
+    return gdrive.saveCurrent(name, { ...opts, existingFileId });
+  }
+  return gdrive.saveCurrent(name, opts);
+};
 const openGDriveFileByEntry = entry => gdrive.openEntry(entry);
 const openGDriveModal = opts => gdrive.openModal(opts);
 const closeGDriveModal = () => gdrive.closeModal();

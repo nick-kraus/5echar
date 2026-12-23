@@ -39,12 +39,14 @@
         <circle cx="6.5" cy="11.5" r="2"/>
       </g>
     </symbol>
+    <!-- online-only:cloud:start -->
     <symbol id="ico-dropbox" viewBox="0 0 24 24">
       <path fill="currentColor" d="M6.8 3.2 1.5 6.6l5.3 3.4 5.2-3.4-5.2-3.4Zm10.4 0L12 6.6l5.2 3.4 5.3-3.4-5.3-3.4ZM1.5 13.4l5.3 3.4 5.2-3.4-5.2-3.4-5.3 3.4Zm15.7-3.4L12 13.4l5.2 3.4 5.3-3.4-5.3-3.4ZM6.8 18l5.2 3.3 5.2-3.3-5.2-3.4L6.8 18Z"/>
     </symbol>
     <symbol id="ico-gdrive" viewBox="0 0 24 24">
       <path fill="currentColor" d="M8.6 3.5h6.8l6.8 11.7h-6.8L8.6 3.5Zm-1.1 1.9L1.8 15.2l3.4 5.8 5.7-9.8-3.4-5.8Zm1.6 10.7L5.7 21h13.1l3.4-4.9H9.1Z"/>
     </symbol>
+    <!-- online-only:cloud:end -->
     <symbol id="ico-github" viewBox="0 0 24 24">
       <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.48 2 2 6.58 2 12.24c0 4.52 2.87 8.36 6.84 9.71.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.9 1.57 2.35 1.12 2.92.86.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.27 2.75 1.05a9.35 9.35 0 0 1 5 0c1.91-1.32 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.22 10.22 0 0 0 22 12.24C22 6.58 17.52 2 12 2Z"/>
     </symbol>
@@ -93,8 +95,10 @@
           <button type="button" class="menu-item primary" id="btnSaveJson" role="menuitem" title="Overwrite opened file in place (Ctrl+S)"><span>Save</span><span class="menu-item-hint">Ctrl+S</span></button>
           <button type="button" class="menu-item" id="btnDownloadJson" role="menuitem" title="Download a separate .5echar copy"><span>Download Copy</span></button>
           <button type="button" class="menu-item" id="btnOpenShare" role="menuitem" title="Create a shareable link or send the character file"><span>Share…</span></button>
+          <!-- online-only:cloud:start -->
           <button type="button" class="menu-item" id="btnOpenDropbox" role="menuitem" title="Open or save character files in your Dropbox App folder"><span class="menu-item-label"><svg class="ico-brand" aria-hidden="true"><use href="#ico-dropbox"/></svg><span>Dropbox…</span></span></button>
           <button type="button" class="menu-item" id="btnOpenGDrive" role="menuitem" title="Open or save character files in your Google Drive 5echar folder"><span class="menu-item-label"><svg class="ico-brand" aria-hidden="true"><use href="#ico-gdrive"/></svg><span>Google Drive…</span></span></button>
+          <!-- online-only:cloud:end -->
           <!-- online-only:campaign:start -->
           <a class="menu-item" href="./server.html" role="menuitem" title="Connect to a self-hosted Cloudflare campaign server or manage invites"><span>Campaign Server…</span></a>
           <a class="menu-item" href="./party.html" role="menuitem" title="View multiple character sheets together (local files or campaign server)"><span>DM Party View</span></a>
@@ -146,8 +150,10 @@
             </div>
             <div class="choice-actions">
               <button type="button" class="btn" id="btnStartLoad">Open Character File</button>
+              <!-- online-only:cloud:start -->
               <button type="button" class="btn" id="btnStartDropbox"><svg class="ico-brand" aria-hidden="true"><use href="#ico-dropbox"/></svg><span>Open from Dropbox</span></button>
               <button type="button" class="btn" id="btnStartGDrive"><svg class="ico-brand" aria-hidden="true"><use href="#ico-gdrive"/></svg><span>Open from Google Drive</span></button>
+              <!-- online-only:cloud:end -->
               <!-- online-only:campaign:start -->
               <a class="btn" href="./server.html">Campaign Server…</a>
               <a class="btn" href="./party.html">DM Party View</a>
@@ -155,10 +161,12 @@
             </div>
           </div>
         </div>
+        <!-- online-only:sample:start -->
         <div class="start-sample-bar">
           <span>Want to explore everything right away?</span>
           <button type="button" class="btn btn-sm" id="btnStartSample">Load Sample Character (Lyra Vance)</button>
         </div>
+        <!-- online-only:sample:end -->
       </div>
 
       <form id="createCharacterForm" class="create-form hidden">
@@ -929,8 +937,10 @@
           <li><strong>Download Copy:</strong> Saves a separate <code>.5echar</code> file without changing which file you have linked.</li>
           <li><strong>Refresh safety:</strong> Reloading the tab keeps your character, active page, and unsaved edits. Closing the tab drops unsaved work. After a browser restart, Chrome asks once to reconnect your linked file before writing to it.</li>
           <li><strong>Share Links (Menu → Share…):</strong> Packs a snapshot of your character into a clickable link. Future edits won't update old links. Links omit uploaded portraits and faction emblems to stay short, so use <strong>Download Copy</strong> or native <strong>Share File</strong> when you want images included.</li>
+          <!-- online-only:cloud:start -->
           <li><strong>Dropbox Sync (Menu → Dropbox…):</strong> Connects to your own isolated <code>/Apps/5echar/</code> folder in Dropbox when using the hosted site or <code>http://localhost:8000/</code>. Once signed in, this browser remembers your Dropbox connection until you click Disconnect, and <code>Ctrl+S</code> overwrites the linked file directly in every browser.</li>
           <li><strong>Google Drive Sync (Menu → Google Drive…):</strong> Connects only to files created by 5echar inside a <code>5echar</code> folder in your Google Drive when using the hosted site or <code>http://localhost:8000/</code>. Once linked, <code>Ctrl+S</code> overwrites the file directly in any browser.</li>
+          <!-- online-only:cloud:end -->
           <!-- online-only:campaign:start -->
           <li><strong>Campaign Server &amp; DM Party View (hosted site only):</strong> Deploy your own free Cloudflare Workers + D1 server in a few clicks from the <a class="guide-demo-link" href="./server-guide.html#secDeploy">Campaign Server Guide</a> (no credit card or terminal required), or deploy from the <code>sync-server/</code> folder with the CLI. Manage accounts, DM signup codes, and campaigns on the dedicated <a class="guide-demo-link" href="./server.html">Campaign Server</a> page. Friends register a DM account with a signup code, create isolated campaigns, and share zero-account player invite links. Open the <a class="guide-demo-link" href="./party.html">Party Dashboard</a> to view multiple character sheets as cards or a sortable table, or drop local <code>.5echar</code> files into the Local Party Binder with no server at all. Click <strong>New Tab</strong> (or Ctrl+click or middle-click <strong>Open Sheet</strong>) to keep several characters open in separate browser tabs. See the <a class="guide-demo-link" href="./server-guide.html">Campaign Server Guide</a> for setup steps, security details, and limits.</li>
           <!-- online-only:campaign:end -->
@@ -1380,6 +1390,7 @@
     </div>
   </div>
 
+  <!-- online-only:cloud:start -->
   <!-- Dropbox App Folder Sync Modal (OAuth 2.0 PKCE, screen only) -->
   <div class="dropbox-modal-backdrop hidden no-print" id="dropboxModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="dropboxModalTitle">
     <div class="dropbox-modal">
@@ -1483,6 +1494,7 @@
       </div>
     </div>
   </div>
+  <!-- online-only:cloud:end -->
 
   <!-- Source Data Import Modal (offline + hosted) -->
   <div class="dropbox-modal-backdrop hidden no-print" id="refImportModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="refImportModalTitle">

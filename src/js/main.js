@@ -16,7 +16,6 @@ import {
 import { makeUniqueNoteId, normalizeNoteEntry, serializeNoteToMarkdown, buildNotesZip } from './notes.js';
 import { makeUniqueItemId, formatInventorySummaryLines, hasPrintableInventory } from './inventory.js';
 import { fetchTextWithRetry } from './storage.js';
-import { normalizeGDriveFileName } from './cloud-helpers.js';
 import {
   state, history, closeLiveEditors, pageLeavePruners, pendingNewEntries,
   expandedSpells, spellFilterState, noteFilterState, inventoryFilterState
@@ -354,6 +353,7 @@ function bindCloudModal({
   refreshBtnId, saveBtnId, filesListId, openSelector, openDatasetKey, filesKey,
   openModal, closeModal, onConnect, onDisconnect, onRefresh, onSave, onOpenEntry, setFileMenuOpen
 }) {
+  if (!$(backdropId)) return;
   $(openBtnId).addEventListener('click', () => { setFileMenuOpen(false); openModal(); });
   $(startBtnId).addEventListener('click', () => openModal());
   bindModalClose(backdropId, closeBtnId, closeModal);
@@ -432,16 +432,7 @@ function bindFileMenuAndCloudEvents(setFileMenuOpen) {
     openModal: openGDriveModal, closeModal: closeGDriveModal,
     onConnect: connectGDrive, onDisconnect: disconnectGDrive,
     onRefresh: () => refreshGDriveFilesList(),
-    onSave: () => {
-      const rawName = $('gdriveSaveNameInput').value;
-      const normName = normalizeGDriveFileName(rawName, state.character?.name || 'character');
-      saveCurrentCharacterToGDrive(rawName, {
-        existingFileId: state.currentGDriveFileId && normName.toLowerCase() === state.currentFileName.toLowerCase()
-          ? state.currentGDriveFileId
-          : '',
-        fromModal: true
-      });
-    },
+    onSave: () => saveCurrentCharacterToGDrive($('gdriveSaveNameInput').value, { matchCurrentFile: true, fromModal: true }),
     onOpenEntry: openGDriveFileByEntry, setFileMenuOpen
   });
 
@@ -649,41 +640,38 @@ function bindStartAndCreateEvents(setFileMenuOpen) {
   $('btnStartLoad').addEventListener('click', openJsonFile);
   let cachedSampleRaw = '';
   let sampleLoading = false;
-  $('btnStartSample').addEventListener('click', async () => {
-    if (sampleLoading) return;
-    showStartError('');
-    const btn = $('btnStartSample');
-    const sampleEl = $('embeddedSampleData');
-    let rawSample = '';
-    if (sampleEl && sampleEl.textContent.trim()) {
-      rawSample = sampleEl.textContent;
-    } else if (cachedSampleRaw) {
-      rawSample = cachedSampleRaw;
-    } else {
-      sampleLoading = true;
-      const origLabel = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = 'Loading sample...';
-      try {
-        rawSample = await fetchTextWithRetry('./samples/lyra-vance.5echar', { fetchOptions: { cache: 'default' } });
-      } catch (err) {
-        showStartError(`Could not load sample character (${err.message}).`);
-        return;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = origLabel;
-        sampleLoading = false;
+  const startSampleBtn = $('btnStartSample');
+  if (startSampleBtn) {
+    startSampleBtn.addEventListener('click', async () => {
+      if (sampleLoading) return;
+      showStartError('');
+      let rawSample = cachedSampleRaw;
+      if (!rawSample) {
+        sampleLoading = true;
+        const origLabel = startSampleBtn.textContent;
+        startSampleBtn.disabled = true;
+        startSampleBtn.textContent = 'Loading sample...';
+        try {
+          rawSample = await fetchTextWithRetry('./samples/lyra-vance.5echar', { fetchOptions: { cache: 'default' } });
+        } catch (err) {
+          showStartError(`Could not load sample character (${err.message}).`);
+          return;
+        } finally {
+          startSampleBtn.disabled = false;
+          startSampleBtn.textContent = origLabel;
+          sampleLoading = false;
+        }
       }
-    }
-    applyLoadedJson(rawSample, null, '');
-    if (state.character) {
-      if (!sampleEl?.textContent?.trim()) cachedSampleRaw = rawSample;
-      showNotice(
-        'Loaded sample character "Lyra Vance" (SRD 5.1) as an unlinked copy. Click Save to save your own file.',
-        'info'
-      );
-    }
-  });
+      applyLoadedJson(rawSample, null, '');
+      if (state.character) {
+        cachedSampleRaw = rawSample;
+        showNotice(
+          'Loaded sample character "Lyra Vance" (SRD 5.1) as an unlinked copy. Click Save to save your own file.',
+          'info'
+        );
+      }
+    });
+  }
   $('btnCancelCreate').addEventListener('click', () => {
     $('createCharacterForm').classList.add('hidden');
     $('startChoiceView').classList.remove('hidden');
