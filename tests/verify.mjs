@@ -15,6 +15,7 @@ import * as storage from '../src/js/storage.js';
 import * as share from '../src/js/share.js';
 import * as cloudHelpers from '../src/js/cloud-helpers.js';
 import * as campaignHelpers from '../src/js/campaign-helpers.js';
+import * as referenceImport from '../src/js/reference-import.js';
 
 const api = {
   ...constants,
@@ -28,7 +29,8 @@ const api = {
   ...storage,
   ...share,
   ...cloudHelpers,
-  ...campaignHelpers
+  ...campaignHelpers,
+  ...referenceImport
 };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1411,6 +1413,7 @@ await test('File pickers accept .5echar (with legacy .json fallback) and avoid u
     .replace(/<style[\s\S]*?<\/style>/gi, '')
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<section class="guide-section" id="guideSecImport">[\s\S]*?<\/section>/gi, '')
     .replace(/accept="[^"]*"/g, '');
   assert.ok(!visibleMarkup.includes('Load JSON'));
   assert.ok(!visibleMarkup.includes('.json'));
@@ -1704,7 +1707,7 @@ await test('In-app Guide page is accessible from menu, non-printing, and free of
   const guideMatch = htmlWithoutScript.match(/<main class="guide-screen hidden no-print" id="guideView"[\s\S]*?<\/main>/);
   assert.ok(guideMatch, '#guideView <main> block must exist');
   const guideHtml = guideMatch[0];
-  for (const id of ['guideSecFiles', 'guideSecAuto', 'guideSecDice', 'guideSecMarkdown', 'guideSecShortcuts']) {
+  for (const id of ['guideSecFiles', 'guideSecAuto', 'guideSecDice', 'guideSecMarkdown', 'guideSecImport', 'guideSecShortcuts']) {
     assert.ok(guideHtml.includes(`id="${id}"`), `Missing guide section #${id}`);
   }
   assert.ok(!/href="#guideSec/i.test(guideHtml), 'Guide jump controls must not mutate location.hash');
@@ -1730,7 +1733,14 @@ await test('In-app Guide page is accessible from menu, non-printing, and free of
     const re = new RegExp(`\\b${escaped}\\b`, 'i');
     assert.ok(!re.test(guideText), `Banned word/phrase found in #guideView: "${phrase}"`);
   }
-  assert.ok(!/\bjson\b/i.test(guideText), 'Guide prose must not mention JSON');
+  const guideTextWithoutImport = guideHtml
+    .replace(/<section class="guide-section" id="guideSecImport">[\s\S]*?<\/section>/gi, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ');
+  assert.ok(!/\bjson\b/i.test(guideTextWithoutImport), 'Guide prose outside #guideSecImport must not mention JSON');
   assert.ok(!guideText.includes('.json'), 'Guide prose must not mention .json');
   assert.ok(!guideText.includes('—'), 'Guide prose must avoid em-dash crutches');
 });
@@ -2731,6 +2741,270 @@ await test('Server check retry helpers classify transient errors and format tran
     api.formatServerCheckError({ message: 'Server returned HTTP 404', status: 404 }),
     'Could not reach server: Server returned HTTP 404'
   );
+});
+
+await test('Structured source-data import: SRD spells, items, creatures, tags, duplicates, and safety guards', () => {
+  // 1. SRD 5.1 Irresistible Dance spell fixture
+  const danceJson = JSON.stringify({
+    name: 'Irresistible Dance',
+    source: 'SRD',
+    level: 6,
+    school: 'E',
+    time: [{ number: 1, unit: 'action' }],
+    range: { type: 'point', distance: { type: 'feet', amount: 30 } },
+    components: { v: true },
+    duration: [{ type: 'timed', duration: { type: 'minute', amount: 1 }, concentration: true }],
+    entries: [
+      "Choose one creature that you can see within range. The target begins a comic dance in place for the duration. Creatures that can't be {@condition charmed} are immune to this spell.",
+      'A dancing creature must use all its movement to dance without leaving its space and has disadvantage on Dexterity saving throws and attack rolls. As an action, a dancing creature makes a Wisdom saving throw to regain control of itself. On a successful save, the spell ends.'
+    ],
+    savingThrow: ['wisdom'],
+    classes: { fromClassList: [{ name: 'Bard', source: 'SRD' }, { name: 'Wizard', source: 'SRD' }] }
+  });
+  const danceRes = api.parseSourceDataInput(danceJson);
+  assert.equal(danceRes.records.length, 1);
+  assert.equal(danceRes.records[0].kind, 'spell');
+  assert.equal(danceRes.records[0].level, 6);
+  assert.equal(danceRes.records[0].entry.school, 'Enchantment');
+  assert.equal(danceRes.records[0].entry.castingTime, '1 action');
+  assert.equal(danceRes.records[0].entry.range, '30 feet');
+  assert.equal(danceRes.records[0].entry.components, 'V');
+  assert.equal(danceRes.records[0].entry.duration, 'Concentration, up to 1 minute');
+  assert.equal(danceRes.records[0].entry.concentration, true);
+  assert.equal(danceRes.records[0].entry.ritual, false);
+  assert.ok(danceRes.records[0].entry.description.includes('*charmed*'));
+  assert.ok(!danceRes.records[0].entry.description.includes('{@'));
+
+  // 2. SRD spell edge cases: cantrip, ritual + area range, reaction condition, costly consumed material, higher-level scaling, nested blocks
+  const spellBatch = api.parseSourceDataInput('```json\n' + JSON.stringify({
+    spell: [
+      {
+        name: 'Fire Bolt',
+        source: 'SRD',
+        level: 0,
+        school: 'V',
+        time: [{ number: 1, unit: 'action' }],
+        range: { type: 'point', distance: { type: 'feet', amount: 120 } },
+        components: { v: true, s: true },
+        duration: [{ type: 'instant' }],
+        entries: ['Make a ranged spell attack dealing {@damage 1d10} fire damage.']
+      },
+      {
+        name: 'Detect Magic',
+        source: 'SRD',
+        level: 1,
+        school: 'D',
+        meta: { ritual: true },
+        time: [{ number: 1, unit: 'action' }],
+        range: { type: 'radius', distance: { type: 'feet', amount: 30 } },
+        components: { v: true, s: true },
+        duration: [{ type: 'timed', duration: { type: 'minute', amount: 10 }, concentration: true }],
+        entries: ['Sense magic within 30 feet.']
+      },
+      {
+        name: 'Shield',
+        source: 'SRD',
+        level: 1,
+        school: 'A',
+        time: [{ number: 1, unit: 'reaction', condition: 'which you take when you are hit by an attack' }],
+        range: { type: 'point', distance: { type: 'self' } },
+        components: { v: true, s: true },
+        duration: [{ type: 'timed', duration: { type: 'round', amount: 1 } }],
+        entries: ['Gain +5 AC until your next turn.']
+      },
+      {
+        name: 'Revivify',
+        source: 'SRD',
+        level: 3,
+        school: 'N',
+        time: [{ number: 1, unit: 'action' }],
+        range: { type: 'point', distance: { type: 'touch' } },
+        components: { v: true, s: true, m: { text: 'diamonds worth 300 gp, which the spell consumes', cost: 30000, consume: true } },
+        duration: [{ type: 'instant' }],
+        entries: ['Return a recently dead creature to life.']
+      },
+      {
+        name: 'Fireball',
+        source: 'SRD',
+        level: 3,
+        school: 'V',
+        time: [{ number: 1, unit: 'action' }],
+        range: { type: 'point', distance: { type: 'feet', amount: 150 } },
+        components: { v: true, s: true, m: 'a tiny ball of bat guano and sulfur' },
+        duration: [{ type: 'instant' }],
+        entries: [
+          'A bright streak flashes to a point within range ({@dc 15}, {@b {@damage 8d6}} fire).',
+          { type: 'list', items: ['Ignites unattended objects', { type: 'item', name: 'Cover', entry: 'Spreads around corners.' }] },
+          { type: 'inset', name: 'Note', entries: ['Works in open air.'] },
+          { type: 'table', caption: 'Roll Table', colLabels: ['d4', 'Effect'], rows: [[{ type: 'cell', roll: { exact: 1 } }, 'Flare']] }
+        ],
+        entriesHigherLevel: [
+          { type: 'entries', name: 'At Higher Levels', entries: ['Damage increases by {@scaledamage 8d6|3-9|1d6} per slot level above 3rd.'] }
+        ]
+      }
+    ]
+  }) + '\n```');
+  assert.equal(spellBatch.records.length, 5);
+  assert.equal(spellBatch.records[0].level, 0);
+  assert.ok(spellBatch.records[0].entry.description.includes('`1d10`'));
+  assert.equal(spellBatch.records[1].entry.ritual, true);
+  assert.equal(spellBatch.records[1].entry.range, 'Self (30-foot-radius sphere)');
+  assert.ok(spellBatch.records[2].entry.castingTime.includes('reaction'));
+  assert.ok(spellBatch.records[2].entry.castingTime.includes('hit by an attack'));
+  assert.equal(spellBatch.records[3].entry.materialCost, '300 gp (consumed)');
+  assert.ok(spellBatch.records[4].entry.description.includes('DC 15'));
+  assert.ok(spellBatch.records[4].entry.description.includes('**`8d6`**'));
+  assert.ok(spellBatch.records[4].entry.description.includes('- **Cover.** Spreads around corners.'));
+  assert.ok(spellBatch.records[4].entry.description.includes('> **Note**'));
+  assert.ok(spellBatch.records[4].entry.description.includes('**Roll Table**'));
+  assert.ok(spellBatch.records[4].entry.description.includes('*At Higher Levels:* Damage increases by `1d6`'));
+
+  // 3. SRD Items: weapon + attunement + suffixed codes, wondrous item, armor, consumable
+  const flameRes = api.parseSourceDataInput(JSON.stringify({
+    name: 'Flame Tongue Longsword',
+    source: 'SRD',
+    type: 'M|SRD',
+    weaponCategory: 'martial',
+    rarity: 'rare',
+    reqAttune: true,
+    weight: 3,
+    value: 500000,
+    dmg1: '1d8',
+    dmg2: '1d10',
+    dmgType: 'S',
+    property: ['V|SRD'],
+    bonusWeapon: '+1',
+    entries: ['Deals an extra {@damage 2d6} fire damage while ablaze.']
+  }));
+  assert.equal(flameRes.records[0].kind, 'item');
+  assert.equal(flameRes.records[0].entry.category, 'Weapon');
+  assert.equal(flameRes.records[0].entry.weight, 3);
+  assert.equal(flameRes.records[0].entry.value, '5000 gp');
+  assert.equal(flameRes.records[0].entry.attuned, false);
+  assert.equal(flameRes.records[0].requiresAttunement, true);
+  assert.deepEqual(flameRes.records[0].weaponAttack, {
+    name: 'Flame Tongue Longsword',
+    atkBonus: '',
+    damageType: '1d8+1 slashing (1d10+1 versatile)'
+  });
+  assert.equal(api.extractDamageFormula(flameRes.records[0].weaponAttack.damageType), '1d8+1');
+
+  const itemsBatch = api.parseSourceDataInput(JSON.stringify({
+    item: [
+      { name: 'Bag of Holding', source: 'SRD', wondrous: true, rarity: 'uncommon', weight: 15, entries: ['Holds up to 500 lb.'] },
+      { name: 'Chain Mail', source: 'SRD', type: 'HA', ac: 16, weight: 55, value: 7500 },
+      { name: 'Potion of Healing', source: 'SRD', type: 'P', rarity: 'common', weight: 0.5, value: 5000, entries: ['Regain {@dice 2d4 + 2} HP.'] }
+    ]
+  }));
+  assert.deepEqual(itemsBatch.records.map(r => r.entry.category), ['Magic Item', 'Armor', 'Consumable']);
+  assert.equal(itemsBatch.records[1].entry.value, '75 gp');
+  assert.ok(itemsBatch.records[2].entry.notes.includes('`2d4 + 2`'));
+
+  // 4. SRD Creatures: Wolf, Owl, Archmage
+  const creaturesBatch = api.parseSourceDataInput(JSON.stringify({
+    monster: [
+      {
+        name: 'Wolf',
+        source: 'SRD',
+        size: ['M'],
+        type: 'beast',
+        ac: [{ ac: 13, from: ['natural armor'] }],
+        hp: { average: 11, formula: '2d8 + 2' },
+        speed: { walk: 40 },
+        str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6,
+        skill: { perception: '+3', stealth: '+4' },
+        passive: 13,
+        cr: '1/4',
+        trait: [{ name: 'Pack Tactics', entries: ['Advantage when an ally is adjacent.'] }],
+        action: [{ name: 'Bite', entries: ['{@atk mw} {@hit 4} to hit, reach 5 ft. {@h}7 ({@damage 2d4 + 2}) piercing damage.'] }]
+      },
+      {
+        name: 'Owl',
+        source: 'SRD',
+        size: ['T'],
+        type: 'beast',
+        ac: [11],
+        hp: { average: 1, formula: '1d4 - 1' },
+        speed: { walk: 5, fly: 60 },
+        str: 3, dex: 13, con: 8, int: 2, wis: 12, cha: 7,
+        senses: ['darkvision 120 ft.'],
+        passive: 13,
+        cr: '0'
+      },
+      {
+        name: 'Archmage',
+        source: 'SRD',
+        size: ['M'],
+        type: { type: 'humanoid', tags: ['any race'] },
+        ac: [{ ac: 12, from: ['15 with {@spell mage armor}'] }],
+        hp: { average: 99, formula: '18d8 + 18' },
+        speed: { walk: 30, fly: { number: 30, condition: '(hover)' } },
+        str: 10, dex: 14, con: 12, int: 20, wis: 15, cha: 16,
+        save: { int: '+9', wis: '+6' },
+        resist: [{ resist: ['bludgeoning', 'piercing', 'slashing'], note: 'from nonmagical attacks' }],
+        conditionImmune: ['charmed'],
+        cr: '12',
+        spellcasting: [{
+          name: 'Spellcasting',
+          headerEntries: ['Spell save {@dc 17}, {@hit 9} to hit.'],
+          spells: { '0': { spells: ['{@spell fire bolt}'] }, '3': { slots: 3, spells: ['{@spell fireball}'] } }
+        }]
+      }
+    ]
+  }));
+  const [wolf, owl, archmage] = creaturesBatch.records.map(r => r.entry);
+  assert.equal(wolf.creatureType, 'Medium beast (CR 1/4)');
+  assert.equal(wolf.ac, 13);
+  assert.equal(wolf.hpMax, 11);
+  assert.equal(wolf.speed, '40 ft');
+  assert.equal(wolf.skills, 'Perception +3, Stealth +4');
+  assert.equal(wolf.senses, 'Passive Perception 13');
+  assert.ok(wolf.traits.includes('*Melee Weapon Attack:* +4 to hit'));
+  assert.ok(wolf.traits.includes('*Hit:* 7 (`2d4 + 2`)'));
+  assert.equal(owl.speed, '5 ft, fly 60 ft');
+  assert.equal(owl.senses, 'darkvision 120 ft., Passive Perception 13');
+  assert.equal(archmage.creatureType, 'Medium humanoid (any race) (CR 12)');
+  assert.equal(archmage.speed, '30 ft, fly 30 ft (hover)');
+  assert.ok(archmage.traits.includes('bludgeoning, piercing, slashing from nonmagical attacks'));
+  assert.ok(archmage.traits.includes('**Condition Immunities:** charmed'));
+  assert.ok(archmage.traits.includes('3rd level (3 slots)'));
+  assert.ok(archmage.traits.includes('*fireball*'));
+
+  // 5. _copy warning, duplicates, security guards, XSS escaping, and repo naming hygiene
+  const copyRes = api.parseSourceDataInput(JSON.stringify({ name: 'Copy Test', level: 1, school: 'A', _copy: { name: 'Shield', source: 'SRD' } }));
+  assert.ok(copyRes.records[0].warnings.some(w => w.includes('_copy')));
+
+  const char = api.createDefaultCharacter({ name: 'Tester' });
+  char.spellcasting.levels['3'].spells.push({ name: 'Fireball' });
+  char.inventory.items.push({ id: 'item_1', name: 'Bag of Holding' });
+  char.companions.push(api.normalizeCompanionEntry({ id: 'cmp_1', name: 'Wolf' }));
+  assert.deepEqual(api.findDuplicateSpell(char, 'fireball', 3), { level: 3, index: 0, sameLevel: true });
+  assert.deepEqual(api.findDuplicateSpell(char, 'fireball', 4), { level: 3, index: 0, sameLevel: false });
+  assert.equal(api.findDuplicateItem(char, 'bag of holding').index, 0);
+  assert.equal(api.findDuplicateCompanion(char, 'wolf').index, 0);
+
+  assert.throws(() => api.parseSourceDataInput(''), /Paste structured/);
+  assert.throws(() => api.parseSourceDataInput('{bad'), /Could not read source data/);
+  assert.throws(() => api.parseSourceDataInput(JSON.stringify({ name: 'Big', level: 1, school: 'A', entries: ['x'.repeat(api.MAX_SOURCE_IMPORT_BYTES + 100)] })), /1 MB/);
+  assert.throws(() => api.parseSourceDataInput(JSON.stringify({ name: 'Human', ability: [{ str: 1 }] })), /unsupported entry type/);
+
+  const protoInput = '{"name":"Safe","level":1,"school":"A","__proto__":{"polluted":true},"entries":["<script>alert(1)</script>"]}';
+  const protoRes = api.parseSourceDataInput(protoInput);
+  assert.equal(({}).polluted, undefined);
+  assert.ok(!api.renderMarkdown(protoRes.records[0].entry.description).includes('<script>'));
+
+  const forbiddenName = ['5e', 'tools'].join('');
+  const forbiddenDot = ['5e', '.tools'].join('');
+  const filesToScan = [
+    ...jsFiles,
+    srcHtmlPath,
+    path.join(rootDir, 'README.md'),
+    path.join(rootDir, 'tests', 'verify.mjs')
+  ];
+  for (const filePath of filesToScan) {
+    const content = fs.readFileSync(filePath, 'utf8').toLowerCase();
+    assert.ok(!content.includes(forbiddenName) && !content.includes(forbiddenDot), `External reference site name found in ${path.relative(rootDir, filePath)}`);
+  }
 });
 
 console.log(`\nAll ${passed} tests passed.`);

@@ -695,6 +695,7 @@
               </div>
             </div>
             <button type="button" class="btn btn-xs" id="btnShowPactMagic">+ Pact Magic</button>
+            <button type="button" class="btn btn-xs" id="btnImportSpell" title="Import structured spell data">Import…</button>
           </div>
         </div>
 
@@ -729,6 +730,7 @@
         <div class="companions-toolbar no-print">
           <h2 class="companions-toolbar-title">Companions, Familiars &amp; Wild Shape</h2>
           <div class="companions-toolbar-controls">
+            <button type="button" class="btn btn-sm" id="btnImportCompanion" title="Import structured creature data">Import…</button>
             <button type="button" class="btn btn-sm btn-primary" id="btnAddBlankCompanion">+ Add Companion</button>
           </div>
         </div>
@@ -825,6 +827,7 @@
               <span>Track Weight</span>
             </label>
             <button type="button" class="btn btn-sm" id="btnSyncEquipmentP1" title="Replace Page 1's Equipment summary box with a bulleted list of these items" disabled>Copy to Page 1</button>
+            <button type="button" class="btn btn-sm" id="btnImportItem" title="Import structured item data">Import…</button>
             <button type="button" class="btn btn-sm btn-primary" id="btnAddInventoryItem">+ Add Item</button>
           </div>
         </div>
@@ -914,6 +917,7 @@
         <button type="button" class="guide-nav-btn" data-guide-jump="guideSecAuto">Automatic Math &amp; Rules</button>
         <button type="button" class="guide-nav-btn" data-guide-jump="guideSecDice">Dice &amp; Attacks</button>
         <button type="button" class="guide-nav-btn" data-guide-jump="guideSecMarkdown">Markdown Engine</button>
+        <button type="button" class="guide-nav-btn" data-guide-jump="guideSecImport">Import Data</button>
         <button type="button" class="guide-nav-btn" data-guide-jump="guideSecShortcuts">Keyboard Shortcuts</button>
       </nav>
 
@@ -1068,6 +1072,30 @@
           </tbody>
         </table></div>
         <p style="margin-top:10px;"><strong>Not supported:</strong> Fenced code blocks (<code>```</code>), Markdown tables, embedded Markdown images, and headings deeper than <code>####</code>. Raw HTML tags render as escaped plain text.</p>
+      </section>
+
+      <section class="guide-section" id="guideSecImport">
+        <h2>Importing Spells, Items, and Creatures</h2>
+        <p>Click <strong>Import…</strong> on the Spellcasting, Equipment, or Companions tab to paste or drop structured 5e JSON data. This works both on the hosted site and inside the offline <code>5echar.html</code> copy. The importer accepts a single object, a list of objects, or a grouped object with <code>spell</code>, <code>item</code>, <code>baseitem</code>, <code>variant</code>, or <code>monster</code> arrays.</p>
+        <ul class="guide-list">
+          <li><strong>Automatic detection:</strong> Paste a spell, item, or creature from any tab. 5echar identifies the type, formats inline tags into clean Markdown, and switches to the matching tab after you add it.</li>
+          <li><strong>Preview and duplicate checks:</strong> Review the converted fields before saving. Matching names are flagged so you can replace the existing entry or add another copy, and every import supports one-click <strong>Undo</strong>.</li>
+        </ul>
+        <p>Example SRD 5.1 spell JSON:</p>
+        <pre class="guide-pre"><code>{
+  "name": "Irresistible Dance",
+  "source": "SRD",
+  "level": 6,
+  "school": "E",
+  "time": [{ "number": 1, "unit": "action" }],
+  "range": { "type": "point", "distance": { "type": "feet", "amount": 30 } },
+  "components": { "v": true },
+  "duration": [{ "type": "timed", "duration": { "type": "minute", "amount": 1 }, "concentration": true }],
+  "entries": [
+    "Choose one creature that you can see within range. The target begins a comic dance in place for the duration. Creatures that can't be {@condition charmed} are immune to this spell.",
+    "A dancing creature must use all its movement to dance without leaving its space and has disadvantage on Dexterity saving throws and attack rolls. As an action, a dancing creature makes a Wisdom saving throw to regain control of itself. On a successful save, the spell ends."
+  ]
+}</code></pre>
       </section>
 
       <section class="guide-section" id="guideSecShortcuts">
@@ -1449,6 +1477,33 @@
             <div class="dropbox-file-list" id="gdriveFilesList"></div>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Source Data Import Modal (offline + hosted) -->
+  <div class="dropbox-modal-backdrop hidden no-print" id="refImportModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="refImportModalTitle">
+    <div class="dropbox-modal ref-import-modal">
+      <div class="status-modal-head">
+        <h2 id="refImportModalTitle">Import Source Data</h2>
+        <button type="button" class="btn btn-xs" id="btnCloseRefImportModal" aria-label="Close import dialog">×</button>
+      </div>
+      <div class="status-modal-body" style="gap:10px;">
+        <p class="share-meta" style="margin:0;">Paste structured 5e spell, item, or creature data below, or drop a file into the box. Everything is parsed locally in your browser.</p>
+        <textarea class="ref-import-ta" id="refImportInput" aria-label="Structured 5e source data" placeholder="Paste structured 5e spell, item, or creature source data here, or drop a file…" spellcheck="false"></textarea>
+        <div class="ref-import-controls">
+          <div class="ref-import-controls-left">
+            <button type="button" class="btn btn-xs" id="btnRefImportPaste">Paste</button>
+            <button type="button" class="btn btn-xs" id="btnRefImportClear">Clear</button>
+          </div>
+          <div class="ref-import-controls-right">
+            <button type="button" class="btn btn-sm" id="btnCancelRefImport">Cancel</button>
+            <button type="button" class="btn btn-sm hidden" id="btnRefImportAddAnother">Add &amp; Import Another</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnRefImportAdd" disabled>+ Add to Sheet</button>
+          </div>
+        </div>
+        <div class="dropbox-status-msg hidden" id="refImportStatus" role="status"></div>
+        <div id="refImportPreview" class="hidden"></div>
       </div>
     </div>
   </div>

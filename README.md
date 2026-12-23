@@ -51,7 +51,7 @@ For live online party sync, deploy your own free Cloudflare Workers + D1 server 
 - `src/server.html` — Dedicated hosted Campaign Server, account login/signup, and admin console (`#overview`, `#users`, `#campaigns`).
 - `src/server-guide.html` — Hosted Campaign Server setup, roles, security, and limits guide (built to `dist/server-guide.html`; excluded from offline `5echar.html`).
 - `src/styles/` — Split CSS modules (`tokens.css`, `layout.css`, `sheet.css`, `print.css`, `modals.css`, `companions-notes.css`) imported in cascade order by `main.css`.
-- `src/js/` — Pure logic modules (`constants.js`, `utils.js`, `markdown.js`, `rules.js`, `notes.js`, `inventory.js`, `campaign-helpers.js`, `model.js`, `derived.js`, `storage.js`, `share.js`, `cloud-helpers.js`), shared `state.js`, and DOM modules under `src/js/ui/`.
+- `src/js/` — Pure logic modules (`constants.js`, `utils.js`, `markdown.js`, `rules.js`, `notes.js`, `inventory.js`, `reference-import.js`, `campaign-helpers.js`, `model.js`, `derived.js`, `storage.js`, `share.js`, `cloud-helpers.js`), shared `state.js`, and DOM modules under `src/js/ui/`.
 - `sync-server/` — Optional zero-dependency Cloudflare Workers + D1 campaign backend (free tier, no credit card, never pauses) for BYOB DM-hosted invite links and live party sync. Excluded from offline `dist/5echar.html`.
 - `wrangler.jsonc` — Root Cloudflare Workers config for one-click deployment of `sync-server/` (cloning the full repo).
 - `samples/lyra-vance.5echar` — SRD 5.1 sample character (lazy-fetched on the hosted site and embedded at build time in `dist/5echar.html`).
@@ -74,6 +74,25 @@ For live online party sync, deploy your own free Cloudflare Workers + D1 server 
 - **DM Party View & Campaign Server** *(hosted site only; stripped from offline `5echar.html`)*: Dedicated bookmarkable pages keep offline use lean. Open `party.html` to drop multiple local `.5echar` files side by side as cards or a sortable table (no server required). For live online play, deploy `sync-server/` to your own free Cloudflare account using the one-click **Deploy to Cloudflare** button above (which clones this repo into your account using root `wrangler.jsonc`) or the `cf` CLI, sign in at `server.html`, and share **DM signup links** from **Users & Signups** so friends register isolated DM accounts and create campaigns. Players need no account and join with a `#server=` **Campaign Join Link**. See `server-guide.html` for setup, security, and limits.
 - **Printing**: `Ctrl+P` outputs Pages 1–3 on US Letter portrait sheets and appends Equipment, Companions, and Notes only when non-empty.
 - **In-app guide**: Menu -> **How to Use & Guide** documents automatic calculations, dice formulas, rests, and Markdown syntax.
+- **Importing spells, items & creatures (JSON)**: Click **Import…** on the Spellcasting, Equipment, or Companions tab (works on both the hosted site and offline `5echar.html`) to paste or drop structured 5e JSON data. It accepts a single object, an array of objects, or a grouped object (`spell`, `item`, `baseitem`, `variant`, or `monster` arrays), auto-detects the entry type, previews the converted Markdown, flags duplicates, and supports one-click **Undo**. Example SRD 5.1 spell:
+
+  ```json
+  {
+    "name": "Irresistible Dance",
+    "source": "SRD",
+    "level": 6,
+    "school": "E",
+    "time": [{ "number": 1, "unit": "action" }],
+    "range": { "type": "point", "distance": { "type": "feet", "amount": 30 } },
+    "components": { "v": true },
+    "duration": [{ "type": "timed", "duration": { "type": "minute", "amount": 1 }, "concentration": true }],
+    "entries": [
+      "Choose one creature that you can see within range. The target begins a comic dance in place for the duration. Creatures that can't be {@condition charmed} are immune to this spell.",
+      "A dancing creature must use all its movement to dance without leaving its space and has disadvantage on Dexterity saving throws and attack rolls. As an action, a dancing creature makes a Wisdom saving throw to regain control of itself. On a successful save, the spell ends."
+    ]
+  }
+  ```
+
 - **File format (`schemaVersion: 12`)**: Canonical inputs only; derived stats and active Global Modifiers recalculate on load. Older `v1`–`v11` saves migrate forward automatically, and unrecognized keys or newer schema versions survive round-trips intact.
 
 ## Known Issues / Caveats

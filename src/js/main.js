@@ -69,6 +69,9 @@ import {
   initCampaignUI, hydrateCampaignSession, maybeHandleServerInviteHash,
   maybeHandlePartyTabHash, closeConflictModal
 } from './ui/campaign.js';
+import {
+  closeReferenceImportModal, bindReferenceImportEvents
+} from './ui/reference-import-ui.js';
 
 function bindModalClose(backdropId, closeBtnId, closeFn) {
   $(closeBtnId)?.addEventListener('click', closeFn);
@@ -1440,6 +1443,7 @@ function bindImagesNavigationAndGlobalEvents(setFileMenuOpen) {
     ['shareModalBackdrop', closeShareModal],
     ['dropboxModalBackdrop', closeDropboxModal],
     ['gdriveModalBackdrop', closeGDriveModal],
+    ['refImportModalBackdrop', closeReferenceImportModal],
     ['conflictModalBackdrop', closeConflictModal],
     ['diceDrawer', () => setDiceDrawerOpen(false)]
   ];
@@ -1465,7 +1469,8 @@ function bindImagesNavigationAndGlobalEvents(setFileMenuOpen) {
       if ((document.activeElement?.tagName || '').toLowerCase() === 'select') return;
       const otherModalIds = [
         'statusModalBackdrop', 'resourcesModalBackdrop', 'restModalBackdrop',
-        'shareModalBackdrop', 'dropboxModalBackdrop', 'gdriveModalBackdrop', 'conflictModalBackdrop'
+        'shareModalBackdrop', 'dropboxModalBackdrop', 'gdriveModalBackdrop',
+        'refImportModalBackdrop', 'conflictModalBackdrop'
       ];
       if (otherModalIds.some(id => { const el = $(id); return Boolean(el && !el.classList.contains('hidden')); })) return;
       e.preventDefault();
@@ -1559,6 +1564,7 @@ function bindEvents() {
   bindSpellbookEvents();
   bindStatusResourcesAndModifiersEvents();
   bindNotesCompanionsAndInventoryEvents();
+  bindReferenceImportEvents();
   bindImagesNavigationAndGlobalEvents(setFileMenuOpen);
 }
 

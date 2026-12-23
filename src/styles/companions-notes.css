@@ -742,6 +742,28 @@
 .guide-screen li code {
   overflow-wrap: break-word;
 }
+.guide-pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  background: var(--bg-topbar);
+  color: var(--text-topbar);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.guide-screen .guide-pre code {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  white-space: pre;
+}
 .guide-table-wrap {
   width: 100%;
   overflow-x: auto;
