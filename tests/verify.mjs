@@ -3084,4 +3084,17 @@ await test('Structured source-data import: SRD spells, items, creatures, tags, d
   }
 });
 
+await test('Modal background scroll lock and overscroll containment', () => {
+  const modalsCss = fs.readFileSync(path.join(rootDir, 'src', 'styles', 'modals.css'), 'utf8');
+  assert.match(modalsCss, /body\.modal-open\s*\{[^}]*overflow:\s*hidden/);
+  assert.match(modalsCss, /\.dropbox-modal-backdrop\s*\{[^}]*overscroll-behavior:\s*contain/);
+  assert.match(modalsCss, /\.status-modal-body\s*\{[^}]*overscroll-behavior:\s*contain/);
+
+  const coreSrc = fs.readFileSync(path.join(rootDir, 'src', 'js', 'ui', 'core.js'), 'utf8');
+  const rememberBlock = coreSrc.slice(coreSrc.indexOf('function rememberAndFocusModal('), coreSrc.indexOf('function restoreModalFocus('));
+  const restoreBlock = coreSrc.slice(coreSrc.indexOf('function restoreModalFocus('));
+  assert.ok(rememberBlock.includes('syncModalScrollLock()'), 'rememberAndFocusModal must call syncModalScrollLock()');
+  assert.ok(restoreBlock.includes('syncModalScrollLock()'), 'restoreModalFocus must call syncModalScrollLock()');
+});
+
 console.log(`\nAll ${passed} tests passed.`);

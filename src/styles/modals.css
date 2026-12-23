@@ -753,6 +753,10 @@ button.passive-circle:focus-visible {
   background: var(--gold-soft);
 }
 
+html.modal-open,
+body.modal-open {
+  overflow: hidden;
+}
 .modifiers-modal-backdrop,
 .status-modal-backdrop,
 .resources-modal-backdrop,
@@ -767,6 +771,7 @@ button.passive-circle:focus-visible {
   align-items: center;
   justify-content: center;
   padding: 16px;
+  overscroll-behavior: contain;
 }
 .rest-modal-backdrop,
 .share-modal-backdrop,
@@ -972,6 +977,7 @@ button.passive-circle:focus-visible {
 .status-modal-body {
   padding: 14px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1541,6 +1547,7 @@ button.passive-circle:focus-visible {
   gap: 6px;
   max-height: 260px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .dropbox-file-row {
   display: flex;
@@ -1769,6 +1776,7 @@ button.passive-circle:focus-visible {
 .ref-preview-body {
   max-height: 220px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px 10px;
   background: var(--bg-input);
   border: 1px solid var(--border);
@@ -1795,6 +1803,7 @@ button.passive-circle:focus-visible {
   gap: 5px;
   max-height: 240px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   margin-top: 6px;
 }
 .ref-batch-row {

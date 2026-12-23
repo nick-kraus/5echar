@@ -509,8 +509,28 @@ function buildCreateAbilitiesGrid() {
 
 
 let activeModalBackdrop = null;
+const openModalBackdrops = new Set();
 let modalTrapBound = false;
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function syncModalScrollLock() {
+  if (typeof document === 'undefined' || !document.body) return;
+  for (const el of [...openModalBackdrops]) {
+    if (!el || !el.isConnected || el.classList.contains('hidden')) openModalBackdrops.delete(el);
+  }
+  const hasOpen = openModalBackdrops.size > 0;
+  const locked = document.body.classList.contains('modal-open');
+  if (hasOpen && !locked) {
+    const scrollbarW = typeof window !== 'undefined'
+      ? Math.max(0, window.innerWidth - document.documentElement.clientWidth)
+      : 0;
+    document.body.style.paddingRight = scrollbarW > 0 ? `${scrollbarW}px` : '';
+  } else if (!hasOpen && locked) {
+    document.body.style.paddingRight = '';
+  }
+  document.documentElement.classList.toggle('modal-open', hasOpen);
+  document.body.classList.toggle('modal-open', hasOpen);
+}
 
 function handleModalFocusTrap(e) {
   if (e.key !== 'Tab' || !activeModalBackdrop || activeModalBackdrop.classList.contains('hidden')) return;
@@ -539,6 +559,8 @@ function rememberAndFocusModal(backdrop, focusEl) {
     modalTrapBound = true;
   }
   activeModalBackdrop = backdrop;
+  openModalBackdrops.add(backdrop);
+  syncModalScrollLock();
   if (document.activeElement && document.activeElement !== document.body && !backdrop.contains(document.activeElement)) {
     state.lastModalTrigger = document.activeElement;
   }
@@ -550,7 +572,12 @@ function rememberAndFocusModal(backdrop, focusEl) {
 function restoreModalFocus(backdrop) {
   if (!backdrop || backdrop.classList.contains('hidden')) return;
   backdrop.classList.add('hidden');
-  if (activeModalBackdrop === backdrop) activeModalBackdrop = null;
+  openModalBackdrops.delete(backdrop);
+  if (activeModalBackdrop === backdrop) {
+    const remaining = [...openModalBackdrops].filter(el => el && el.isConnected && !el.classList.contains('hidden'));
+    activeModalBackdrop = remaining.length ? remaining[remaining.length - 1] : null;
+  }
+  syncModalScrollLock();
   const target = state.lastModalTrigger;
   state.lastModalTrigger = null;
   if (target && target.isConnected && typeof target.focus === 'function') {
