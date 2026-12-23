@@ -114,7 +114,68 @@ const WRAPPER_KIND_MAP = [
   ['monster', 'creature']
 ];
 
+const PLURAL_WRAPPER_MAP = [
+  ['results', ''],
+  ['spells', 'spell'],
+  ['items', 'item'],
+  ['magicitems', 'item'],
+  ['weapons', 'item'],
+  ['armor', 'item'],
+  ['creatures', 'creature'],
+  ['monsters', 'creature']
+];
+
+const FULL_ABILITY_KEYS = {
+  str: 'strength',
+  dex: 'dexterity',
+  con: 'constitution',
+  int: 'intelligence',
+  wis: 'wisdom',
+  cha: 'charisma'
+};
+
 const KNOWN_ITEM_CODES = new Set(Object.keys(ITEM_TYPE_LABEL_MAP));
+
+function parseOpen5eBool(val) {
+  if (typeof val === 'boolean') return val;
+  if (typeof val === 'string') return /^(?:yes|true|1)$/i.test(val.trim());
+  return val === 1;
+}
+
+function formatGoldCost(val) {
+  if (val === null || val === undefined || val === '' || typeof val === 'boolean') return '';
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed) return '';
+    if (/\d\s*(?:cp|sp|ep|gp|pp)\b/i.test(trimmed)) {
+      return trimmed.replace(/(\d)\s*(cp|sp|ep|gp|pp)\b/gi, '$1 $2').replace(/\s+/g, ' ').toLowerCase();
+    }
+  }
+  const n = toNullableNum(val);
+  return n !== null && n > 0 ? formatCopperValue(Math.round(n * 100)) : '';
+}
+
+function parseOpen5eWeight(val) {
+  if (val === null || val === undefined || typeof val === 'boolean') return null;
+  if (typeof val === 'number') return val > 0 ? normalizeWeight(val) : null;
+  const s = String(val).replace(/\s*(?:lbs?\.?|pounds?)\s*$/i, '').trim();
+  if (!s) return null;
+  const frac = s.match(/^(\d+)\s*\/\s*(\d+)$/);
+  const n = frac ? (Number(frac[2]) ? Number(frac[1]) / Number(frac[2]) : null) : toNullableNum(s);
+  return n !== null && n > 0 ? normalizeWeight(n) : null;
+}
+
+function formatOpen5eCr(raw) {
+  const val = raw.challenge_rating_text ?? raw.challenge_rating ?? raw.cr;
+  if (val === null || val === undefined || val === '') return '';
+  if (typeof val === 'number') {
+    if (val === 0.125) return '1/8';
+    if (val === 0.25) return '1/4';
+    if (val === 0.5) return '1/2';
+    return String(val);
+  }
+  return String(val).trim();
+}
 
 function stripSourceCodeSuffix(raw) {
   if (raw && typeof raw === 'object' && typeof raw.uid === 'string') {
@@ -431,7 +492,9 @@ function detectMaterialCostFromText(text) {
   const s = String(text ?? '');
   const materialConsumed = /which the spell consumes|consumed by the spell/i.test(s);
   const match = s.match(/\b(\d[\d,]*(?:\.\d+)?\s*(?:cp|sp|ep|gp|pp))\b/i);
-  const materialCost = match ? match[1].replace(/\s+/g, ' ').toLowerCase() : '';
+  const materialCost = match
+    ? match[1].replace(/\s*(cp|sp|ep|gp|pp)$/i, ' $1').replace(/\s+/g, ' ').toLowerCase()
+    : '';
   return { materialCost, materialConsumed };
 }
 
@@ -501,7 +564,106 @@ function formatSourceSpellDuration(durArr) {
   return { duration: labels.join(' or '), concentration };
 }
 
+function isOpen5eSpell(raw) {
+  return raw.casting_time !== undefined
+    || typeof raw.desc === 'string'
+    || raw.level_int !== undefined
+    || raw.spell_level !== undefined
+    || isPlainObject(raw.school)
+    || typeof raw.components === 'string'
+    || raw.verbal !== undefined
+    || raw.range_text !== undefined
+    || typeof raw.duration === 'string';
+}
+
+function normalizeOpen5eSpell(raw) {
+  let level = toNullableNum(raw.level_int) ?? toNullableNum(raw.spell_level) ?? toNullableNum(raw.level);
+  if (level === null && typeof raw.level === 'string') {
+    level = /cantrip/i.test(raw.level) ? 0 : toNullableNum(raw.level.match(/\d+/)?.[0]);
+  }
+  level = clampInt(level, 0, 0, 9);
+
+  const rawSchool = String(isPlainObject(raw.school) ? (raw.school.name || '') : (raw.school || '')).trim();
+  const school = SPELL_SCHOOL_MAP[rawSchool.toUpperCase()] || titleCaseSourceWord(rawSchool);
+
+  let castingTime = String(raw.casting_time || '').trim().replace(/-/g, ' ').replace(/^(\d+)([a-zA-Z])/, '$1 $2');
+  if (/^(?:action|bonus action|reaction)$/i.test(castingTime)) castingTime = `1 ${castingTime.toLowerCase()}`;
+  const cond = String(raw.reaction_condition || '').trim();
+  if (cond && !castingTime.toLowerCase().includes(cond.toLowerCase())) castingTime = `${castingTime} (${cond})`.trim();
+
+  let range = String(raw.range_text || '').trim();
+  if (!range) {
+    if (typeof raw.range === 'string') range = raw.range.trim();
+    else {
+      const rNum = toNullableNum(raw.range);
+      if (rNum !== null) range = rNum === 0 ? 'Self' : formatSourceNumberWithUnit(rNum, raw.range_unit || 'feet');
+    }
+  }
+  if (/^self$/i.test(range) && raw.shape_type && raw.shape_size) {
+    const u = String(raw.shape_size_unit || 'foot').toLowerCase();
+    const unitLabel = u === 'feet' || u === 'foot' ? 'foot' : (u === 'miles' || u === 'mile' ? 'mile' : u);
+    range = `Self (${raw.shape_size}-${unitLabel} ${raw.shape_type})`;
+  }
+
+  const compStr = typeof raw.components === 'string'
+    ? raw.components
+    : (Array.isArray(raw.components) ? raw.components.join(', ') : '');
+  const hasV = raw.verbal !== undefined ? parseOpen5eBool(raw.verbal)
+    : (raw.requires_verbal_components !== undefined ? parseOpen5eBool(raw.requires_verbal_components) : /\bV\b/i.test(compStr));
+  const hasS = raw.somatic !== undefined ? parseOpen5eBool(raw.somatic)
+    : (raw.requires_somatic_components !== undefined ? parseOpen5eBool(raw.requires_somatic_components) : /\bS\b/i.test(compStr));
+  const mText = String(raw.material_specified || (typeof raw.material === 'string' ? raw.material : '')).trim();
+  const hasM = Boolean(mText) || (typeof raw.material === 'boolean' ? raw.material
+    : (raw.requires_material_components !== undefined ? parseOpen5eBool(raw.requires_material_components) : /\bM\b/i.test(compStr)));
+  const compParts = [];
+  if (hasV) compParts.push('V');
+  if (hasS) compParts.push('S');
+  if (hasM) compParts.push(mText ? `M (${mText})` : 'M');
+
+  const det = detectMaterialCostFromText(mText);
+  const materialCost = formatGoldCost(raw.material_cost) || det.materialCost;
+  const materialConsumed = parseOpen5eBool(raw.material_consumed) || det.materialConsumed;
+
+  const ritual = parseOpen5eBool(raw.can_be_cast_as_ritual) || parseOpen5eBool(raw.ritual);
+  const concentration = parseOpen5eBool(raw.requires_concentration) || parseOpen5eBool(raw.concentration);
+  let duration = String(raw.duration || '').trim();
+  if (/^instantaneous$/i.test(duration)) duration = 'Instantaneous';
+  if (concentration && duration && !/^concentration\b/i.test(duration)) {
+    duration = /^up to\b/i.test(duration)
+      ? `Concentration, ${duration.charAt(0).toLowerCase()}${duration.slice(1)}`
+      : `Concentration, up to ${duration}`;
+  }
+
+  const descParts = [];
+  const mainBody = String(raw.desc || '').trim();
+  if (mainBody) descParts.push(mainBody);
+  const higher = String(raw.higher_level || '').trim();
+  if (higher) descParts.push(`*At Higher Levels:* ${higher}`);
+
+  return {
+    kind: 'spell',
+    level,
+    warnings: [],
+    materialConsumeOptional: false,
+    entry: {
+      name: String(raw.name || '').trim(),
+      prepared: false,
+      school,
+      castingTime,
+      range,
+      components: compParts.join(', '),
+      duration,
+      ritual,
+      concentration,
+      materialCost,
+      materialConsumed,
+      description: descParts.join('\n\n')
+    }
+  };
+}
+
 function normalizeSourceSpell(raw) {
+  if (isOpen5eSpell(raw)) return normalizeOpen5eSpell(raw);
   const warnings = [];
   if (raw._copy) warnings.push('This entry uses inheritance metadata (_copy); review fields before saving.');
   const level = clampInt(raw.level, 0, 0, 9);
@@ -615,7 +777,132 @@ function buildWeaponAttackFromItem(raw) {
   };
 }
 
+function isOpen5eItem(raw) {
+  return typeof raw.desc === 'string'
+    || raw.cost !== undefined
+    || raw.damage_dice !== undefined
+    || raw.ac_base !== undefined
+    || raw.base_ac !== undefined
+    || raw.ac_display !== undefined
+    || raw.ac_string !== undefined
+    || raw.requires_attunement !== undefined
+    || isPlainObject(raw.rarity)
+    || isPlainObject(raw.category)
+    || isPlainObject(raw.weapon)
+    || isPlainObject(raw.armor)
+    || typeof raw.category === 'string';
+}
+
+function formatOpen5eAttunement(raw) {
+  const req = raw.requires_attunement;
+  if (req === true) {
+    const detail = String(raw.attunement_detail || '').trim();
+    return { required: true, note: detail ? `requires attunement ${detail}` : 'requires attunement' };
+  }
+  if (typeof req === 'string') {
+    const s = req.trim();
+    if (!s || /^(?:no|false)$/i.test(s)) return { required: false, note: '' };
+    if (/^(?:yes|true)$/i.test(s)) return { required: true, note: 'requires attunement' };
+    return { required: true, note: /^requires attunement/i.test(s) ? s : `requires attunement ${s}` };
+  }
+  return { required: false, note: '' };
+}
+
+function buildOpen5eWeaponAttack(raw, weap) {
+  if (!weap || !weap.damage_dice) return null;
+  const dmgType = String(isPlainObject(weap.damage_type) ? (weap.damage_type.name || '') : (weap.damage_type || '')).trim().toLowerCase();
+  let versatile = '';
+  for (const p of (Array.isArray(weap.properties) ? weap.properties : [])) {
+    if (typeof p === 'string') {
+      const m = p.match(/versatile\s*\(([^)]+)\)/i);
+      if (m) versatile = ` (${m[1].trim()} versatile)`;
+    } else if (isPlainObject(p) && /versatile/i.test(String(p.property?.name || p.name || '')) && p.detail) {
+      versatile = ` (${String(p.detail).trim()} versatile)`;
+    }
+  }
+  return {
+    name: String(raw.name || '').trim(),
+    atkBonus: '',
+    damageType: `${String(weap.damage_dice).trim()}${dmgType ? ` ${dmgType}` : ''}${versatile}`.trim()
+  };
+}
+
+function inferOpen5eItemCategory(weap, arm, catLabel, rarity) {
+  if (weap || /\b(?:weapons?|ammunition)\b/i.test(catLabel)) return 'Weapon';
+  if (arm || /\b(?:armor|shields?)\b/i.test(catLabel)) return 'Armor';
+  if (/\b(?:potions?|scrolls?|poisons?|food|drink|consumables?|explosives?)\b/i.test(catLabel)) return 'Consumable';
+  if (/\b(?:containers?|packs?|pouch(?:es)?|chests?|quivers?)\b/i.test(catLabel)) return 'Container';
+  if (/\b(?:treasure|gems?|art objects?|trade goods?)\b/i.test(catLabel)) return 'Treasure';
+  if (/\b(?:wondrous|rings?|rods?|staff|staves|wands?)\b/i.test(catLabel) || (rarity && !/^(none|unknown|varies)$/i.test(rarity))) return 'Magic Item';
+  return 'Gear';
+}
+
+function normalizeOpen5eItem(raw) {
+  const catLabel = String(isPlainObject(raw.category) ? (raw.category.name || '') : (raw.category || raw.type || '')).trim();
+  const rarity = String(isPlainObject(raw.rarity) ? (raw.rarity.name || '') : (raw.rarity || '')).trim();
+  const weap = isPlainObject(raw.weapon) ? raw.weapon : (raw.damage_dice ? raw : null);
+  const arm = isPlainObject(raw.armor)
+    ? raw.armor
+    : ((raw.ac_base !== undefined || raw.base_ac !== undefined || raw.ac_display !== undefined || raw.ac_string !== undefined) ? raw : null);
+  const category = inferOpen5eItemCategory(weap, arm, catLabel, rarity);
+  const attune = formatOpen5eAttunement(raw);
+  const weaponAttack = buildOpen5eWeaponAttack(raw, weap);
+
+  const metaBits = [];
+  if (catLabel) metaBits.push(catLabel);
+  if (rarity && rarity.toLowerCase() !== 'none') metaBits.push(rarity);
+  if (attune.note) metaBits.push(`(${attune.note})`);
+
+  const statBits = [];
+  if (weaponAttack) statBits.push(`Damage: ${weaponAttack.damageType}`);
+  if (weap && Array.isArray(weap.properties) && weap.properties.length) {
+    const props = weap.properties.map(p => {
+      if (typeof p === 'string') return p.trim();
+      const name = String(p?.property?.name || p?.name || '').trim();
+      return name ? (p.detail ? `${name} (${p.detail})` : name) : '';
+    }).filter(Boolean);
+    if (props.length) statBits.push(`Properties: ${props.join(', ')}`);
+  }
+  const wRange = weap ? toNullableNum(weap.range) : null;
+  if (wRange !== null && wRange > 0) {
+    const wLong = toNullableNum(weap.long_range);
+    statBits.push(`Range: ${wLong !== null && wLong > 0 ? `${wRange}/${wLong}` : wRange} ft`);
+  }
+  if (arm) {
+    const acVal = arm.ac_display ?? arm.ac_string ?? arm.ac_base ?? arm.base_ac;
+    if (acVal !== undefined && acVal !== null && acVal !== '') statBits.push(`AC ${acVal}`);
+    const strReq = toNullableNum(arm.strength_score_required ?? arm.strength_requirement);
+    if (strReq !== null && strReq > 0) statBits.push(`STR ${strReq}`);
+    if (arm.grants_stealth_disadvantage || arm.stealth_disadvantage) statBits.push('Stealth Disadvantage');
+  }
+
+  const noteBlocks = [];
+  if (metaBits.length) noteBlocks.push(`*${metaBits.join(', ')}*`);
+  if (statBits.length) noteBlocks.push(statBits.join(' | '));
+  const body = String(raw.desc || '').trim();
+  if (body) noteBlocks.push(body);
+
+  return {
+    kind: 'item',
+    warnings: [],
+    requiresAttunement: attune.required,
+    attunementNote: attune.note,
+    weaponAttack,
+    entry: {
+      name: String(raw.name || '').trim(),
+      quantity: 1,
+      weight: parseOpen5eWeight(raw.weight),
+      category: INVENTORY_CATEGORIES.includes(category) ? category : 'Gear',
+      equipped: false,
+      attuned: false,
+      value: formatGoldCost(raw.cost),
+      notes: noteBlocks.join('\n\n')
+    }
+  };
+}
+
 function normalizeSourceItem(raw) {
+  if (isOpen5eItem(raw)) return normalizeOpen5eItem(raw);
   const warnings = [];
   if (raw._copy) warnings.push('This entry uses inheritance metadata (_copy); review fields before saving.');
   const category = inferInventoryCategory(raw);
@@ -713,7 +1000,7 @@ function extractCreatureAc(acList) {
   return { ac: 10, detail: '' };
 }
 
-function formatCreatureSpeed(speedObj) {
+function formatCreatureSpeed(speedObj, hoverFallback = false) {
   if (typeof speedObj === 'number') return `${speedObj} ft`;
   if (typeof speedObj === 'string') return formatSourceInlineTags(speedObj);
   if (!isPlainObject(speedObj)) return '30 ft';
@@ -724,7 +1011,8 @@ function formatCreatureSpeed(speedObj) {
     if (val === undefined || val === null || val === false) return;
     const prefix = mode === 'walk' ? '' : `${mode} `;
     if (typeof val === 'number') {
-      const hover = mode === 'fly' && speedObj.canHover ? ' (hover)' : '';
+      if (val <= 0) return;
+      const hover = mode === 'fly' && (speedObj.canHover || speedObj.hover || hoverFallback) ? ' (hover)' : '';
       parts.push(`${prefix}${val} ft${hover}`);
     } else if (isPlainObject(val) && val.number !== undefined) {
       const cond = val.condition ? ` ${formatSourceInlineTags(val.condition)}` : '';
@@ -772,7 +1060,153 @@ function formatCreatureSection(label, list) {
   return label ? `### ${label}\n\n${body}` : body;
 }
 
+function isOpen5eCreature(raw) {
+  return raw.hit_points !== undefined
+    || raw.armor_class !== undefined
+    || raw.challenge_rating !== undefined
+    || isPlainObject(raw.ability_scores)
+    || (raw.strength !== undefined && raw.dexterity !== undefined);
+}
+
+function formatOpen5eFeatureList(label, list, intro = '') {
+  if (!Array.isArray(list) || !list.length) return '';
+  const sorted = [...list].filter(isPlainObject)
+    .sort((a, b) => (toNullableNum(a.order_in_statblock) ?? 0) - (toNullableNum(b.order_in_statblock) ?? 0));
+  const blocks = sorted.map(f => {
+    let name = String(f.name || '').trim().replace(/\.$/, '');
+    const cost = toNullableNum(f.legendary_action_cost);
+    if (cost !== null && cost > 1 && !/costs?\s+\d+/i.test(name)) name = `${name} (Costs ${cost} Actions)`;
+    const head = name ? `**${name}.** ` : '';
+    return `${head}${String(f.desc || '').trim()}`.trim();
+  }).filter(Boolean);
+  if (!blocks.length) return '';
+  const inner = intro ? `${intro.trim()}\n\n${blocks.join('\n\n')}` : blocks.join('\n\n');
+  return label ? `### ${label}\n\n${inner}` : inner;
+}
+
+function normalizeOpen5eCreature(raw) {
+  const sizeName = titleCaseSourceWord(isPlainObject(raw.size) ? raw.size.name : raw.size);
+  const typeRaw = String(isPlainObject(raw.type) ? (raw.type.name || '') : (raw.type || '')).trim().toLowerCase();
+  const subtype = String(raw.subtype || '').trim();
+  const typeLabel = subtype ? `${typeRaw} (${subtype})` : typeRaw;
+  const cr = formatOpen5eCr(raw);
+  const typeBase = [sizeName, typeLabel].filter(Boolean).join(' ');
+  const creatureType = cr ? (typeBase ? `${typeBase} (CR ${cr})` : `CR ${cr}`) : typeBase;
+
+  const ac = Math.max(0, Math.round(toNum(raw.armor_class, 10)));
+  const acDetail = String(raw.armor_detail || raw.armor_desc || '').trim();
+  const hpMax = Math.max(1, Math.round(toNum(raw.hit_points, 1)));
+  const abilities = {};
+  ABILITIES.forEach(a => {
+    const full = FULL_ABILITY_KEYS[a.key];
+    abilities[a.key] = clampInt(raw.ability_scores?.[full] ?? raw[full] ?? raw[a.key], 10, 1, 30);
+  });
+
+  const senseParts = [];
+  if (typeof raw.senses === 'string' && raw.senses.trim()) {
+    senseParts.push(raw.senses.trim());
+  } else {
+    [['blindsight_range', 'blindsight'], ['darkvision_range', 'darkvision'], ['tremorsense_range', 'tremorsense'], ['truesight_range', 'truesight']]
+      .forEach(([k, label]) => {
+        const n = toNullableNum(raw[k]);
+        if (n !== null && n > 0) senseParts.push(`${label} ${n} ft.`);
+      });
+  }
+  const passiveVal = raw.passive_perception ?? raw.passive;
+  if (!senseParts.some(p => /passive/i.test(p)) && passiveVal !== undefined && passiveVal !== null && passiveVal !== '') {
+    senseParts.push(`Passive Perception ${passiveVal}`);
+  }
+
+  const rawSkills = isPlainObject(raw.skill_bonuses) ? raw.skill_bonuses : (isPlainObject(raw.skills) ? raw.skills : null);
+  const skills = rawSkills
+    ? Object.entries(rawSkills)
+        .filter(([k, v]) => !FORBIDDEN_KEYS.has(k) && v !== undefined && v !== null && v !== '')
+        .map(([k, v]) => {
+          const n = toNullableNum(v);
+          return `${k.split('_').map(titleCaseSourceWord).join(' ')} ${n !== null ? (n >= 0 ? `+${n}` : n) : String(v).trim()}`;
+        }).join(', ')
+    : '';
+
+  const metaLines = [];
+  if (acDetail) metaLines.push(`**AC Notes:** ${acDetail}`);
+  if (raw.hit_dice) metaLines.push(`**HP Formula:** \`${raw.hit_dice}\``);
+  const savePairs = [];
+  if (isPlainObject(raw.saving_throws)) {
+    for (const [k, v] of Object.entries(raw.saving_throws)) {
+      if (FORBIDDEN_KEYS.has(k) || v === null || v === undefined || v === '') continue;
+      const shortKey = Object.entries(FULL_ABILITY_KEYS).find(([, full]) => full === k.toLowerCase())?.[0] || k;
+      const n = toNullableNum(v);
+      savePairs.push(`${shortKey.toUpperCase()} ${n !== null ? (n >= 0 ? `+${n}` : n) : String(v).trim()}`);
+    }
+  } else {
+    ABILITIES.forEach(a => {
+      const n = toNullableNum(raw[`${FULL_ABILITY_KEYS[a.key]}_save`]);
+      if (n !== null) savePairs.push(`${a.key.toUpperCase()} ${n >= 0 ? `+${n}` : n}`);
+    });
+  }
+  if (savePairs.length) metaLines.push(`**Saving Throws:** ${savePairs.join(', ')}`);
+
+  const resObj = isPlainObject(raw.resistances_and_immunities) ? raw.resistances_and_immunities : {};
+  [['damage_vulnerabilities', 'Damage Vulnerabilities'],
+   ['damage_resistances', 'Damage Resistances'],
+   ['damage_immunities', 'Damage Immunities'],
+   ['condition_immunities', 'Condition Immunities']].forEach(([key, label]) => {
+    const val = String(resObj[`${key}_display`] || '').trim()
+      || (Array.isArray(resObj[key]) && resObj[key].length ? resObj[key].map(x => (isPlainObject(x) ? x.name : x)).filter(Boolean).join(', ') : '')
+      || String(raw[key] || '').trim();
+    if (val) metaLines.push(`**${label}:** ${val}`);
+  });
+
+  const langStr = isPlainObject(raw.languages)
+    ? (String(raw.languages.as_string || '').trim() || (Array.isArray(raw.languages.data) ? raw.languages.data.map(l => (isPlainObject(l) ? l.name : l)).filter(Boolean).join(', ') : ''))
+    : String(raw.languages || '').trim();
+  if (langStr) metaLines.push(`**Languages:** ${langStr}`);
+
+  const buckets = { ACTION: [], BONUS_ACTION: [], REACTION: [], LEGENDARY_ACTION: [] };
+  if (Array.isArray(raw.actions)) {
+    raw.actions.filter(isPlainObject).forEach(a => {
+      const t = String(a.action_type || 'ACTION').toUpperCase();
+      (buckets[t] || buckets.ACTION).push(a);
+    });
+  }
+  if (Array.isArray(raw.bonus_actions)) buckets.BONUS_ACTION.push(...raw.bonus_actions);
+  if (Array.isArray(raw.reactions)) buckets.REACTION.push(...raw.reactions);
+  if (Array.isArray(raw.legendary_actions)) buckets.LEGENDARY_ACTION.push(...raw.legendary_actions);
+
+  const traitBlocks = [];
+  if (metaLines.length) traitBlocks.push(metaLines.join('\n'));
+  const traitsText = formatOpen5eFeatureList('', Array.isArray(raw.traits) ? raw.traits : raw.special_abilities);
+  if (traitsText) traitBlocks.push(traitsText);
+  const actText = formatOpen5eFeatureList('Actions', buckets.ACTION);
+  if (actText) traitBlocks.push(actText);
+  const bonusText = formatOpen5eFeatureList('Bonus Actions', buckets.BONUS_ACTION);
+  if (bonusText) traitBlocks.push(bonusText);
+  const reactText = formatOpen5eFeatureList('Reactions', buckets.REACTION);
+  if (reactText) traitBlocks.push(reactText);
+  const legText = formatOpen5eFeatureList('Legendary Actions', buckets.LEGENDARY_ACTION, String(raw.legendary_desc || ''));
+  if (legText) traitBlocks.push(legText);
+
+  return {
+    kind: 'creature',
+    warnings: [],
+    entry: normalizeCompanionEntry({
+      name: String(raw.name || '').trim(),
+      kind: COMPANION_KINDS.includes(raw.kind) ? raw.kind : 'Companion',
+      creatureType,
+      ac,
+      hpCurrent: hpMax,
+      hpMax,
+      speed: formatCreatureSpeed(raw.speed, Boolean(raw.speed?.hover || raw.speed_all?.hover)),
+      abilities,
+      senses: senseParts.join(', '),
+      skills,
+      traits: traitBlocks.join('\n\n')
+    })
+  };
+}
+
 function normalizeSourceCreature(raw) {
+  if (isOpen5eCreature(raw)) return normalizeOpen5eCreature(raw);
   const warnings = [];
   if (raw._copy) warnings.push('This entry uses inheritance metadata (_copy); review fields before saving.');
   const { ac, detail: acDetail } = extractCreatureAc(raw.ac);
@@ -858,12 +1292,16 @@ function detectSourceRecordKind(raw, hintKind = '') {
     || (raw.str !== undefined && raw.dex !== undefined && raw.con !== undefined)
     || Array.isArray(raw.ac)
     || Array.isArray(raw.action)
+    || isOpen5eCreature(raw)
   ) {
     return 'creature';
   }
   if (
     (raw.level !== undefined && raw.school !== undefined)
     || (Array.isArray(raw.time) && isPlainObject(raw.range) && isPlainObject(raw.components))
+    || raw.casting_time !== undefined
+    || raw.level_int !== undefined
+    || raw.spell_level !== undefined
   ) {
     return 'spell';
   }
@@ -876,6 +1314,15 @@ function detectSourceRecordKind(raw, hintKind = '') {
     || raw.reqAttune !== undefined
     || raw.wondrous
     || raw.containerCapacity
+    || raw.cost !== undefined
+    || raw.damage_dice !== undefined
+    || raw.ac_base !== undefined
+    || raw.base_ac !== undefined
+    || raw.ac_display !== undefined
+    || raw.ac_string !== undefined
+    || raw.requires_attunement !== undefined
+    || isPlainObject(raw.weapon)
+    || isPlainObject(raw.armor)
     || (typeCode && KNOWN_ITEM_CODES.has(typeCode))
   ) {
     return 'item';
@@ -916,6 +1363,14 @@ function parseSourceDataInput(rawText, { hintKind = '' } = {}) {
       if (Array.isArray(safe[key])) {
         foundWrapper = true;
         safe[key].forEach(item => candidates.push({ raw: item, hint: mappedKind }));
+      }
+    }
+    if (!foundWrapper && !safe.name) {
+      for (const [key, mappedKind] of PLURAL_WRAPPER_MAP) {
+        if (Array.isArray(safe[key])) {
+          foundWrapper = true;
+          safe[key].forEach(item => candidates.push({ raw: item, hint: mappedKind || hintKind }));
+        }
       }
     }
     if (!foundWrapper) {

@@ -2936,35 +2936,58 @@ await test('Structured source-data import: SRD spells, items, creatures, tags, d
   assert.ok(spellBatch.records[4].entry.description.includes('**Roll Table**'));
   assert.ok(spellBatch.records[4].entry.description.includes('*At Higher Levels:* Damage increases by `1d6`'));
 
-  // 3. SRD Items: weapon + attunement + suffixed codes, wondrous item, armor, consumable
+  // 3. SRD Items: standalone weapon +1, standalone Flame Tongue attunement, wondrous item, armor, consumable
+  const plusOneRes = api.parseSourceDataInput(JSON.stringify({
+    name: 'Longsword, +1',
+    source: 'SRD',
+    type: 'M|SRD',
+    weaponCategory: 'martial',
+    rarity: 'uncommon',
+    weight: 3,
+    dmg1: '1d8',
+    dmg2: '1d10',
+    dmgType: 'S',
+    property: ['V|SRD'],
+    bonusWeapon: '+1',
+    entries: ['You have a +1 bonus to attack and damage rolls made with this magic weapon.']
+  }));
+  assert.equal(plusOneRes.records[0].kind, 'item');
+  assert.equal(plusOneRes.records[0].entry.category, 'Weapon');
+  assert.equal(plusOneRes.records[0].entry.weight, 3);
+  assert.equal(plusOneRes.records[0].entry.attuned, false);
+  assert.equal(plusOneRes.records[0].requiresAttunement, false);
+  assert.deepEqual(plusOneRes.records[0].weaponAttack, {
+    name: 'Longsword, +1',
+    atkBonus: '',
+    damageType: '1d8+1 slashing (1d10+1 versatile)'
+  });
+  assert.equal(api.extractDamageFormula(plusOneRes.records[0].weaponAttack.damageType), '1d8+1');
+
   const flameRes = api.parseSourceDataInput(JSON.stringify({
-    name: 'Flame Tongue Longsword',
+    name: 'Flame Tongue',
     source: 'SRD',
     type: 'M|SRD',
     weaponCategory: 'martial',
     rarity: 'rare',
     reqAttune: true,
     weight: 3,
-    value: 500000,
     dmg1: '1d8',
     dmg2: '1d10',
     dmgType: 'S',
     property: ['V|SRD'],
-    bonusWeapon: '+1',
-    entries: ['Deals an extra {@damage 2d6} fire damage while ablaze.']
+    entries: ['While the sword is ablaze, it deals an extra {@damage 2d6} fire damage to any target it hits.']
   }));
   assert.equal(flameRes.records[0].kind, 'item');
   assert.equal(flameRes.records[0].entry.category, 'Weapon');
   assert.equal(flameRes.records[0].entry.weight, 3);
-  assert.equal(flameRes.records[0].entry.value, '5000 gp');
   assert.equal(flameRes.records[0].entry.attuned, false);
   assert.equal(flameRes.records[0].requiresAttunement, true);
   assert.deepEqual(flameRes.records[0].weaponAttack, {
-    name: 'Flame Tongue Longsword',
+    name: 'Flame Tongue',
     atkBonus: '',
-    damageType: '1d8+1 slashing (1d10+1 versatile)'
+    damageType: '1d8 slashing (1d10 versatile)'
   });
-  assert.equal(api.extractDamageFormula(flameRes.records[0].weaponAttack.damageType), '1d8+1');
+  assert.equal(api.extractDamageFormula(flameRes.records[0].weaponAttack.damageType), '1d8');
 
   const itemsBatch = api.parseSourceDataInput(JSON.stringify({
     item: [
@@ -3047,6 +3070,40 @@ await test('Structured source-data import: SRD spells, items, creatures, tags, d
   assert.ok(archmage.traits.includes('3rd level (3 slots)'));
   assert.ok(archmage.traits.includes('*fireball*'));
 
+  // 4b. Standalone unwrapped Wild Shape creature (Dire Wolf, CR 1 SRD 5.1)
+  const direWolfStandalone = api.parseSourceDataInput(JSON.stringify({
+    name: 'Dire Wolf',
+    source: 'SRD',
+    size: ['L'],
+    type: 'beast',
+    ac: [{ ac: 14, from: ['natural armor'] }],
+    hp: { average: 37, formula: '5d10 + 10' },
+    speed: { walk: 50 },
+    str: 17, dex: 15, con: 15, int: 3, wis: 12, cha: 7,
+    skill: { perception: '+3', stealth: '+4' },
+    passive: 13,
+    cr: '1',
+    trait: [
+      { name: 'Keen Hearing and Smell', entries: ['The wolf has advantage on Wisdom (Perception) checks that rely on hearing or smell.'] },
+      { name: 'Pack Tactics', entries: ["The wolf has advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 ft. of the creature and the ally isn't incapacitated."] }
+    ],
+    action: [
+      { name: 'Bite', entries: ['{@atk mw} {@hit 5} to hit, reach 5 ft., one target. {@h}10 ({@damage 2d6 + 3}) piercing damage. If the target is a creature, it must succeed on a {@dc 13} Strength saving throw or be knocked prone.'] }
+    ]
+  }));
+  assert.equal(direWolfStandalone.records.length, 1);
+  assert.equal(direWolfStandalone.records[0].kind, 'creature');
+  const dw = direWolfStandalone.records[0].entry;
+  assert.equal(dw.creatureType, 'Large beast (CR 1)');
+  assert.equal(dw.ac, 14);
+  assert.equal(dw.hpMax, 37);
+  assert.equal(dw.speed, '50 ft');
+  assert.equal(dw.abilities.str, 17);
+  assert.equal(dw.skills, 'Perception +3, Stealth +4');
+  assert.ok(dw.traits.includes('*Melee Weapon Attack:* +5 to hit'));
+  assert.ok(dw.traits.includes('*Hit:* 10 (`2d6 + 3`)'));
+  assert.ok(dw.traits.includes('DC 13'));
+
   // 5. _copy warning, duplicates, security guards, XSS escaping, and repo naming hygiene
   const copyRes = api.parseSourceDataInput(JSON.stringify({ name: 'Copy Test', level: 1, school: 'A', _copy: { name: 'Shield', source: 'SRD' } }));
   assert.ok(copyRes.records[0].warnings.some(w => w.includes('_copy')));
@@ -3082,6 +3139,714 @@ await test('Structured source-data import: SRD spells, items, creatures, tags, d
     const content = fs.readFileSync(filePath, 'utf8').toLowerCase();
     assert.ok(!content.includes(forbiddenName) && !content.includes(forbiddenDot), `External reference site name found in ${path.relative(rootDir, filePath)}`);
   }
+});
+
+await test('Open5e v2 and v1 SRD source-data import: spells, items, weapons, armor, creatures, and paginated results', () => {
+  // 1. Verify README and #guideSecImport Open5e Fireball samples parse cleanly
+  const readmeSrc = fs.readFileSync(path.join(rootDir, 'README.md'), 'utf8');
+  const readmeMatch = readmeSrc.match(/^[ \t]*```json\s*\r?\n([\s\S]*?)\r?\n[ \t]*```/m);
+  assert.ok(readmeMatch, 'README.md must contain a JSON example block');
+  const readmeFireball = api.parseSourceDataInput(readmeMatch[1]);
+  assert.equal(readmeFireball.records.length, 1);
+  assert.equal(readmeFireball.records[0].kind, 'spell');
+  assert.equal(readmeFireball.records[0].level, 3);
+  assert.equal(readmeFireball.records[0].entry.name, 'Fireball');
+  assert.equal(readmeFireball.records[0].entry.school, 'Evocation');
+  assert.equal(readmeFireball.records[0].entry.castingTime, '1 action');
+  assert.equal(readmeFireball.records[0].entry.range, '150 feet');
+  assert.equal(readmeFireball.records[0].entry.components, 'V, S, M (A tiny ball of bat guano and sulfur.)');
+  assert.equal(readmeFireball.records[0].entry.duration, 'Instantaneous');
+  assert.equal(readmeFireball.records[0].entry.concentration, false);
+  assert.equal(readmeFireball.records[0].entry.ritual, false);
+  assert.ok(readmeFireball.records[0].entry.description.includes('*At Higher Levels:*'));
+
+  const guideMatch = html.match(/<section class="guide-section" id="guideSecImport">[\s\S]*?<pre class="guide-pre"><code>([\s\S]*?)<\/code><\/pre>/);
+  assert.ok(guideMatch, '#guideSecImport must contain a pre/code example block');
+  const guideFireball = api.parseSourceDataInput(guideMatch[1]);
+  assert.deepEqual(guideFireball.records[0], readmeFireball.records[0]);
+
+  // 2. Open5e v2 paginated spells response
+  const v2Spells = api.parseSourceDataInput(JSON.stringify({
+    count: 6,
+    next: null,
+    previous: null,
+    results: [
+      {
+        key: 'srd_fire-bolt',
+        name: 'Fire Bolt',
+        level: 0,
+        school: { name: 'Evocation', key: 'evocation' },
+        casting_time: 'action',
+        range_text: '120 feet',
+        verbal: true,
+        somatic: true,
+        material: false,
+        material_specified: '',
+        duration: 'instantaneous',
+        concentration: false,
+        ritual: false,
+        desc: 'You hurl a mote of fire at a creature or object within range.'
+      },
+      {
+        key: 'srd_identify',
+        name: 'Identify',
+        level: 1,
+        school: { name: 'Divination', key: 'divination' },
+        casting_time: '1minute',
+        range_text: 'Touch',
+        verbal: true,
+        somatic: true,
+        material: true,
+        material_specified: 'A pearl worth at least 100gp and an owl feather.',
+        material_cost: '100.00',
+        material_consumed: false,
+        duration: 'instantaneous',
+        concentration: false,
+        ritual: true,
+        desc: 'You choose one object that you must touch throughout the casting of the spell.'
+      },
+      {
+        key: 'srd_revivify',
+        name: 'Revivify',
+        level: 3,
+        school: { name: 'Conjuration', key: 'conjuration' },
+        casting_time: 'action',
+        range_text: 'Touch',
+        verbal: true,
+        somatic: true,
+        material: true,
+        material_specified: 'Diamonds worth 300gp, which the spell consumes.',
+        material_cost: null,
+        material_consumed: false,
+        duration: 'instantaneous',
+        concentration: false,
+        ritual: false,
+        desc: 'You touch a creature that has died within the last minute.'
+      },
+      {
+        key: 'srd_protection-from-evil-and-good',
+        name: 'Protection from Evil and Good',
+        level: 1,
+        school: { name: 'Abjuration', key: 'abjuration' },
+        casting_time: 'action',
+        range_text: 'Touch',
+        verbal: true,
+        somatic: true,
+        material: true,
+        material_specified: 'Holy water or powdered silver and iron, which the spell consumes.',
+        material_cost: null,
+        material_consumed: false,
+        duration: '10 minutes',
+        concentration: true,
+        ritual: false,
+        desc: 'Until the spell ends, one willing creature you touch is protected.'
+      },
+      {
+        key: 'srd_shield',
+        name: 'Shield',
+        level: 1,
+        school: { name: 'Abjuration', key: 'abjuration' },
+        casting_time: 'reaction',
+        reaction_condition: 'which you take when you are hit by an attack or targeted by the magic missile spell',
+        range_text: 'Self',
+        verbal: true,
+        somatic: true,
+        material: false,
+        duration: '1 round',
+        concentration: false,
+        ritual: false,
+        desc: 'An invisible barrier of magical force appears and protects you.'
+      },
+      {
+        key: 'srd_misty-step',
+        name: 'Misty Step',
+        level: 2,
+        school: { name: 'Conjuration', key: 'conjuration' },
+        casting_time: 'bonus-action',
+        range_text: 'Self',
+        verbal: true,
+        somatic: false,
+        material: false,
+        duration: 'instantaneous',
+        concentration: false,
+        ritual: false,
+        desc: 'Briefly surrounded by silvery mist, you teleport up to 30 feet.'
+      }
+    ]
+  }));
+  assert.equal(v2Spells.records.length, 6);
+  const [fbCantrip, idSpell, revSpell, protSpell, shieldSpell, mistySpell] = v2Spells.records;
+  assert.equal(fbCantrip.level, 0);
+  assert.equal(idSpell.entry.castingTime, '1 minute');
+  assert.equal(idSpell.entry.ritual, true);
+  assert.equal(idSpell.entry.materialCost, '100 gp');
+  assert.equal(idSpell.entry.materialConsumed, false);
+  assert.equal(revSpell.entry.materialCost, '300 gp');
+  assert.equal(revSpell.entry.materialConsumed, true);
+  assert.equal(protSpell.entry.materialCost, '');
+  assert.equal(protSpell.entry.materialConsumed, true);
+  assert.equal(protSpell.entry.duration, 'Concentration, up to 10 minutes');
+  assert.ok(shieldSpell.entry.castingTime.startsWith('1 reaction (which you take'));
+  assert.equal(mistySpell.entry.castingTime, '1 bonus action');
+
+  // 3. Open5e v1 spells (string "no" / "yes" flags must not coerce wrongly)
+  const v1Spells = api.parseSourceDataInput(JSON.stringify([
+    {
+      name: 'Revivify',
+      level: '3rd-level',
+      level_int: 3,
+      school: 'Conjuration',
+      casting_time: '1 action',
+      range: 'Touch',
+      components: 'V, S, M',
+      material: 'Diamonds worth 300gp, which the spell consumes.',
+      ritual: 'no',
+      concentration: 'no',
+      duration: 'Instantaneous',
+      desc: 'You touch a creature that has died within the last minute.'
+    },
+    {
+      name: 'Detect Magic',
+      level: '1st-level',
+      level_int: 1,
+      school: 'Divination',
+      casting_time: '1 action',
+      range: 'Self',
+      components: 'V, S',
+      ritual: 'yes',
+      concentration: 'yes',
+      duration: 'Up to 10 minutes',
+      desc: 'For the duration, you sense the presence of magic within 30 feet of you.'
+    }
+  ]));
+  assert.equal(v1Spells.records[0].level, 3);
+  assert.equal(v1Spells.records[0].entry.ritual, false);
+  assert.equal(v1Spells.records[0].entry.concentration, false);
+  assert.equal(v1Spells.records[0].entry.materialCost, '300 gp');
+  assert.equal(v1Spells.records[0].entry.materialConsumed, true);
+  assert.equal(v1Spells.records[1].entry.ritual, true);
+  assert.equal(v1Spells.records[1].entry.concentration, true);
+  assert.equal(v1Spells.records[1].entry.duration, 'Concentration, up to 10 minutes');
+
+  // Standalone unwrapped Open5e v1 spell auto-detection
+  const v1RevivifyStandalone = api.parseSourceDataInput(JSON.stringify({
+    name: 'Revivify',
+    level: '3rd-level',
+    level_int: 3,
+    school: 'Conjuration',
+    casting_time: '1 action',
+    range: 'Touch',
+    components: 'V, S, M',
+    material: 'Diamonds worth 300gp, which the spell consumes.',
+    ritual: 'no',
+    concentration: 'no',
+    duration: 'Instantaneous',
+    desc: 'You touch a creature that has died within the last minute.'
+  }));
+  assert.equal(v1RevivifyStandalone.records[0].kind, 'spell');
+  assert.equal(v1RevivifyStandalone.records[0].level, 3);
+  assert.equal(v1RevivifyStandalone.records[0].entry.materialConsumed, true);
+
+  // 4. Open5e v2 and v1 items, magic items, standalone weapons, and standalone armor
+  const v2Abacus = api.parseSourceDataInput(JSON.stringify({
+    name: 'Abacus',
+    desc: 'An abacus.',
+    category: { name: 'Adventuring Gear', key: 'adventuring-gear' },
+    weapon: null,
+    armor: null,
+    size: { name: 'Tiny', key: 'tiny' },
+    weight: '2.000',
+    cost: '2.00'
+  }));
+  assert.equal(v2Abacus.records[0].kind, 'item');
+  assert.equal(v2Abacus.records[0].entry.category, 'Gear');
+  assert.equal(v2Abacus.records[0].entry.weight, 2);
+  assert.equal(v2Abacus.records[0].entry.value, '2 gp');
+
+  const v2ItemLongsword = api.parseSourceDataInput(JSON.stringify({
+    name: 'Longsword',
+    desc: 'A longsword',
+    category: { name: 'Weapon', key: 'weapon' },
+    weapon: {
+      damage_dice: '1d8',
+      damage_type: { name: 'Slashing', key: 'slashing' },
+      properties: [{ property: { name: 'Versatile' }, detail: '1d10' }]
+    },
+    weight: '3.000',
+    cost: '15.00'
+  }));
+  assert.equal(v2ItemLongsword.records[0].kind, 'item');
+  assert.equal(v2ItemLongsword.records[0].entry.category, 'Weapon');
+  assert.equal(v2ItemLongsword.records[0].entry.weight, 3);
+  assert.equal(v2ItemLongsword.records[0].entry.value, '15 gp');
+  assert.equal(v2ItemLongsword.records[0].weaponAttack.damageType, '1d8 slashing (1d10 versatile)');
+
+  const v2WeaponStandalone = api.parseSourceDataInput(JSON.stringify({
+    name: 'Longsword',
+    damage_dice: '1d8',
+    damage_type: { name: 'Slashing', key: 'slashing' },
+    properties: [{ property: { name: 'Versatile' }, detail: '1d10' }]
+  }));
+  assert.equal(v2WeaponStandalone.records[0].kind, 'item');
+  assert.equal(v2WeaponStandalone.records[0].entry.category, 'Weapon');
+  assert.equal(v2WeaponStandalone.records[0].weaponAttack.damageType, '1d8 slashing (1d10 versatile)');
+
+  const v2ArmorStandalone = api.parseSourceDataInput(JSON.stringify({
+    name: 'Chain Mail',
+    category: 'heavy',
+    ac_base: 16,
+    ac_display: '16',
+    grants_stealth_disadvantage: true,
+    strength_score_required: 13
+  }));
+  assert.equal(v2ArmorStandalone.records[0].kind, 'item');
+  assert.equal(v2ArmorStandalone.records[0].entry.category, 'Armor');
+  assert.ok(v2ArmorStandalone.records[0].entry.notes.includes('AC 16'));
+  assert.ok(v2ArmorStandalone.records[0].entry.notes.includes('STR 13'));
+  assert.ok(v2ArmorStandalone.records[0].entry.notes.includes('Stealth Disadvantage'));
+
+  const v2MagicItems = api.parseSourceDataInput(JSON.stringify({
+    magicitems: [
+      {
+        name: 'Flame Tongue (Greatsword)',
+        desc: 'Deals an extra 2d6 fire damage while ablaze.',
+        category: { name: 'Weapon', key: 'weapon' },
+        rarity: { name: 'Rare', key: 'rare' },
+        weapon: { damage_dice: '2d6', damage_type: { name: 'Slashing' }, properties: [{ property: { name: 'Two-Handed' }, detail: null }] },
+        weight: '0.000',
+        cost: null,
+        requires_attunement: true
+      },
+      {
+        name: 'Adamantine Armor (Breastplate)',
+        desc: 'Any critical hit against you becomes a normal hit.',
+        category: { name: 'Armor', key: 'armor' },
+        rarity: { name: 'Uncommon', key: 'uncommon' },
+        armor: { ac_base: 14, ac_display: '14 + Dex modifier (max 2)' },
+        weight: '20.000',
+        cost: null,
+        requires_attunement: false
+      },
+      {
+        name: 'Potion of Healing',
+        desc: 'Regain 2d4 + 2 hit points.',
+        category: { name: 'Potion', key: 'potion' },
+        rarity: { name: 'Common', key: 'common' },
+        weight: '0.500',
+        cost: '50.00',
+        requires_attunement: false
+      }
+    ]
+  }));
+  assert.deepEqual(v2MagicItems.records.map(r => r.entry.category), ['Weapon', 'Armor', 'Consumable']);
+  assert.equal(v2MagicItems.records[0].requiresAttunement, true);
+  assert.equal(v2MagicItems.records[0].entry.weight, null);
+  assert.equal(v2MagicItems.records[0].weaponAttack.damageType, '2d6 slashing');
+  assert.equal(v2MagicItems.records[1].entry.weight, 20);
+  assert.equal(v2MagicItems.records[2].entry.weight, 0.5);
+  assert.equal(v2MagicItems.records[2].entry.value, '50 gp');
+
+  const v1Gear = api.parseSourceDataInput(JSON.stringify([
+    { name: 'Longsword', category: 'Martial Melee Weapons', cost: '15 gp', damage_dice: '1d8', damage_type: 'slashing', weight: '3 lb.', properties: ['versatile (1d10)'] },
+    { name: 'Chain mail', category: 'Heavy Armor', base_ac: 16, ac_string: '16', strength_requirement: 13, cost: '75 gp', weight: '', stealth_disadvantage: true },
+    { name: 'Bag of Holding', type: 'Wondrous item', rarity: 'uncommon', requires_attunement: '', desc: 'Holds up to 500 pounds.' }
+  ]));
+  assert.deepEqual(v1Gear.records.map(r => r.entry.category), ['Weapon', 'Armor', 'Magic Item']);
+  assert.equal(v1Gear.records[0].entry.weight, 3);
+  assert.equal(v1Gear.records[0].entry.value, '15 gp');
+  assert.equal(v1Gear.records[0].weaponAttack.damageType, '1d8 slashing (1d10 versatile)');
+  assert.equal(v1Gear.records[1].entry.weight, null);
+  assert.equal(v1Gear.records[1].entry.value, '75 gp');
+  assert.equal(v1Gear.records[2].requiresAttunement, false);
+
+  // Standalone unwrapped Open5e v1 item auto-detection (weapon, armor, magic item)
+  const v1LongswordStandalone = api.parseSourceDataInput(JSON.stringify({
+    name: 'Longsword',
+    category: 'Martial Melee Weapons',
+    cost: '15 gp',
+    damage_dice: '1d8',
+    damage_type: 'slashing',
+    weight: '3 lb.',
+    properties: ['versatile (1d10)']
+  }));
+  assert.equal(v1LongswordStandalone.records[0].kind, 'item');
+  assert.equal(v1LongswordStandalone.records[0].entry.category, 'Weapon');
+  const v1ChainStandalone = api.parseSourceDataInput(JSON.stringify({
+    name: 'Chain mail',
+    category: 'Heavy Armor',
+    base_ac: 16,
+    ac_string: '16',
+    strength_requirement: 13,
+    cost: '75 gp',
+    weight: '',
+    stealth_disadvantage: true
+  }));
+  assert.equal(v1ChainStandalone.records[0].kind, 'item');
+  assert.equal(v1ChainStandalone.records[0].entry.category, 'Armor');
+  const v1BagStandalone = api.parseSourceDataInput(JSON.stringify({
+    name: 'Bag of Holding',
+    type: 'Wondrous item',
+    rarity: 'uncommon',
+    requires_attunement: '',
+    desc: 'Holds up to 500 pounds.'
+  }));
+  assert.equal(v1BagStandalone.records[0].kind, 'item');
+  assert.equal(v1BagStandalone.records[0].entry.category, 'Magic Item');
+
+  // 5. Open5e v2 and v1 creatures / monsters
+  const v2Creatures = api.parseSourceDataInput(JSON.stringify({
+    creatures: [
+      {
+        name: 'Wolf',
+        type: { name: 'Beast', key: 'beast' },
+        size: { name: 'Medium', key: 'medium' },
+        challenge_rating: 0.25,
+        speed: { walk: 40, unit: 'feet' },
+        speed_all: { unit: 'feet', walk: 40, crawl: 20, hover: false, fly: 0, burrow: 0, climb: 20, swim: 20 },
+        armor_class: 13,
+        armor_detail: 'natural armor',
+        hit_points: 11,
+        hit_dice: '2d8+2',
+        ability_scores: { strength: 12, dexterity: 15, constitution: 12, intelligence: 3, wisdom: 12, charisma: 6 },
+        saving_throws: {},
+        skill_bonuses: { perception: 3, stealth: 4 },
+        passive_perception: 13,
+        traits: [{ name: 'Pack Tactics', desc: 'Advantage when an ally is within 5 ft.' }],
+        actions: [{ name: 'Bite', desc: 'Melee Weapon Attack: +4 to hit.', action_type: 'ACTION', order_in_statblock: 0 }]
+      },
+      {
+        name: 'Owl',
+        type: { name: 'Beast', key: 'beast' },
+        size: { name: 'Tiny', key: 'tiny' },
+        challenge_rating: 0,
+        speed: { walk: 5, fly: 60, unit: 'feet' },
+        armor_class: 11,
+        hit_points: 1,
+        ability_scores: { strength: 3, dexterity: 13, constitution: 8, intelligence: 2, wisdom: 12, charisma: 7 },
+        darkvision_range: 120,
+        passive_perception: 13
+      },
+      {
+        name: 'Archmage',
+        type: { name: 'Humanoid', key: 'humanoid' },
+        size: { name: 'Medium', key: 'medium' },
+        challenge_rating: 12,
+        speed: { walk: 30, unit: 'feet' },
+        armor_class: 12,
+        armor_detail: '15 with _mage armor_',
+        hit_points: 99,
+        hit_dice: '18d8+18',
+        ability_scores: { strength: 10, dexterity: 14, constitution: 12, intelligence: 20, wisdom: 15, charisma: 16 },
+        saving_throws: { intelligence: 9, wisdom: 6 },
+        skill_bonuses: { arcana: 13, history: 13 },
+        passive_perception: 12,
+        languages: { as_string: 'any six languages', data: [] },
+        resistances_and_immunities: { damage_resistances_display: 'damage from spells' },
+        traits: [{ name: 'Magic Resistance', desc: 'Advantage on saves against spells.' }]
+      },
+      {
+        name: 'Adult Red Dragon',
+        type: { name: 'Dragon', key: 'dragon' },
+        size: { name: 'Huge', key: 'huge' },
+        challenge_rating: 17,
+        speed: { walk: 40, climb: 40, fly: 80, unit: 'feet' },
+        armor_class: 19,
+        hit_points: 256,
+        ability_scores: { strength: 27, dexterity: 10, constitution: 25, intelligence: 16, wisdom: 13, charisma: 21 },
+        actions: [
+          { name: 'Wing Attack', desc: 'Beats its wings.', action_type: 'LEGENDARY_ACTION', order_in_statblock: 2, legendary_action_cost: 2 },
+          { name: 'Tail', desc: 'Melee Weapon Attack: +14 to hit.', action_type: 'ACTION', order_in_statblock: 3 }
+        ]
+      }
+    ]
+  }));
+  const [v2Wolf, v2Owl, v2Archmage, v2Dragon] = v2Creatures.records.map(r => r.entry);
+  assert.equal(v2Wolf.creatureType, 'Medium beast (CR 1/4)');
+  assert.equal(v2Wolf.ac, 13);
+  assert.equal(v2Wolf.hpMax, 11);
+  assert.equal(v2Wolf.speed, '40 ft');
+  assert.equal(v2Wolf.skills, 'Perception +3, Stealth +4');
+  assert.equal(v2Wolf.senses, 'Passive Perception 13');
+  assert.ok(v2Wolf.traits.includes('**Pack Tactics.**'));
+  assert.ok(v2Wolf.traits.includes('### Actions'));
+  assert.equal(v2Owl.creatureType, 'Tiny beast (CR 0)');
+  assert.equal(v2Owl.speed, '5 ft, fly 60 ft');
+  assert.equal(v2Owl.senses, 'darkvision 120 ft., Passive Perception 13');
+  assert.ok(v2Archmage.traits.includes('**Saving Throws:** INT +9, WIS +6'));
+  assert.ok(v2Archmage.traits.includes('**Damage Resistances:** damage from spells'));
+  assert.ok(v2Archmage.traits.includes('**Languages:** any six languages'));
+  assert.ok(v2Dragon.traits.includes('### Actions'));
+  assert.ok(v2Dragon.traits.includes('### Legendary Actions'));
+  assert.ok(v2Dragon.traits.includes('**Wing Attack (Costs 2 Actions).**'));
+
+  // Standalone unwrapped and paginated Open5e v2 creature auto-detection (no wrapper hint)
+  const v2WolfObj = {
+    name: 'Wolf',
+    type: { name: 'Beast', key: 'beast' },
+    size: { name: 'Medium', key: 'medium' },
+    challenge_rating: 0.25,
+    speed: { walk: 40, unit: 'feet' },
+    armor_class: 13,
+    armor_detail: 'natural armor',
+    hit_points: 11,
+    hit_dice: '2d8+2',
+    ability_scores: { strength: 12, dexterity: 15, constitution: 12, intelligence: 3, wisdom: 12, charisma: 6 },
+    saving_throws: {},
+    skill_bonuses: { perception: 3, stealth: 4 },
+    passive_perception: 13,
+    traits: [{ name: 'Pack Tactics', desc: 'Advantage when an ally is within 5 ft.' }],
+    actions: [{ name: 'Bite', desc: 'Melee Weapon Attack: +4 to hit.', action_type: 'ACTION', order_in_statblock: 0 }]
+  };
+  const v2WolfStandalone = api.parseSourceDataInput(JSON.stringify(v2WolfObj));
+  assert.equal(v2WolfStandalone.records[0].kind, 'creature');
+  assert.equal(v2WolfStandalone.records[0].entry.creatureType, 'Medium beast (CR 1/4)');
+  const v2CreaturesPaginated = api.parseSourceDataInput(JSON.stringify({ count: 1, next: null, previous: null, results: [v2WolfObj] }));
+  assert.equal(v2CreaturesPaginated.records.length, 1);
+  assert.equal(v2CreaturesPaginated.records[0].kind, 'creature');
+  assert.equal(v2CreaturesPaginated.records[0].entry.name, 'Wolf');
+
+  const v1Wolf = api.parseSourceDataInput(JSON.stringify({
+    name: 'Dire Wolf',
+    size: 'Large',
+    type: 'Beast',
+    armor_class: 14,
+    armor_desc: 'natural armor',
+    hit_points: 37,
+    hit_dice: '5d10+10',
+    speed: { walk: 50 },
+    strength: 17,
+    dexterity: 15,
+    constitution: 15,
+    intelligence: 3,
+    wisdom: 12,
+    charisma: 7,
+    skills: { perception: 3, stealth: 4 },
+    senses: 'passive Perception 13',
+    challenge_rating: '1',
+    special_abilities: [{ name: 'Pack Tactics', desc: 'Advantage when an ally is adjacent.' }],
+    actions: [{ name: 'Bite', desc: 'Melee Weapon Attack: +5 to hit.' }]
+  }));
+  assert.equal(v1Wolf.records[0].kind, 'creature');
+  assert.equal(v1Wolf.records[0].entry.creatureType, 'Large beast (CR 1)');
+  assert.equal(v1Wolf.records[0].entry.abilities.str, 17);
+  assert.equal(v1Wolf.records[0].entry.skills, 'Perception +3, Stealth +4');
+  assert.equal(v1Wolf.records[0].entry.senses, 'passive Perception 13');
+  assert.ok(v1Wolf.records[0].entry.traits.includes('**Pack Tactics.**'));
+  assert.ok(v1Wolf.records[0].entry.traits.includes('**Bite.**'));
+});
+
+await test('3x3 cross-format SRD 5.1 import matrix: standalone auto-detection and .5echar round-trip', () => {
+  const cases = [
+    // Structured 5e JSON (spell, item, Wild Shape creature)
+    {
+      label: 'Structured spell (Identify)',
+      expectedKind: 'spell',
+      payload: {
+        name: 'Identify',
+        source: 'SRD',
+        level: 1,
+        school: 'D',
+        meta: { ritual: true },
+        time: [{ number: 1, unit: 'minute' }],
+        range: { type: 'point', distance: { type: 'touch' } },
+        components: { v: true, s: true, m: { text: 'a pearl worth at least 100 gp and an owl feather', cost: 10000 } },
+        duration: [{ type: 'instant' }],
+        entries: ['Choose one object that you must touch throughout the casting of the spell.']
+      }
+    },
+    {
+      label: 'Structured item (Bag of Holding)',
+      expectedKind: 'item',
+      payload: {
+        name: 'Bag of Holding',
+        source: 'SRD',
+        wondrous: true,
+        rarity: 'uncommon',
+        weight: 15,
+        entries: ['This bag can hold up to 500 pounds, not exceeding a volume of 64 cubic feet.']
+      }
+    },
+    {
+      label: 'Structured creature (Dire Wolf - Wild Shape)',
+      expectedKind: 'creature',
+      role: 'Wild Shape',
+      payload: {
+        name: 'Dire Wolf',
+        source: 'SRD',
+        size: ['L'],
+        type: 'beast',
+        ac: [{ ac: 14, from: ['natural armor'] }],
+        hp: { average: 37, formula: '5d10 + 10' },
+        speed: { walk: 50 },
+        str: 17, dex: 15, con: 15, int: 3, wis: 12, cha: 7,
+        skill: { perception: '+3', stealth: '+4' },
+        passive: 13,
+        cr: '1',
+        trait: [{ name: 'Pack Tactics', entries: ["Advantage if at least one of the wolf's allies is within 5 ft."] }],
+        action: [{ name: 'Bite', entries: ['{@atk mw} {@hit 5} to hit, reach 5 ft. {@h}10 ({@damage 2d6 + 3}) piercing damage.'] }]
+      }
+    },
+    // Open5e v1 JSON (spell, item, Familiar creature)
+    {
+      label: 'Open5e v1 spell (Revivify)',
+      expectedKind: 'spell',
+      payload: {
+        name: 'Revivify',
+        level: '3rd-level',
+        level_int: 3,
+        school: 'Conjuration',
+        casting_time: '1 action',
+        range: 'Touch',
+        components: 'V, S, M',
+        material: 'Diamonds worth 300gp, which the spell consumes.',
+        ritual: 'no',
+        concentration: 'no',
+        duration: 'Instantaneous',
+        desc: 'You touch a creature that has died within the last minute.'
+      }
+    },
+    {
+      label: 'Open5e v1 item (Longsword)',
+      expectedKind: 'item',
+      payload: {
+        name: 'Longsword',
+        category: 'Martial Melee Weapons',
+        cost: '15 gp',
+        damage_dice: '1d8',
+        damage_type: 'slashing',
+        weight: '3 lb.',
+        properties: ['versatile (1d10)']
+      }
+    },
+    {
+      label: 'Open5e v1 creature (Owl - Familiar)',
+      expectedKind: 'creature',
+      role: 'Familiar',
+      payload: {
+        name: 'Owl',
+        size: 'Tiny',
+        type: 'Beast',
+        armor_class: 11,
+        hit_points: 1,
+        hit_dice: '1d4-1',
+        speed: { walk: 5, fly: 60 },
+        strength: 3, dexterity: 13, constitution: 8, intelligence: 2, wisdom: 12, charisma: 7,
+        skills: { perception: 3, stealth: 3 },
+        senses: 'darkvision 120 ft., passive Perception 13',
+        challenge_rating: '0',
+        special_abilities: [{ name: 'Flyby', desc: "The owl doesn't provoke opportunity attacks when it flies out of an enemy's reach." }]
+      }
+    },
+    // Open5e v2 JSON (spell, item, Companion creature)
+    {
+      label: 'Open5e v2 spell (Fireball)',
+      expectedKind: 'spell',
+      payload: {
+        key: 'srd_fireball',
+        name: 'Fireball',
+        level: 3,
+        school: { name: 'Evocation', key: 'evocation' },
+        casting_time: 'action',
+        range_text: '150 feet',
+        verbal: true,
+        somatic: true,
+        material: true,
+        material_specified: 'A tiny ball of bat guano and sulfur.',
+        duration: 'instantaneous',
+        concentration: false,
+        ritual: false,
+        desc: 'A bright streak flashes from your pointing finger to a point you choose within range.',
+        higher_level: 'When you cast this spell using a spell slot of 4th level or higher, the damage increases by 1d6 for each slot level above 3rd.'
+      }
+    },
+    {
+      label: 'Open5e v2 item (Potion of Healing)',
+      expectedKind: 'item',
+      payload: {
+        name: 'Potion of Healing',
+        desc: 'You regain hit points when you drink this potion.',
+        category: { name: 'Potion', key: 'potion' },
+        rarity: { name: 'Common', key: 'common' },
+        weight: '0.500',
+        cost: '50.00',
+        requires_attunement: false
+      }
+    },
+    {
+      label: 'Open5e v2 creature (Wolf - Companion)',
+      expectedKind: 'creature',
+      role: 'Companion',
+      payload: {
+        name: 'Wolf',
+        type: { name: 'Beast', key: 'beast' },
+        size: { name: 'Medium', key: 'medium' },
+        challenge_rating: 0.25,
+        speed: { walk: 40, unit: 'feet' },
+        armor_class: 13,
+        armor_detail: 'natural armor',
+        hit_points: 11,
+        hit_dice: '2d8+2',
+        ability_scores: { strength: 12, dexterity: 15, constitution: 12, intelligence: 3, wisdom: 12, charisma: 6 },
+        skill_bonuses: { perception: 3, stealth: 4 },
+        passive_perception: 13,
+        traits: [{ name: 'Pack Tactics', desc: 'Advantage when an ally is within 5 ft.' }]
+      }
+    }
+  ];
+
+  const char = api.createDefaultCharacter({ name: 'Matrix Hero' });
+  const expectedSpells = [];
+  const expectedItems = [];
+  const expectedCompanions = [];
+
+  for (const tc of cases) {
+    const parsed = api.parseSourceDataInput(JSON.stringify(tc.payload));
+    assert.equal(parsed.records.length, 1, `${tc.label}: expected 1 parsed record`);
+    const rec = parsed.records[0];
+    assert.equal(rec.kind, tc.expectedKind, `${tc.label}: unexpected auto-detected kind`);
+    if (rec.kind === 'spell') {
+      char.spellcasting.levels[String(rec.level)].spells.push(rec.entry);
+      expectedSpells.push({ level: String(rec.level), entry: rec.entry });
+    } else if (rec.kind === 'item') {
+      const item = { ...rec.entry, id: api.makeUniqueItemId(char.inventory.items) };
+      char.inventory.items.push(item);
+      expectedItems.push(item);
+    } else {
+      const comp = api.normalizeCompanionEntry({
+        ...rec.entry,
+        id: api.makeUniqueCompanionId(char.companions),
+        kind: tc.role
+      });
+      char.companions.push(comp);
+      expectedCompanions.push(comp);
+    }
+  }
+
+  assert.equal(expectedSpells.length, 3);
+  assert.equal(expectedItems.length, 3);
+  assert.equal(expectedCompanions.length, 3);
+
+  const savedJson = JSON.stringify(api.serializeEnvelope(char, null));
+  const reloaded = api.parseAndLoadJsonText(savedJson).character;
+
+  assert.deepEqual(reloaded.spellcasting.levels['1'].spells, [expectedSpells[0].entry]);
+  assert.deepEqual(reloaded.spellcasting.levels['3'].spells, [expectedSpells[1].entry, expectedSpells[2].entry]);
+  assert.equal(reloaded.spellcasting.levels['1'].spells[0].materialCost, '100 gp');
+  assert.equal(reloaded.spellcasting.levels['1'].spells[0].materialConsumed, false);
+  assert.equal(reloaded.spellcasting.levels['3'].spells[0].materialCost, '300 gp');
+  assert.equal(reloaded.spellcasting.levels['3'].spells[0].materialConsumed, true);
+  assert.deepEqual(reloaded.inventory.items, expectedItems);
+  assert.deepEqual(reloaded.inventory.items.map(i => [i.name, i.weight, i.value]), [
+    ['Bag of Holding', 15, ''],
+    ['Longsword', 3, '15 gp'],
+    ['Potion of Healing', 0.5, '50 gp']
+  ]);
+  assert.deepEqual(reloaded.companions, expectedCompanions);
+  assert.deepEqual(reloaded.companions.map(c => [c.name, c.kind, c.ac, c.hpMax]), [
+    ['Dire Wolf', 'Wild Shape', 14, 37],
+    ['Owl', 'Familiar', 11, 1],
+    ['Wolf', 'Companion', 13, 11]
+  ]);
 });
 
 await test('Modal background scroll lock and overscroll containment', () => {

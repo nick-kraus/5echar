@@ -74,22 +74,25 @@ For live online party sync, deploy your own free Cloudflare Workers + D1 server 
 - **DM Party View & Campaign Server** *(hosted site only; stripped from offline `5echar.html`)*: Dedicated bookmarkable pages keep offline use lean. Open `party.html` to drop multiple local `.5echar` files side by side as cards or a sortable table (no server required). For live online play, deploy `sync-server/` to your own free Cloudflare account using the one-click **Deploy to Cloudflare** button above (which clones this repo into your account using root `wrangler.jsonc`) or the `cf` CLI, sign in at `server.html`, and share **DM signup links** from **Users & Signups** so friends register isolated DM accounts and create campaigns. Players need no account and join with a `#server=` **Campaign Join Link**. See `server-guide.html` for setup, security, and limits.
 - **Printing**: `Ctrl+P` outputs Pages 1–3 on US Letter portrait sheets and appends Equipment, Companions, and Notes only when non-empty.
 - **In-app guide**: Menu -> **How to Use & Guide** documents automatic calculations, dice formulas, rests, and Markdown syntax.
-- **Importing spells, items & creatures (JSON)**: Click **Import…** on the Spellcasting, Equipment, or Companions tab (works on both the hosted site and offline `5echar.html`) to paste or drop structured 5e JSON data. It accepts a single object, an array of objects, or a grouped object (`spell`, `item`, `baseitem`, `variant`, or `monster` arrays), auto-detects the entry type, previews the converted Markdown, flags duplicates, and supports one-click **Undo**. Example SRD 5.1 spell:
+- **Importing spells, items & creatures (JSON)**: Click **Import…** on the Spellcasting, Equipment, or Companions tab (works on both the hosted site and offline `5echar.html`) to paste or drop Open5e (v1 or v2) or structured 5e JSON data. It accepts a single object, an array of objects, a paginated Open5e `results` response, or a grouped object (`spell`, `item`, `baseitem`, `variant`, or `monster` arrays), auto-detects the entry type, previews the converted Markdown, flags duplicates, and supports one-click **Undo**. Example Open5e v2 SRD 5.1 spell:
 
   ```json
   {
-    "name": "Irresistible Dance",
-    "source": "SRD",
-    "level": 6,
-    "school": "E",
-    "time": [{ "number": 1, "unit": "action" }],
-    "range": { "type": "point", "distance": { "type": "feet", "amount": 30 } },
-    "components": { "v": true },
-    "duration": [{ "type": "timed", "duration": { "type": "minute", "amount": 1 }, "concentration": true }],
-    "entries": [
-      "Choose one creature that you can see within range. The target begins a comic dance in place for the duration. Creatures that can't be {@condition charmed} are immune to this spell.",
-      "A dancing creature must use all its movement to dance without leaving its space and has disadvantage on Dexterity saving throws and attack rolls. As an action, a dancing creature makes a Wisdom saving throw to regain control of itself. On a successful save, the spell ends."
-    ]
+    "key": "srd_fireball",
+    "name": "Fireball",
+    "level": 3,
+    "school": { "name": "Evocation", "key": "evocation" },
+    "casting_time": "action",
+    "range_text": "150 feet",
+    "verbal": true,
+    "somatic": true,
+    "material": true,
+    "material_specified": "A tiny ball of bat guano and sulfur.",
+    "duration": "instantaneous",
+    "concentration": false,
+    "ritual": false,
+    "desc": "A bright streak flashes from your pointing finger to a point you choose within range and then blossoms with a low roar into an explosion of flame. Each creature in a 20-foot-radius sphere centered on that point must make a dexterity saving throw. A target takes 8d6 fire damage on a failed save, or half as much damage on a successful one. The fire spreads around corners. It ignites flammable objects in the area that aren't being worn or carried.",
+    "higher_level": "When you cast this spell using a spell slot of 4th level or higher, the damage increases by 1d6 for each slot level above 3rd."
   }
   ```
 
