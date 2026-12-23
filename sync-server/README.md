@@ -28,6 +28,8 @@ npm run deploy
 
 `cf deploy` prints your live URL (`https://5echar-sync.<subdomain>.workers.dev`). Optionally add `id: "<DATABASE_ID>"` inside `bindings.d1(...)` in `cloudflare.config.ts`.
 
+A brand-new `workers.dev` URL can take 1 to 2 minutes to come online after the first deploy while Cloudflare finishes DNS and TLS setup (`Check Server` on `server.html` reports any initial error and retries automatically).
+
 ## Local development
 
 Run the real Worker against a local SQLite D1 database (no Cloudflare account required):

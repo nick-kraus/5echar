@@ -77,7 +77,7 @@ npx cf d1 create --name 5echar-sync-db</code></pre>
         <p>Copy the returned database ID and pass it when applying migrations (<code>cf d1</code> uses the database UUID on remote commands):</p>
         <pre class="guide-pre"><code>npx cf d1 migrations apply &lt;DATABASE_ID&gt; --dir migrations
 npm run deploy</code></pre>
-        <p>You can also add <code>id: "&lt;DATABASE_ID&gt;"</code> inside <code>bindings.d1({ name: "5echar-sync-db", id: "&lt;DATABASE_ID&gt;" })</code> in <code>sync-server/cloudflare.config.ts</code> to pin that exact database. <code>cf deploy</code> prints your live URL like <code>https://5echar-sync.your-subdomain.workers.dev</code>. Save that URL.</p>
+        <p>You can also add <code>id: "&lt;DATABASE_ID&gt;"</code> inside <code>bindings.d1({ name: "5echar-sync-db", id: "&lt;DATABASE_ID&gt;" })</code> in <code>sync-server/cloudflare.config.ts</code> to pin that exact database. <code>cf deploy</code> prints your live URL like <code>https://5echar-sync.your-subdomain.workers.dev</code>. Save that URL. First-time deploys can take 1 to 2 minutes for Cloudflare DNS and TLS setup.</p>
 
         <h3>Allowed origins</h3>
         <p><code>ALLOWED_ORIGINS</code> in <code>sync-server/cloudflare.config.ts</code> (for <code>cf</code> CLI deploys) and root <code>wrangler.jsonc</code> (for one-click Deploy to Cloudflare deploys) lists which browser origins can call your Worker. It defaults to:</p>
@@ -95,7 +95,7 @@ npm run dev</code></pre>
 
       <section class="guide-section" id="secRoles">
         <h2>First-Time Setup, Accounts, and Roles</h2>
-        <p>Once your Worker is live, open <a class="guide-demo-link" href="./server.html">Campaign Server</a> (<code>server.html</code>), paste your server URL, and click <strong>Check Server</strong>. Because the database starts empty, 5echar shows the <strong>Claim New Server (Admin Setup)</strong> form. Pick a username and an 8+ character passphrase to lock down the server as admin. You can bookmark <code>server.html#overview</code>, <code>server.html#users</code>, <code>server.html#campaigns</code>, and <code>party.html</code> directly.</p>
+        <p>Once your Worker is live, open <a class="guide-demo-link" href="./server.html">Campaign Server</a> (<code>server.html</code>), paste your server URL, and click <strong>Check Server</strong>. A brand-new <code>workers.dev</code> URL can take 1 to 2 minutes to come online after the first deploy while Cloudflare finishes DNS and TLS setup; if <strong>Check Server</strong> cannot reach it immediately, 5echar reports the error and retries automatically. Because the database starts empty, 5echar shows the <strong>Claim New Server (Admin Setup)</strong> form. Pick a username and an 8+ character passphrase to lock down the server as admin. You can bookmark <code>server.html#overview</code>, <code>server.html#users</code>, <code>server.html#campaigns</code>, and <code>party.html</code> directly.</p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">

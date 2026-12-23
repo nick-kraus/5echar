@@ -5,7 +5,8 @@ import {
   decodeServerSignupFragment, buildServerSignupUrl,
   decodePasswordResetFragment, buildPasswordResetUrl,
   isCampaignManagerRole, formatRelativeTime,
-  buildPartyDashboardUrl, pickDefaultCampaignId, formatCampaignAccountLabel
+  buildPartyDashboardUrl, pickDefaultCampaignId, formatCampaignAccountLabel,
+  SERVER_CHECK_RETRY_DELAYS_MS, isRetryableServerCheckError, formatServerCheckError
 } from '../campaign-helpers.js';
 import {
   getStoredCampaignAuth, clearStoredCampaignAuth,
@@ -37,6 +38,16 @@ let initialized = false;
 let checkedServerUrl = '';
 let lastServerUrl = '';
 let invitesFetchSeq = 0;
+let serverCheckRetryTimer = null;
+let serverCheckSeq = 0;
+
+function cancelServerCheckRetry({ invalidate = false } = {}) {
+  if (serverCheckRetryTimer !== null) {
+    clearTimeout(serverCheckRetryTimer);
+    serverCheckRetryTimer = null;
+  }
+  if (invalidate) serverCheckSeq++;
+}
 
 const setStatus = (msg, type = 'info') => setStatusMessage($('serverStatusMsg'), msg, type);
 
@@ -122,6 +133,7 @@ async function restoreServerUrlAfterSignOut(url) {
 }
 
 async function clearSession(msg, type = 'warning', { fullReset = false } = {}) {
+  cancelServerCheckRetry({ invalidate: true });
   const prevUrl = auth?.serverUrl || lastServerUrl;
   if (fullReset) await signOutCampaignSession(auth);
   else await clearStoredCampaignAuth();
@@ -166,6 +178,7 @@ async function copyLink(url, msg, promptLabel = 'Copy this link:') {
 }
 
 async function connectWithToken(serverUrl, token, { preferredCampaignId = '', openCharId = '', knownMe = null } = {}) {
+  cancelServerCheckRetry({ invalidate: true });
   try {
     const { auth: nextAuth } = await authenticateCampaignToken(serverUrl, token, { preferredCampaignId, knownMe });
     lastServerUrl = nextAuth.serverUrl;
@@ -748,6 +761,7 @@ function bindEvents() {
   $('toggleShowRevokedInvites').addEventListener('change', e => { showRevokedInvites = Boolean(e.target.checked); renderInvites(); });
 
   $('campaignServerUrlInput').addEventListener('input', e => {
+    cancelServerCheckRetry({ invalidate: true });
     if (lastHealth && normalizeServerUrl(e.target.value) !== checkedServerUrl) {
       lastHealth = null;
       checkedServerUrl = '';
@@ -755,37 +769,75 @@ function bindEvents() {
     }
   });
 
-  bindBusyForm($('formCheckServer'), $('btnCampaignCheckServer'), 'Checking…', async () => {
+  async function runServerCheck(url, retryIndex = 0) {
+    const btn = $('btnCampaignCheckServer');
+    if (btn?.disabled) return;
+    cancelServerCheckRetry();
+    const seq = ++serverCheckSeq;
+    const maxRetries = SERVER_CHECK_RETRY_DELAYS_MS.length;
+    await withBusy(btn, retryIndex > 0 ? 'Retrying…' : 'Checking…', async () => {
+      try {
+        setStatus(
+          retryIndex > 0
+            ? `Retrying server check (retry ${retryIndex} of ${maxRetries})…`
+            : 'Checking server…',
+          'info'
+        );
+        const health = await campaignFetch(url, '/api/health');
+        if (auth || seq !== serverCheckSeq || normalizeServerUrl($('campaignServerUrlInput').value) !== url) return;
+        lastHealth = health;
+        checkedServerUrl = url;
+        lastServerUrl = url;
+        void rememberLastCampaignServerUrl(url);
+        $('campaignServerUrlInput').value = url;
+        setStatus(
+          lastHealth.initialized
+            ? (lastHealth.signupsEnabled
+              ? 'Server found. Sign in, or register a DM account with a signup code.'
+              : 'Server found. Sign in with your account (new DM signups are currently paused).')
+            : 'Fresh server detected. Create the server admin account to get started.',
+          'info'
+        );
+        render();
+      } catch (err) {
+        if (auth || seq !== serverCheckSeq || normalizeServerUrl($('campaignServerUrlInput').value) !== url) return;
+        lastHealth = null;
+        checkedServerUrl = '';
+        if (isRetryableServerCheckError(err) && retryIndex < maxRetries) {
+          const delayMs = SERVER_CHECK_RETRY_DELAYS_MS[retryIndex];
+          const retryDelaySec = Math.round(delayMs / 1000);
+          setStatus(
+            formatServerCheckError(err, { retryIndex: retryIndex + 1, maxRetries, retryDelaySec }),
+            'error'
+          );
+          serverCheckRetryTimer = setTimeout(() => {
+            serverCheckRetryTimer = null;
+            if (auth || seq !== serverCheckSeq || normalizeServerUrl($('campaignServerUrlInput').value) !== url) return;
+            runServerCheck(url, retryIndex + 1);
+          }, delayMs);
+        } else if (isRetryableServerCheckError(err)) {
+          setStatus(
+            formatServerCheckError(err, { retryIndex: maxRetries + 1, maxRetries }),
+            'error'
+          );
+        } else {
+          setStatus(formatServerCheckError(err), 'error');
+        }
+        render();
+      }
+    });
+  }
+
+  $('formCheckServer').addEventListener('submit', e => {
+    e.preventDefault();
+    if ($('btnCampaignCheckServer')?.disabled) return;
+    cancelServerCheckRetry({ invalidate: true });
     const url = normalizeServerUrl($('campaignServerUrlInput').value);
     if (!url) {
       setStatus('Enter a valid HTTPS URL (or http://localhost).', 'error');
       return;
     }
-    try {
-      setStatus('Checking server…', 'info');
-      const health = await campaignFetch(url, '/api/health');
-      if (normalizeServerUrl($('campaignServerUrlInput').value) !== url) return;
-      lastHealth = health;
-      checkedServerUrl = url;
-      lastServerUrl = url;
-      void rememberLastCampaignServerUrl(url);
-      $('campaignServerUrlInput').value = url;
-      setStatus(
-        lastHealth.initialized
-          ? (lastHealth.signupsEnabled
-            ? 'Server found. Sign in, or register a DM account with a signup code.'
-            : 'Server found. Sign in with your account (new DM signups are currently paused).')
-          : 'Fresh server detected. Create the server admin account to get started.',
-        'info'
-      );
-      render();
-    } catch (err) {
-      if (normalizeServerUrl($('campaignServerUrlInput').value) !== url) return;
-      lastHealth = null;
-      checkedServerUrl = '';
-      setStatus(`Could not reach server: ${err.message}`, 'error');
-      render();
-    }
+    runServerCheck(url, 0);
   });
 
   $('btnAuthTabLogin').addEventListener('click', () => { authTab = 'login'; render(); });
@@ -1102,6 +1154,7 @@ function bindEvents() {
 }
 
 async function initHashLink(decoded, { signupsEnabled, nextAuthTab, expandReset, msg, focusEl }) {
+  cancelServerCheckRetry({ invalidate: true });
   window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   const confirmed = await confirmReplaceActiveSession('Opening this link');
   if (!confirmed) return false;

@@ -2699,4 +2699,38 @@ await test('Cloudflare click-to-deploy config, CI guard, and CTA links', () => {
   }
 });
 
+await test('Server check retry helpers classify transient errors and format transparent messages', () => {
+  assert.deepEqual(api.SERVER_CHECK_RETRY_DELAYS_MS, [30000, 30000, 60000]);
+
+  assert.equal(api.isRetryableServerCheckError(new TypeError('Failed to fetch')), true);
+  assert.equal(api.isRetryableServerCheckError(new Error('Request to campaign server timed out.')), true);
+  assert.equal(api.isRetryableServerCheckError({ message: 'Bad Gateway', status: 502 }), true);
+  assert.equal(api.isRetryableServerCheckError({ message: 'Service Unavailable', status: 503 }), true);
+  assert.equal(api.isRetryableServerCheckError({ message: 'SSL Handshake Failed', status: 525 }), true);
+  assert.equal(api.isRetryableServerCheckError({ message: 'Bad Request', status: 400 }), false);
+  assert.equal(api.isRetryableServerCheckError({ message: 'Not Found', status: 404 }), false);
+
+  const secMsg = api.formatServerCheckError(new TypeError('Failed to fetch'), { retryIndex: 1, maxRetries: 3, retryDelaySec: 30 });
+  assert.ok(secMsg.includes('Failed to fetch'));
+  assert.ok(secMsg.includes('30 seconds'));
+  assert.ok(secMsg.includes('retry 1 of 3'));
+  assert.ok(secMsg.includes('Check Server'));
+
+  const minMsg = api.formatServerCheckError(new TypeError('Failed to fetch'), { retryIndex: 3, maxRetries: 3, retryDelaySec: 60 });
+  assert.ok(minMsg.includes('1 minute'));
+  assert.ok(minMsg.includes('retry 3 of 3'));
+
+  const oneSecMsg = api.formatServerCheckError(new Error('Timeout'), { retryIndex: 1, maxRetries: 2, retryDelaySec: 1 });
+  assert.ok(oneSecMsg.includes('1 second'));
+
+  const exhaustedMsg = api.formatServerCheckError(new TypeError('Failed to fetch'), { retryIndex: 4, maxRetries: 3 });
+  assert.ok(exhaustedMsg.includes('3 automatic retries'));
+  assert.ok(exhaustedMsg.includes('ALLOWED_ORIGINS'));
+
+  assert.equal(
+    api.formatServerCheckError({ message: 'Server returned HTTP 404', status: 404 }),
+    'Could not reach server: Server returned HTTP 404'
+  );
+});
+
 console.log(`\nAll ${passed} tests passed.`);

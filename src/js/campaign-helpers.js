@@ -370,9 +370,34 @@ function buildCampaignSheetsZip({ scope = 'campaign', label = '', campaigns = []
   };
 }
 
+const SERVER_CHECK_RETRY_DELAYS_MS = [30000, 30000, 60000];
+
+function isRetryableServerCheckError(err) {
+  const status = Number(err?.status);
+  if (!Number.isFinite(status) || status <= 0) return true;
+  return status >= 500;
+}
+
+function formatServerCheckError(err, { retryIndex = 0, maxRetries = 0, retryDelaySec = 0 } = {}) {
+  const reason = String(err?.message || 'Unknown error');
+  if (retryIndex > 0 && retryIndex <= maxRetries && retryDelaySec > 0) {
+    const waitLabel = retryDelaySec === 60
+      ? '1 minute'
+      : retryDelaySec === 1
+        ? '1 second'
+        : `${retryDelaySec} seconds`;
+    return `Could not reach server (${reason}). Newly deployed Cloudflare Workers can take 1-2 minutes for DNS and TLS setup. Trying again automatically in ${waitLabel} (retry ${retryIndex} of ${maxRetries}), or click Check Server to retry now.`;
+  }
+  if (maxRetries > 0 && retryIndex > maxRetries) {
+    return `Could not reach server after ${maxRetries} automatic retries (${reason}). If you just deployed a new Cloudflare Worker, wait a minute for DNS and TLS setup and try again, or verify the URL and ALLOWED_ORIGINS.`;
+  }
+  return `Could not reach server: ${reason}`;
+}
+
 export {
   CAMPAIGN_AUTH_DB_NAME, CAMPAIGN_AUTH_STORE, CAMPAIGN_HANDOFF_STORE, CAMPAIGN_DB_VERSION,
   CAMPAIGN_AUTH_RECORD_KEY,
+  SERVER_CHECK_RETRY_DELAYS_MS, isRetryableServerCheckError, formatServerCheckError,
   resolveAppPageUrl,
   normalizeServerUrl, encodeServerInviteFragment, decodeServerInviteFragment,
   buildServerInviteUrl,
